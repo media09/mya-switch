@@ -102,7 +102,7 @@ Future<void> _fetchWesternUnionFee() async {
   }
   bool get isFundSufficient {
   final amount = double.tryParse(amountController.text) ?? 0;
-  final fee = amount * 0.05;
+  final fee = amount * (westernUnionPercentFee / 100);
   final total = amount + fee;
   return total <= balance;
 }
@@ -151,12 +151,18 @@ Future<void> _processFundTransfer(double amount) async {
   final fee = amount * (westernUnionPercentFee / 100);
   final total = amount + fee;
   final userName = await _getUserFullName();
+  final profile = user == null ? <String, dynamic>{} :
+      (await FirebaseFirestore.instance.collection('users').doc(user!.uid).get()).data() ?? <String, dynamic>{};
 
   final transactionData = {
     'transactionId': uuid,
     'user_id': user!.uid,
     'user_name': userName ?? '',
-    'recipient_name': nameController.text,
+    'sender_name': userName ?? '',
+    'sender_phone': profile['phone']?.toString() ?? '',
+    'sender_email': user?.email ?? '',
+    'recipient_name': nameController.text.trim(),
+    'receiver_name': nameController.text.trim(),
     'recipient_country': countryController.text,
     'recipient_city': cityController.text,
     'recipient_phone': phoneController.text,
@@ -167,8 +173,16 @@ Future<void> _processFundTransfer(double amount) async {
     'amount': amount,
     'fee': fee,
     'total': total,
+    'currency': 'XAF',
+    'fee_percent': westernUnionPercentFee,
     'payment_method': 'fund_account',
+    'payment_status': 'debited_from_wallet',
+    'payment_reference': uuid,
+    'payout_amount': amount,
+    'payout_currency': 'XAF',
     'timestamp': FieldValue.serverTimestamp(),
+    'created_at': FieldValue.serverTimestamp(),
+    'updated_at': FieldValue.serverTimestamp(),
     'status': 'pending',
   };
 
@@ -221,6 +235,8 @@ Future<void> _processMoMoPayment(double amount) async {
   final fee = amount * (westernUnionPercentFee / 100);
   final total = amount + fee;
   final userName = await _getUserFullName();
+  final profile = user == null ? <String, dynamic>{} :
+      (await FirebaseFirestore.instance.collection('users').doc(user!.uid).get()).data() ?? <String, dynamic>{};
 
   const apiUser = 'be72b69c-537e-48aa-a9ec-7a628a507ed8';
   const apiKey = 'f10c3f09e38944d5bcf978cc634244bb';
@@ -316,7 +332,11 @@ Future<void> _processMoMoPayment(double amount) async {
         'transactionId': uuid,
         'user_id': user!.uid,
         'user_name': userName ?? '',
-        'recipient_name': nameController.text,
+        'sender_name': userName ?? '',
+        'sender_phone': profile['phone']?.toString() ?? '',
+        'sender_email': user?.email ?? '',
+        'recipient_name': nameController.text.trim(),
+        'receiver_name': nameController.text.trim(),
         'recipient_country': countryController.text,
         'recipient_city': cityController.text,
         'recipient_phone': phoneController.text,
@@ -327,8 +347,16 @@ Future<void> _processMoMoPayment(double amount) async {
         'amount': amount,
         'fee': fee,
         'total': total,
+        'currency': 'XAF',
+        'fee_percent': westernUnionPercentFee,
         'payment_method': 'momo',
+        'payment_status': 'successful',
+        'payment_reference': uuid,
+        'payout_amount': amount,
+        'payout_currency': 'XAF',
         'timestamp': FieldValue.serverTimestamp(),
+        'created_at': FieldValue.serverTimestamp(),
+        'updated_at': FieldValue.serverTimestamp(),
         'status': 'pending',
       };
 
