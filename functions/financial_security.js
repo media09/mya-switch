@@ -227,8 +227,13 @@ module.exports = (admin) => {
     const result = await db.runTransaction(async (tx) => {
       const existing = await tx.get(withdrawalRef);
       if (existing.exists) {
-        if (existing.get("user_id") !== uid) {
-          throw new HttpsError("already-exists", "Request reference already used.");
+        const sameRequest = existing.get("user_id") === uid &&
+          Number(existing.get("amount")) === amount &&
+          String(existing.get("phone") || "") === phone &&
+          String(existing.get("full_name") || "") === recipientName &&
+          String(existing.get("method") || "") === method;
+        if (!sameRequest) {
+          throw new HttpsError("already-exists", "This request reference belongs to a different withdrawal.");
         }
         return {withdrawalId: withdrawalRef.id, duplicateRequest: true};
       }
