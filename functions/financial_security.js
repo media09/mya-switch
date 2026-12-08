@@ -368,6 +368,9 @@ module.exports = (functions, admin) => {
         throw new functions.https.HttpsError("failed-precondition", "Western Union payout amount is invalid.");
       }
       const balance = Number(userSnap.get("account_balance") || 0);
+      if (!Number.isFinite(balance)) {
+        throw new functions.https.HttpsError("failed-precondition", "Recipient wallet balance is invalid.");
+      }
       tx.update(userRef, {account_balance: balance + amount});
       tx.update(wuRef, {
         status: "approved",
@@ -430,6 +433,10 @@ module.exports = (functions, admin) => {
         update.rejected_at = admin.firestore.FieldValue.serverTimestamp();
         update.rejection_reason = rejectionReason;
       }
+      if (nextStatus === "failed") {
+        update.failure_reason = rejectionReason;
+        update.failed_at = admin.firestore.FieldValue.serverTimestamp();
+      }
       if (nextStatus === "paid") {
         update.paid_at = admin.firestore.FieldValue.serverTimestamp();
         update.payment_reference = paymentReference;
@@ -447,12 +454,15 @@ module.exports = (functions, admin) => {
           throw new functions.https.HttpsError("failed-precondition", "Withdrawal refund amount is invalid.");
         }
         const balance = Number(userSnap.get("account_balance") || 0);
+        if (!Number.isFinite(balance)) {
+          throw new functions.https.HttpsError("failed-precondition", "Withdrawal wallet balance is invalid.");
+        }
         tx.update(userRef, {account_balance: balance + total});
         update.refunded = true;
         update.refunded_at = admin.firestore.FieldValue.serverTimestamp();
         update.refund_reference = "withdrawal-refund-" + withdrawalId;
         update.payment_status = "refunded";
-        update.failed_at = nextStatus === "failed" ? admin.firestore.FieldValue.serverTimestamp() : null;
+        update.refund_reason = rejectionReason;
       }
       tx.update(withdrawalRef, update);
     });
