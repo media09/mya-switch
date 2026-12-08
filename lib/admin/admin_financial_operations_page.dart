@@ -206,18 +206,20 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
             OutlinedButton(onPressed: _busy ? null : () => _withdrawAction(tx, 'approved'), child: const Text('Approve')),
           if (tx['status'] == 'pending' || tx['status'] == 'approved')
             OutlinedButton(onPressed: _busy ? null : () => _withdrawAction(tx, 'processing'), child: const Text('Processing')),
-          ElevatedButton(
-            onPressed: _busy ? null : () => _withdrawAction(tx, 'paid'),
-            child: const Text('Mark paid'),
-          ),
+          if (tx['status'] == 'approved' || tx['status'] == 'processing')
+            ElevatedButton(
+              onPressed: _busy ? null : () => _withdrawAction(tx, 'paid'),
+              child: const Text('Mark paid'),
+            ),
           OutlinedButton(
             onPressed: _busy ? null : () => _withdrawAction(tx, 'rejected'),
             child: const Text('Reject & refund'),
           ),
-          OutlinedButton(
-            onPressed: _busy ? null : () => _withdrawAction(tx, 'failed'),
-            child: const Text('Failed & refund'),
-          ),
+          if (tx['status'] == 'pending' || tx['status'] == 'approved' || tx['status'] == 'processing')
+            OutlinedButton(
+              onPressed: _busy ? null : () => _withdrawAction(tx, 'failed'),
+              child: const Text('Failed & refund'),
+            ),
         ]),
         const Text('A rejection/failure refunds the reserved amount exactly once in the same server transaction.',
           style: TextStyle(fontSize: 11, color: Colors.grey)),
