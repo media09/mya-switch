@@ -11,6 +11,7 @@ on:
     branches:
       - fix/authentication-refactor
       - fix/mtn-orange-reliability
+      - fix/western-union-withdrawal-safety
 
 jobs:
   analyze:
