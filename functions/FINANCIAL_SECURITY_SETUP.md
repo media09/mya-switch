@@ -28,7 +28,7 @@ The repository is linked to Firebase project myapay-32b04. These steps must be r
    firebase use myapay-32b04
    firebase functions:secrets:set PIN_PEPPER
    ```
-4. Before deploying, merge the rule in `functions/firestore-security-rules.addendum` into the existing deployed Firestore rules, inside the database documents match. Do not replace the current rules file. Check that no recursive wildcard `allow` rule also grants clients access to `users/{uid}/private_security/**`; Firestore allow rules are additive. Deploy the merged rules and verify a signed-in user cannot read or write `users/{uid}/private_security/withdrawal_pin`.
+4. Before deploying, merge the rules in `functions/firestore-security-rules.addendum` into the existing deployed Firestore rules, inside the database documents match. Do not replace the current rules file. The addendum denies client writes to withdrawals and Western Union status fields, permits only owner-created pending Western Union requests, and protects the private PIN attempt document. Check that no recursive wildcard `allow` rule overrides these restrictions; Firestore allow rules are additive. Deploy the merged rules and verify ordinary users cannot write `withdrawals`, cannot update Western Union status/credited fields, and cannot read/write `users/{uid}/private_security/withdrawal_pin`.
 5. Deploy the callable functions:
    ```bash
    cd functions
