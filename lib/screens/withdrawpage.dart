@@ -28,6 +28,7 @@ class _WithdrawPageState extends State<WithdrawPage> {
   double? _withdrawFeePercent;
   bool _isFetchingFee = true;
   bool _feeLoadFailed = false;
+  bool _pinSecurityReady = false;
   String? _balanceError;
   bool _isProcessingPin = false;
 
@@ -37,9 +38,8 @@ class _WithdrawPageState extends State<WithdrawPage> {
   void initState() {
     super.initState();
     _checkAuthentication();
-    _fetchUserData();
+    _initializeSecurityAndUserData();
     _fetchWithdrawFee();
-    _migrateLegacyPin();
   }
 
   Future<void> _checkAuthentication() async {
@@ -61,6 +61,7 @@ class _WithdrawPageState extends State<WithdrawPage> {
     if (doc.exists) {
       final data = doc.data();
       final verified = List<String>.from(data?['verifiedPhones'] ?? []);
+      if (!mounted) return;
       setState(() {
         _fullNameController.text = data?['fullName']?.toString() ?? '';
         _verifiedPhones = verified;
@@ -70,11 +71,21 @@ class _WithdrawPageState extends State<WithdrawPage> {
     }
   }
 
-  Future<void> _migrateLegacyPin() async {
+  Future<void> _initializeSecurityAndUserData() async {
     try {
       await FirebaseFunctions.instance.httpsCallable('migrateLegacyWithdrawalPin').call();
+      if (!mounted) return;
+      setState(() => _pinSecurityReady = true);
+      await _fetchUserData();
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      setState(() => _pinSecurityReady = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? 'PIN security is unavailable. Please try again later.')),
+      );
     } catch (_) {
-      // The withdrawal callable still performs a safe legacy migration when required.
+      if (!mounted) return;
+      setState(() => _pinSecurityReady = false);
     }
   }
 
@@ -288,7 +299,7 @@ Map<String, double> _calculateFeeAndTotal(double amount) {
         padding: const EdgeInsets.all(20),
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 400),
-          child: _isFetchingFee
+          child: _isFetchingFee || !_pinSecurityReady
     ? const Center(child: CircularProgressIndicator(color: Colors.orange))
     : _feeLoadFailed || _withdrawFeePercent == null
         ? const Center(child: Text('Withdrawal fee unavailable. Please try again later.', style: TextStyle(color: Colors.redAccent)))
@@ -453,7 +464,7 @@ if (maxWithdraw != null && maxWithdraw > 0)
                     ),
                     const SizedBox(height: 20),
                     ElevatedButton(
-  onPressed: (_isSubmitting || _isProcessingPin || !(_formKey.currentState?.validate() ?? false) || _balanceError != null || _isFetchingFee || _feeLoadFailed || _withdrawFeePercent == null)
+  onPressed: (_isSubmitting || _isProcessingPin || !(_formKey.currentState?.validate() ?? false) || _balanceError != null || _isFetchingFee || _feeLoadFailed || _withdrawFeePercent == null || !_pinSecurityReady)
     ? null
     : _promptForPin,
 
