@@ -103,64 +103,54 @@ _showMessage('verify_email_before_login'.tr());          await FirebaseAuth.inst
   }
 
 Future<void> _loginWithPhoneAndPassword() async {
-  if (!_formKey.currentState!.validate()) return;
+  if (!_formKey.currentState!.validate() || _isLoading) return;
+  final phoneNumber = _fullPhone.trim();
+  if (phoneNumber.isEmpty) { _showMessage('enter_phone_number'.tr()); return; }
   setState(() => _isLoading = true);
-
-  final phoneNumber = _fullPhone;
-  final password = _passwordController.text.trim();
-
   try {
-    // Look up email linked to phone in Firestore
-    final query = await FirebaseFirestore.instance
-        .collection('users')
-        .where('phone', isEqualTo: phoneNumber)
-        .limit(1)
-        .get();
-
-    if (query.docs.isEmpty) {
-      _showMessage('no_user_found_phone'.tr());
-      setState(() => _isLoading = false);
+    final query = await FirebaseFirestore.instance.collection('users')
+        .where('phone', isEqualTo: phoneNumber).limit(2).get();
+    if (query.docs.isEmpty) { _showMessage('no_user_found_phone'.tr()); return; }
+    if (query.docs.length != 1) {
+      _showMessage('This phone number is linked to multiple profiles. Contact support.');
       return;
     }
-
-    final userData = query.docs.first.data();
-    final email = userData['email'] as String?;
-
-    if (email == null || email.isEmpty) {
-      _showMessage('no_email_linked_phone'.tr());
-      setState(() => _isLoading = false);
-      return;
-    }
-
-    // Sign in with the found email + password
-    final UserCredential cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
-      email: email,
-      password: password,
+    final expectedUid = query.docs.first.id;
+    await FirebaseAuth.instance.verifyPhoneNumber(
+      phoneNumber: phoneNumber,
+      verificationCompleted: (credential) async {
+        try {
+          final result = await FirebaseAuth.instance.signInWithCredential(credential);
+          if (result.user?.uid != expectedUid) {
+            await FirebaseAuth.instance.signOut();
+            if (mounted) _showMessage('Phone number does not match this account.');
+            return;
+          }
+          if (result.user != null && mounted) await _checkUserProfileAndNavigate(result.user!);
+        } on FirebaseAuthException catch (e) {
+          if (mounted) _showMessage(e.message ?? 'Phone sign-in failed.');
+        }
+      },
+      verificationFailed: (e) { if (mounted) _showMessage(e.message ?? 'Phone verification failed.'); },
+      codeSent: (verificationId, resendToken) {
+        if (!mounted) return;
+        Navigator.push(context, MaterialPageRoute(builder: (_) => _PhoneLoginCodeScreen(
+          verificationId: verificationId, phoneNumber: phoneNumber,
+          expectedUid: expectedUid, onSignedIn: _checkUserProfileAndNavigate,
+        )));
+      },
+      codeAutoRetrievalTimeout: (_) {},
     );
-
-    final user = cred.user;
-    if (user == null) {
-      _showMessage('login_failed_user_null'.tr());
-      setState(() => _isLoading = false);
-      return;
-    }
-
-    // All good: check profile and navigate
-    await _checkUserProfileAndNavigate(user);
-
   } on FirebaseAuthException catch (e) {
-    if (e.code == 'wrong-password') _showMessage('incorrect_password'.tr());
-    else if (e.code == 'user-not-found') _showMessage('no_user_found_email'.tr());
-    else _showMessage('login_error'.tr(args: [e.message ?? '']));
-  } catch (e) {
+    _showMessage(e.message ?? 'Phone sign-in failed.');
+  } catch (_) {
     _showMessage('login_error'.tr());
   } finally {
-    setState(() => _isLoading = false);
+    if (mounted) setState(() => _isLoading = false);
   }
 }
 
-
-  Future<void> _loginWithGoogle() async {
+Future<void> _loginWithGoogle() async {
     try {
       final GoogleSignIn googleSignIn = GoogleSignIn();
       final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
@@ -465,4 +455,52 @@ Padding(
       ),
     );
   }
+}
+
+
+class _PhoneLoginCodeScreen extends StatefulWidget {
+  final String verificationId, phoneNumber, expectedUid;
+  final Future<void> Function(User user) onSignedIn;
+  const _PhoneLoginCodeScreen({required this.verificationId, required this.phoneNumber,
+    required this.expectedUid, required this.onSignedIn});
+  @override
+  State<_PhoneLoginCodeScreen> createState() => _PhoneLoginCodeScreenState();
+}
+class _PhoneLoginCodeScreenState extends State<_PhoneLoginCodeScreen> {
+  final _codeController = TextEditingController();
+  bool _loading = false;
+  String? _error;
+  @override
+  void dispose() { _codeController.dispose(); super.dispose(); }
+  Future<void> _verify() async {
+    final code = _codeController.text.trim();
+    if (code.length != 6 || _loading) { setState(() => _error = 'Enter the 6-digit SMS code.'); return; }
+    setState(() { _loading = true; _error = null; });
+    try {
+      final credential = PhoneAuthProvider.credential(verificationId: widget.verificationId, smsCode: code);
+      final result = await FirebaseAuth.instance.signInWithCredential(credential);
+      final user = result.user;
+      if (user == null || user.uid != widget.expectedUid) {
+        await FirebaseAuth.instance.signOut();
+        throw FirebaseAuthException(code: 'phone-account-mismatch',
+          message: 'This number is not linked to the expected MYA account.');
+      }
+      if (mounted) await widget.onSignedIn(user);
+    } on FirebaseAuthException catch (e) {
+      if (mounted) setState(() => _error = e.message ?? 'Invalid or expired SMS code.');
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to complete phone sign-in.');
+    } finally { if (mounted) setState(() => _loading = false); }
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text('Verify ${widget.phoneNumber}')),
+    body: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
+      TextField(controller: _codeController, keyboardType: TextInputType.number, maxLength: 6,
+        decoration: InputDecoration(labelText: 'SMS verification code', errorText: _error)),
+      const SizedBox(height: 16),
+      SizedBox(width: double.infinity, child: ElevatedButton(onPressed: _loading ? null : _verify,
+        child: _loading ? const CircularProgressIndicator() : const Text('Verify and sign in'))),
+    ])),
+  );
 }
