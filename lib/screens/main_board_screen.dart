@@ -65,12 +65,9 @@ Future<void> _secureAccessCheck() async {
 
   void _redirectToLogin(String message) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const LoginPage()),
-      );
+      showAnimatedFeedbackDialog(context: context, success: false, message: message, onAction: () {
+        if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginPage()));
+      });
     });
   }
 

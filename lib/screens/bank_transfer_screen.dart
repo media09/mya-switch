@@ -199,7 +199,7 @@ bool _validateFields() {
 
 
   void _showSnackBar(String message) {
-    showAnimatedFeedbackDialog(context: context, success: false, message: message);;
+    showAnimatedFeedbackDialog(context: context, success: false, message: message);
   }
 
   @override

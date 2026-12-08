@@ -132,7 +132,7 @@ class _MtnToBankTransferPageState extends State<MtnToBankTransferPage> {
   }
 
   void _showSnackBar(String message) {
-    showAnimatedFeedbackDialog(context: context, success: false, message: message);;
+    showAnimatedFeedbackDialog(context: context, success: false, message: message);
   }
 
   @override
