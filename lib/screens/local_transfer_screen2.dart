@@ -153,7 +153,7 @@ void _updateCarriersAndTitle() {
   Future<void> _pickContact(TextEditingController controller) async {
     final permission = await FlutterContacts.requestPermission();
     if (!permission) {
-      showAnimatedFeedbackDialog(context: context, success: false, message: tr('contacts_permission_denied'));;
+      showAnimatedFeedbackDialog(context: context, success: false, message: tr('contacts_permission_denied'));
       return;
     }
 
@@ -161,7 +161,7 @@ void _updateCarriersAndTitle() {
     final phoneContacts = contacts.where((c) => c.phones.isNotEmpty).toList();
 
     if (phoneContacts.isEmpty) {
-      showAnimatedFeedbackDialog(context: context, success: false, message: tr('no_contacts_found'));;
+      showAnimatedFeedbackDialog(context: context, success: false, message: tr('no_contacts_found'));
       return;
     }
 
@@ -227,7 +227,7 @@ Future<void> _initiatePayment() async {
   final amount = double.tryParse(_amountController.text.trim());
 
   if (senderRaw.isEmpty || receiverRaw.isEmpty || receiverName.isEmpty || amount == null || amount <= 0) {
-    showAnimatedFeedbackDialog(context: context, success: false, message: tr('fill_all_fields'));;
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('fill_all_fields'));
     return;
   }
 
@@ -236,7 +236,7 @@ Future<void> _initiatePayment() async {
   final receiver = normalizeNumber(receiverRaw);
 
   if (sender == receiver) {
-    showAnimatedFeedbackDialog(context: context, success: false, message: tr('fill_all_fields'));;
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('fill_all_fields'));
     return;
   }
 
@@ -249,17 +249,17 @@ Future<void> _initiatePayment() async {
   final iscamtel = receiverPrefix == "62";
 
   if (!isorange) {
-    showAnimatedFeedbackDialog(context: context, success: false, message: tr('orange_camtel_only'));;
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('orange_camtel_only'));
     return;
   }
 
   if (!iscamtel) {
-    showAnimatedFeedbackDialog(context: context, success: false, message: tr('camtel_not_supported'));;
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('camtel_not_supported'));
     return;
   }
 
 if (momoOmFeePercentage == null) {
-  showAnimatedFeedbackDialog(context: context, success: false, message: "Fee info not loaded. Please try again.");;
+  showAnimatedFeedbackDialog(context: context, success: false, message: "Fee info not loaded. Please try again.");
   return;
 }
 
