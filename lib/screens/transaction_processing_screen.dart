@@ -82,27 +82,39 @@ class _TransactionProcessingScreenState extends State<TransactionProcessingScree
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  _status == 'approved'
-                      ? Icons.check_circle_outline
-                      : _status == 'rejected'
-                          ? Icons.cancel_outlined
-                          : Icons.hourglass_top_outlined,
-                  size: 80,
-                  color: _status == 'approved'
-                      ? Colors.green
-                      : _status == 'rejected'
-                          ? Colors.red
-                          : Colors.grey,
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 420),
+                  transitionBuilder: (child, animation) => ScaleTransition(
+                    scale: animation,
+                    child: FadeTransition(opacity: animation, child: child),
+                  ),
+                  child: Icon(
+                    _status == 'approved'
+                        ? Icons.check_circle_outline
+                        : _status == 'rejected'
+                            ? Icons.cancel_outlined
+                            : Icons.hourglass_top_outlined,
+                    key: ValueKey(_status),
+                    size: 80,
+                    color: _status == 'approved'
+                        ? Colors.green
+                        : _status == 'rejected'
+                            ? Colors.red
+                            : Colors.grey,
+                  ),
                 ),
                 const SizedBox(height: 20),
-                Text(
-                  _message,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 320),
+                  child: Text(
+                    _message,
+                    key: ValueKey(_message),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    textAlign: TextAlign.center,
                   ),
-                  textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
                 LinearProgressIndicator(
