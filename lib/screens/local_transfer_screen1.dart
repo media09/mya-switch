@@ -388,7 +388,7 @@ message: "${tr('payment_request_failed')}: ${payRes.statusCode}",
           break;
         } else if (status == "FAILED" || status == "REJECTED") {
           failReason = reason.isNotEmpty ? reason : failReason;
-          await FirebaseFirestore.instance.collection("momo").doc(uuid).update({
+          await FirebaseFirestore.instance.collection("momo_camtel").doc(uuid).update({
             "status": "failed",
             "updatedAt": FieldValue.serverTimestamp(),
           });
