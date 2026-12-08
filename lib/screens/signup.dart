@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -6,7 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:mya_switch/widgets/home_controller.dart';
-import 'otp_verification.dart';
+import 'signupsecurity.dart';
 import 'package:mya_switch/screens/termsandconditionspage.dart';
 
 
@@ -33,117 +32,74 @@ class _SignupScreenState extends State<SignupScreen> {
 
   Future<void> _checkAndSendCode() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_isLoading) return;
+
     setState(() => _isLoading = true);
-
-    final email = _emailController.text.trim();
-
     try {
-      final query = await FirebaseFirestore.instance.collection('users').get();
-      final existingEmail = query.docs.any((doc) => doc['email'] == email);
-
-      if (existingEmail) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Email already exists')),
-        );
-        setState(() => _isLoading = false);
-        return;
-      }
-
-      final code = (100000 + Random().nextInt(900000)).toString();
-
-      await FirebaseFirestore.instance.collection('verifications').doc(email).set({
-        'email': email,
-        'code': code,
-        'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(minutes: 5))),
-      });
-
-      await FirebaseFirestore.instance.collection('mail').add({
-        'to': [email],
-        'message': {
-          'subject': 'Your OTP Verification Code',
-          'text': 'Your verification code is: $code. It expires in 5 minutes.',
-        }
-      });
-
-      Navigator.push(
+      final email = _emailController.text.trim().toLowerCase();
+      if (!mounted) return;
+      await Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => OtpVerificationScreen(email: email),
+          builder: (_) => SignupSecurityScreen(email: email),
         ),
       );
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Something went wrong')),
-      );
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   final GoogleSignIn googleSignIn = GoogleSignIn();
 
 Future<void> _handleGoogleSignup() async {
+  if (_isLoading) return;
+  setState(() => _isLoading = true);
   try {
     final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
+    if (googleUser == null) return;
 
-    if (googleUser == null) {
-      print("❌ Google Sign-In canceled by user.");
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Google Sign-In was cancelled')),
-      );
-      return;
-    }
-
-    final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
-
+    final googleAuth = await googleUser.authentication;
     final credential = GoogleAuthProvider.credential(
       accessToken: googleAuth.accessToken,
       idToken: googleAuth.idToken,
     );
-
-    // ✅ This line signs the user into Firebase (if needed)
     final userCredential = await FirebaseAuth.instance.signInWithCredential(credential);
-
     final user = userCredential.user;
-    if (user != null) {
-      final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
-      final doc = await userRef.get();
+    if (user == null) throw FirebaseAuthException(
+      code: 'google-user-null',
+      message: 'Google authentication returned no user.',
+    );
 
-      if (!doc.exists) {
-        await userRef.set({
-          'email': user.email,
-          'fullName': user.displayName,
-          'createdAt': Timestamp.now(),
-          'phone': user.phoneNumber ?? '',
-          'authProvider': 'google',
-        });
-      }
+    final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
+    final doc = await userRef.get();
+    if (!doc.exists) {
+      await userRef.set({
+        'email': user.email ?? '',
+        'fullName': user.displayName ?? '',
+        'phone': user.phoneNumber ?? '',
+        'createdAt': Timestamp.now(),
+      });
+    }
 
-      // ✅ Immediate sign-out to avoid auto-login
-      await FirebaseAuth.instance.signOut();
-
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => HomeController(initialIndex: 2)),
+      (route) => false,
+    );
+  } on FirebaseAuthException catch (e) {
+    if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Signup successful. Please login.')),
-      );
-
-      // 🔁 Redirect to Login Page
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => HomeController(initialIndex: 2)),
-      );
-    } else {
-      print("❌ Google user is null after sign-in.");
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to get user info from Google')),
+        SnackBar(content: Text(e.message ?? 'Google sign-in failed.')),
       );
     }
-  } catch (e, stack) {
-    print("❌ Google Sign-In error: $e");
-    print("📄 StackTrace:\n$stack");
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Google Sign-In failed: $e')),
-    );
+  } catch (e) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Google sign-in failed. Please try again.')),
+      );
+    }
+  } finally {
+    if (mounted) setState(() => _isLoading = false);
   }
 }
 
