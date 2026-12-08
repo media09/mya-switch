@@ -26,6 +26,7 @@ class _WithdrawPageState extends State<WithdrawPage> {
   bool _isSubmitting = false;
   double? _withdrawFeePercent;
   bool _isFetchingFee = true;
+  bool _feeLoadFailed = false;
   String? _balanceError;
   bool _isProcessingPin = false;
   int _pinAttempts = 0;
@@ -109,7 +110,10 @@ class _WithdrawPageState extends State<WithdrawPage> {
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => _isFetchingFee = false);
+      setState(() {
+        _isFetchingFee = false;
+        _feeLoadFailed = true;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text("Failed to load fee: $e")),
       );
@@ -250,7 +254,7 @@ child: Text('verify'.tr()),
 
 
 Future<void> _submitWithdraw() async {
-  if (!(_formKey.currentState?.validate() ?? false) || _balanceError != null || _isFetchingFee) return;
+  if (!(_formKey.currentState?.validate() ?? false) || _balanceError != null || _isFetchingFee || _feeLoadFailed || _withdrawFeePercent == null) return;
 
   setState(() => _isSubmitting = true);
 
@@ -390,7 +394,9 @@ Map<String, double> _calculateFeeAndTotal(double amount) {
           duration: const Duration(milliseconds: 400),
           child: _isFetchingFee
     ? const Center(child: CircularProgressIndicator(color: Colors.orange))
-    : Column(
+    : _feeLoadFailed || _withdrawFeePercent == null
+        ? const Center(child: Text('Withdrawal fee unavailable. Please try again later.', style: TextStyle(color: Colors.redAccent)))
+        : Column(
 
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -551,7 +557,7 @@ if (maxWithdraw != null && maxWithdraw > 0)
                     ),
                     const SizedBox(height: 20),
                     ElevatedButton(
-  onPressed: (_isSubmitting || _isProcessingPin || !(_formKey.currentState?.validate() ?? false) || _balanceError != null || _isFetchingFee)
+  onPressed: (_isSubmitting || _isProcessingPin || !(_formKey.currentState?.validate() ?? false) || _balanceError != null || _isFetchingFee || _feeLoadFailed || _withdrawFeePercent == null)
     ? null
     : _promptForPin,
 
