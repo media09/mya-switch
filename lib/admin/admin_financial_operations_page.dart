@@ -211,10 +211,11 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
               onPressed: _busy ? null : () => _withdrawAction(tx, 'paid'),
               child: const Text('Mark paid'),
             ),
-          OutlinedButton(
-            onPressed: _busy ? null : () => _withdrawAction(tx, 'rejected'),
-            child: const Text('Reject & refund'),
-          ),
+          if (tx['status'] == 'pending')
+            OutlinedButton(
+              onPressed: _busy ? null : () => _withdrawAction(tx, 'rejected'),
+              child: const Text('Reject & refund'),
+            ),
           if (tx['status'] == 'pending' || tx['status'] == 'approved' || tx['status'] == 'processing')
             OutlinedButton(
               onPressed: _busy ? null : () => _withdrawAction(tx, 'failed'),
