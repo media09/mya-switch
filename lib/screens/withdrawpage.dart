@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:uuid/uuid.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 import 'login.dart';
@@ -29,18 +30,16 @@ class _WithdrawPageState extends State<WithdrawPage> {
   bool _feeLoadFailed = false;
   String? _balanceError;
   bool _isProcessingPin = false;
-  int _pinAttempts = 0;
 
 
 
   @override
   void initState() {
     super.initState();
-      _pinAttempts = 0;
     _checkAuthentication();
     _fetchUserData();
     _fetchWithdrawFee();
-    _loadPinAttempts();
+    _migrateLegacyPin();
   }
 
   Future<void> _checkAuthentication() async {
@@ -71,24 +70,12 @@ class _WithdrawPageState extends State<WithdrawPage> {
     }
   }
 
- Future<void> _loadPinAttempts() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _pinAttempts = prefs.getInt('pin_attempts') ?? 0;
-    });
-  }
-
-  Future<void> _savePinAttempts(int attempts) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('pin_attempts', attempts);
-  }
-
-  Future<void> _resetPinAttempts() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('pin_attempts', 0);
-    setState(() {
-      _pinAttempts = 0;
-    });
+  Future<void> _migrateLegacyPin() async {
+    try {
+      await FirebaseFunctions.instance.httpsCallable('migrateLegacyWithdrawalPin').call();
+    } catch (_) {
+      // The withdrawal callable still performs a safe legacy migration when required.
+    }
   }
 
   Future<void> _fetchWithdrawFee() async {
@@ -150,175 +137,78 @@ void _checkAmountValid(String val) {
 }
 
 
-void _promptForPin() async {
-  if (_isProcessingPin) return;
+Future<void> _promptForPin() async {
+  if (_isProcessingPin || _isSubmitting) return;
   setState(() => _isProcessingPin = true);
-
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null) {
-    if (mounted) setState(() => _isProcessingPin = false);
-    return;
-  }
-
-  final userDoc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
-  final savedPin = userDoc.data()?['pin'];
-
-  if (savedPin == null) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("No PIN set. Please set your PIN first.")),
-    );
-    setState(() => _isProcessingPin = false);
-    return;
-  }
-
-  String inputPin = '';
-
-  await showDialog(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => StatefulBuilder(
-      builder: (context, setStateDialog) {
-        return AlertDialog(
+  try {
+    String inputPin = '';
+    final pin = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
           backgroundColor: Colors.black,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text('enter_pin_title'.tr(), style: TextStyle(color: Colors.white)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                obscureText: true,
-                maxLength: 4,
-                keyboardType: TextInputType.number,
-                onChanged: (val) => inputPin = val.trim(),
-                style: TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-hintText: 'pin_input_hint'.tr(),
-                  hintStyle: TextStyle(color: Colors.white54),
-                  counterText: '',
-                  filled: true,
-                  fillColor: Colors.grey[800],
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ],
+          title: Text('enter_pin_title'.tr(), style: const TextStyle(color: Colors.white)),
+          content: TextField(
+            obscureText: true,
+            maxLength: 4,
+            keyboardType: TextInputType.number,
+            onChanged: (value) => inputPin = value.trim(),
+            style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(
+              hintText: 'pin_input_hint'.tr(),
+              hintStyle: const TextStyle(color: Colors.white54),
+              counterText: '',
+              filled: true,
+              fillColor: Colors.grey[800],
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
           ),
           actions: [
             TextButton(
-              child: Text('cancel'.tr(), style: TextStyle(color: Colors.orange)),
-              onPressed: () {
-                Navigator.pop(context);
-                setState(() => _isProcessingPin = false);
-              },
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text('cancel'.tr(), style: const TextStyle(color: Colors.orange)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
-child: Text('verify'.tr()),
-              onPressed: () async {
-                if (inputPin == savedPin) {
-                  Navigator.pop(context);
-                  await _resetPinAttempts();  // Reset attempts on success
-                  _submitWithdraw();
-                } else {
-                  _pinAttempts++;
-                  await _savePinAttempts(_pinAttempts);
-
-                  if (_pinAttempts >= 5) {
-                    await FirebaseAuth.instance.signOut();
-                    Navigator.pushAndRemoveUntil(
-                      context,
-                      MaterialPageRoute(builder: (_) => const LoginPage()),
-                      (route) => false,
-                    );
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('${'invalid_pin_attempts'.tr()} ${5 - _pinAttempts}'),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
-                  }
-                }
+              onPressed: () {
+                if (!RegExp(r'^\\d{4}$').hasMatch(inputPin)) return;
+                Navigator.pop(dialogContext, inputPin);
               },
+              child: Text('verify'.tr()),
             ),
           ],
-        );
-      },
-    ),
-  );
-
-  setState(() => _isProcessingPin = false);
+        ),
+      ),
+    );
+    if (pin != null && mounted) await _submitWithdraw(pin);
+  } finally {
+    if (mounted) setState(() => _isProcessingPin = false);
+  }
 }
 
-
-
-Future<void> _submitWithdraw() async {
-  if (!(_formKey.currentState?.validate() ?? false) || _balanceError != null || _isFetchingFee || _feeLoadFailed || _withdrawFeePercent == null) return;
-
-  setState(() => _isSubmitting = true);
+Future<void> _submitWithdraw(String pin) async {
+  if (!(_formKey.currentState?.validate() ?? false) ||
+      _balanceError != null || _isFetchingFee || _feeLoadFailed ||
+      _withdrawFeePercent == null) return;
 
   final user = FirebaseAuth.instance.currentUser;
-  if (user == null) return;
-
+  if (user == null) {
+    if (mounted) setState(() => _isSubmitting = false);
+    return;
+  }
+  setState(() => _isSubmitting = true);
   try {
     final baseAmount = double.parse(_amountController.text.trim());
-    final feeRate = (_withdrawFeePercent ?? 0) / 100;
-    final fee = baseAmount * feeRate;
-    final totalAmount = baseAmount + fee;
-final enteredName = _fullNameController.text.trim();
-
-// Fetch the registered name from user's Firestore profile
-final userDoc = await FirebaseFirestore.instance
-    .collection('users')
-    .doc(user.uid)
-    .get();
-
-final registeredName = userDoc.data()?['fullName']?.toString().trim() ?? '';
-
-final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
-final withdrawalRef = FirebaseFirestore.instance.collection('withdrawals').doc();
-final withdrawalData = {
-  'withdrawal_id': withdrawalRef.id,
-  'user_id': user.uid,
-  'phone': _selectedPhone,
-  'full_name': enteredName,        // 👈 the name user entered for this withdrawal
-  'registered_name': registeredName, // 👈 from Firestore user profile
-  'amount': baseAmount,
-  'fee': fee,
-  'base_amount': baseAmount,
-  'total': totalAmount,
-  'currency': 'XAF',
-  'fee_percent': _withdrawFeePercent ?? 0,
-  'method': _selectedMethod,
-  'payment_method': _selectedMethod,
-  'status': 'pending',
-  'payment_status': 'awaiting_manual_payout',
-  'timestamp': FieldValue.serverTimestamp(),
-  'created_at': FieldValue.serverTimestamp(),
-  'updated_at': FieldValue.serverTimestamp(),
-  'approved_by': null,
-  'approved_at': null,
-  'rejected_by': null,
-  'rejected_at': null,
-  'rejection_reason': '',
-  'paid_at': null,
-  'payment_reference': '',
-  'credited': false,
-  'refunded': false,
-  'refund_reference': '',
-};
-
-    await FirebaseFirestore.instance.runTransaction((tx) async {
-      final snap = await tx.get(userRef);
-      final currentBalance = (snap.data()?['account_balance'] ?? 0).toDouble();
-
-      if (currentBalance < totalAmount) {
-throw Exception('insufficient_balance_exception'.tr());
-      }
-
-      tx.set(withdrawalRef, withdrawalData);
-      tx.update(userRef, {'account_balance': currentBalance - totalAmount});
+    final requestId = const Uuid().v4();
+    await FirebaseFunctions.instance.httpsCallable('createWithdrawal').call({
+      'pin': pin,
+      'requestId': requestId,
+      'amount': baseAmount,
+      'phone': _selectedPhone,
+      'fullName': _fullNameController.text.trim(),
+      'method': _selectedMethod,
     });
 
     if (!mounted) return;
@@ -354,7 +244,13 @@ throw Exception('insufficient_balance_exception'.tr());
         ],
       ),
     );
+  } on FirebaseFunctionsException catch (e) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(e.message ?? 'withdraw_failed_error'.tr()), backgroundColor: Colors.red),
+    );
   } catch (e) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('withdraw_failed_error'.tr(args: [e.toString()]))),
     );
