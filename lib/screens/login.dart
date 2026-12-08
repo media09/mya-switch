@@ -536,6 +536,7 @@ hintText: 'phone'.tr(),
                           _emailController.clear();
                           _passwordController.clear();
                           _phoneController.clear();
+                          _fullPhone = '';
                         });
                       }
                     },
