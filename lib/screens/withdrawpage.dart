@@ -32,6 +32,7 @@ class _WithdrawPageState extends State<WithdrawPage> {
   bool _isCheckingPinSecurity = true;
   String? _balanceError;
   bool _isProcessingPin = false;
+  String? _pendingRequestKey;
 
 
 
