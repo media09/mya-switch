@@ -355,7 +355,7 @@ module.exports = (functions, admin) => {
         throw new functions.https.HttpsError("already-exists", "Wallet credit has already been applied.");
       }
       const mtcn = String(wuSnap.get("mtcn_code") || "");
-      if (!/^\\d{15}$/.test(mtcn)) {
+      if (!/^\d{15}$/.test(mtcn)) {
         throw new functions.https.HttpsError("failed-precondition", "MTCN must contain exactly 15 digits.");
       }
       const duplicateQuery = db.collection("west_union").where("mtcn_code", "==", mtcn).limit(2);
