@@ -633,14 +633,14 @@ class _PhoneLoginCodeScreenState extends State<_PhoneLoginCodeScreen> {
   }
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text('Verify ${widget.phoneNumber}')),
+    appBar: AppBar(title: Text(tr('verify_phone_title', args: [widget.phoneNumber]))),
     body: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
-      Text('A verification code was sent by SMS to ${widget.phoneNumber}.'),
+      Text(tr('sms_code_sent_to', args: [widget.phoneNumber])),
       TextField(controller: _codeController, keyboardType: TextInputType.number, maxLength: 6,
-        decoration: InputDecoration(labelText: 'SMS verification code', errorText: _error)),
+        decoration: InputDecoration(labelText: 'sms_verification_code'.tr(), errorText: _error)),
       const SizedBox(height: 16),
       SizedBox(width: double.infinity, child: ElevatedButton(onPressed: _loading ? null : _verify,
-        child: _loading ? const CircularProgressIndicator() : const Text('Verify and sign in'))),
+        child: _loading ? const CircularProgressIndicator() : Text('verify_and_sign_in'.tr()))),
     ])),
   );
 }
