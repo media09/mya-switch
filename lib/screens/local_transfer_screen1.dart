@@ -153,9 +153,7 @@ void _updateCarriersAndTitle() {
   Future<void> _pickContact(TextEditingController controller) async {
     final permission = await FlutterContacts.requestPermission();
     if (!permission) {
-      ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('contacts_permission_denied'))),
-      );
+      showAnimatedFeedbackDialog(context: context, success: false, message: tr('contacts_permission_denied'));;
       return;
     }
 
@@ -163,9 +161,7 @@ SnackBar(content: Text(tr('contacts_permission_denied'))),
     final phoneContacts = contacts.where((c) => c.phones.isNotEmpty).toList();
 
     if (phoneContacts.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('no_contacts_found'))),
-      );
+      showAnimatedFeedbackDialog(context: context, success: false, message: tr('no_contacts_found'));;
       return;
     }
 
@@ -231,9 +227,7 @@ Future<void> _initiatePayment() async {
   final amount = double.tryParse(_amountController.text.trim());
 
   if (senderRaw.isEmpty || receiverRaw.isEmpty || receiverName.isEmpty || amount == null || amount <= 0) {
-    ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('fill_all_fields'))),
-    );
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('fill_all_fields'));;
     return;
   }
 
@@ -242,9 +236,7 @@ SnackBar(content: Text(tr('fill_all_fields'))),
   final receiver = normalizeNumber(receiverRaw);
 
   if (sender == receiver) {
-    ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('fill_all_fields'))),
-    );
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('fill_all_fields'));;
     return;
   }
 
@@ -256,23 +248,17 @@ SnackBar(content: Text(tr('fill_all_fields'))),
   final iscamtel = prefix == "69";
 
   if (!isMTN && !iscamtel) {
-    ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('mtn_camtel_only'))),
-    );
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('mtn_camtel_only'));;
     return;
   }
 
   if (iscamtel) {
-    ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('camtel_not_supported'))),
-    );
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('camtel_not_supported'));;
     return;
   }
 
  if (momoOmFeePercentage == null) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text("Fee info not loaded. Please try again.")),
-  );
+  showAnimatedFeedbackDialog(context: context, success: false, message: "Fee info not loaded. Please try again.");;
   return;
 }
 

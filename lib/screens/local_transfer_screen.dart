@@ -155,9 +155,7 @@ if ((receiver.isNotEmpty && rCarrier == null) || (sender.isNotEmpty && sCarrier 
   Future<void> _pickContact(TextEditingController controller) async {
     final permission = await FlutterContacts.requestPermission();
     if (!permission) {
-      ScaffoldMessenger.of(context).showSnackBar(
-         SnackBar(content: Text('contacts_permission_denied'.tr())),
-      );
+      showAnimatedFeedbackDialog(context: context, success: false, message: 'contacts_permission_denied'.tr());;
       return;
     }
 
@@ -165,9 +163,7 @@ if ((receiver.isNotEmpty && rCarrier == null) || (sender.isNotEmpty && sCarrier 
     final phoneContacts = contacts.where((c) => c.phones.isNotEmpty).toList();
 
     if (phoneContacts.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-         SnackBar(content: Text('no_contacts_found'.tr())),
-      );
+      showAnimatedFeedbackDialog(context: context, success: false, message: 'no_contacts_found'.tr());;
       return;
     }
 
@@ -233,9 +229,7 @@ Future<void> _initiatePayment() async {
   final amount = double.tryParse(_amountController.text.trim());
 
   if (senderRaw.isEmpty || receiverRaw.isEmpty || receiverName.isEmpty || amount == null || amount <= 0) {
-    ScaffoldMessenger.of(context).showSnackBar(
-       SnackBar(content: Text("fill_all_fields".tr())),
-    );
+    showAnimatedFeedbackDialog(context: context, success: false, message: "fill_all_fields".tr());;
     return;
   }
 
@@ -244,9 +238,7 @@ Future<void> _initiatePayment() async {
   final receiver = normalizeNumber(receiverRaw);
 
   if (sender == receiver) {
-    ScaffoldMessenger.of(context).showSnackBar(
-       SnackBar(content: Text("same_number_error".tr())),
-    );
+    showAnimatedFeedbackDialog(context: context, success: false, message: "same_number_error".tr());;
     return;
   }
 
@@ -265,23 +257,17 @@ final isOrange = startsWithAny(sender, orangePrefixes);
 
 
   if (!isMTN && !isOrange) {
-    ScaffoldMessenger.of(context).showSnackBar(
-       SnackBar(content: Text("only_supported_carriers".tr())),
-    );
+    showAnimatedFeedbackDialog(context: context, success: false, message: "only_supported_carriers".tr());;
     return;
   }
 
   if (isOrange) {
-    ScaffoldMessenger.of(context).showSnackBar(
-       SnackBar(content: Text("om_not_supported".tr())),
-    );
+    showAnimatedFeedbackDialog(context: context, success: false, message: "om_not_supported".tr());;
     return;
   }
 
 if (momoOmFeePercentage == null) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text("Fee info not loaded. Please try again.")),
-  );
+  showAnimatedFeedbackDialog(context: context, success: false, message: "Fee info not loaded. Please try again.");;
   return;
 }
 
