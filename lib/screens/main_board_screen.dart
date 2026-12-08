@@ -151,15 +151,8 @@ void _listenToWithdrawalChanges() {
         });
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Withdrawal of ${doc['total'] ?? doc['base_amount']} XAF was rejected. Funds refunded.',
-                style: const TextStyle(color: Colors.white),
-              ),
-              backgroundColor: Colors.red,
-            ),
-          );
+          showAnimatedFeedbackDialog(context: context, success: false, message: 'Withdrawal of ${doc['total'] ?? doc['base_amount']} XAF was rejected. Funds refunded.',
+                style: const TextStyle(color: Colors.white),);;
         }
 
         await _fetchAccountBalance();
@@ -219,12 +212,7 @@ void _listenToWesternUnionChanges() {
         });
 
         // Notify user only if transaction succeeded
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-  content: Text('western_union_funds_credited'.tr()),
-            backgroundColor: Colors.green,
-          ),
-        );
+        showAnimatedFeedbackDialog(context: context, success: false, message: 'western_union_funds_credited'.tr());;
 
         // Refresh balance display Access token not received
         await _fetchAccountBalance();
@@ -286,9 +274,7 @@ void _detectCarrier(String number) {
 
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("user_not_logged_in".tr())),
-    );
+    showAnimatedFeedbackDialog(context: context, success: false, message: "user_not_logged_in".tr());;
     return;
   }
 
@@ -419,18 +405,14 @@ void _detectCarrier(String number) {
                         final parsedAmount = double.tryParse(amountText);
 
                         if (phone.isEmpty || parsedAmount == null || parsedAmount <= 0) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text("please_fill_all_fields".tr())),
-                          );
+                          showAnimatedFeedbackDialog(context: context, success: false, message: "please_fill_all_fields".tr());;
                           return;
                         }
 
                         _detectCarrier(phone);
 
                         if (carrier != 'MTN') {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text("only_mtn_supported".tr())),
-                          );
+                          showAnimatedFeedbackDialog(context: context, success: false, message: "only_mtn_supported".tr());;
                           return;
                         }
 

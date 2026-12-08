@@ -132,9 +132,7 @@ class _MtnToBankTransferPageState extends State<MtnToBankTransferPage> {
   }
 
   void _showSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.red),
-    );
+    showAnimatedFeedbackDialog(context: context, success: false, message: message);;
   }
 
   @override
