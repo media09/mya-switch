@@ -272,8 +272,10 @@ final userDoc = await FirebaseFirestore.instance
 
 final registeredName = userDoc.data()?['fullName']?.toString().trim() ?? '';
 
+final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
+final withdrawalRef = FirebaseFirestore.instance.collection('withdrawals').doc();
 final withdrawalData = {
-  'withdrawal_id': withdrawalRefIdPlaceholder,
+  'withdrawal_id': withdrawalRef.id,
   'user_id': user.uid,
   'phone': _selectedPhone,
   'full_name': enteredName,        // 👈 the name user entered for this withdrawal
@@ -282,16 +284,26 @@ final withdrawalData = {
   'fee': fee,
   'base_amount': baseAmount,
   'total': totalAmount,
+  'currency': 'XAF',
+  'fee_percent': _withdrawFeePercent ?? 0,
   'method': _selectedMethod,
+  'payment_method': _selectedMethod,
   'status': 'pending',
+  'payment_status': 'awaiting_manual_payout',
   'timestamp': FieldValue.serverTimestamp(),
+  'created_at': FieldValue.serverTimestamp(),
+  'updated_at': FieldValue.serverTimestamp(),
+  'approved_by': null,
+  'approved_at': null,
+  'rejected_by': null,
+  'rejected_at': null,
+  'rejection_reason': '',
+  'paid_at': null,
+  'payment_reference': '',
   'credited': false,
   'refunded': false,
+  'refund_reference': '',
 };
-
-
-    final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
-    final withdrawalRef = FirebaseFirestore.instance.collection('withdrawals').doc();
 
     await FirebaseFirestore.instance.runTransaction((tx) async {
       final snap = await tx.get(userRef);
