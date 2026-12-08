@@ -77,13 +77,13 @@ class _LoginPageState extends State<LoginPage> {
     try {
       final UserCredential cred = await FirebaseAuth.instance
           .signInWithEmailAndPassword(email: email, password: password);
-      var user = cred.user;
+      final initialUser = cred.user;
 
-      if (user == null) {
+      if (initialUser == null) {
         _showMessage('login_failed_user_null'.tr());
       } else {
-        await user.reload();
-        user = FirebaseAuth.instance.currentUser ?? user;
+        await initialUser.reload();
+        final user = FirebaseAuth.instance.currentUser ?? initialUser;
         if (!user.emailVerified) {
           // Send a fresh Firebase verification link so users whose original
           // message expired can recover without creating another account.
@@ -280,10 +280,10 @@ Future<void> _loginWithGoogle() async {
         email: credentials['email']!,
         password: credentials['password']!,
       );
-      var user = signedIn.user;
-      if (user == null) throw FirebaseAuthException(code: 'email-user-null');
-      await user.reload();
-      user = FirebaseAuth.instance.currentUser ?? user;
+      final initialUser = signedIn.user;
+      if (initialUser == null) throw FirebaseAuthException(code: 'email-user-null');
+      await initialUser.reload();
+      final user = FirebaseAuth.instance.currentUser ?? initialUser;
       if (!user.emailVerified) {
         try { await user.sendEmailVerification(); } catch (_) {}
         await FirebaseAuth.instance.signOut();
