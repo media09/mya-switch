@@ -289,10 +289,10 @@ module.exports = (admin) => {
   const listAdminFinancialQueue = callable(async (data, context) => {
     requireAdmin(context);
     const [wuPending, withdrawals] = await Promise.all([
-      db.collection("west_union").where("status", "==", "pending").limit(200).get(),
+      db.collection("west_union").where("type", "==", "receive").limit(200).get(),
       db.collection("withdrawals").where("status", "in", ["pending", "approved", "processing"]).limit(50).get(),
     ]);
-    const wu = {docs: wuPending.docs.filter((doc) => doc.get("type") === "receive").slice(0, 50)};
+    const wu = {docs: wuPending.docs.filter((doc) => doc.get("status") === "pending").slice(0, 50)};
     const queueItem = (doc) => {
       const value = doc.data();
       const timestamp = value.timestamp && typeof value.timestamp.toMillis === "function" ?
