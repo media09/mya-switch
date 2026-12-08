@@ -125,7 +125,7 @@ Future<void> _completePhoneSignIn(PhoneAuthCredential credential) async {
     }
     throw FirebaseAuthException(
       code: 'phone-profile-not-found',
-      message: 'This phone number is not linked to an existing MYA account.',
+      message: tr('phone_not_linked_use_link'),
     );
   }
   await _checkUserProfileAndNavigate(user);
@@ -216,6 +216,9 @@ Future<void> _loginWithGoogle() async {
         await _checkUserProfileAndNavigate(currentUser);
         return;
       }
+      if (e.code == 'credential-already-in-use') {
+        await FirebaseAuth.instance.signOut();
+      }
       rethrow;
     }
   }
@@ -301,6 +304,7 @@ Future<void> _loginWithGoogle() async {
           }
         },
         verificationFailed: (e) {
+          FirebaseAuth.instance.signOut();
           if (mounted) _showMessage(e.message ?? 'Phone verification failed.');
         },
         codeSent: (verificationId, resendToken) {
