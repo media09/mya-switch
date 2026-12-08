@@ -43,47 +43,46 @@ class _SignupSecurityScreenState extends State<SignupSecurityScreen> {
     try {
       final email = _emailController.text.trim().toLowerCase();
       final password = _passwordController.text;
-      User? user = FirebaseAuth.instance.currentUser;
-
-      // A previous attempt may have created the Auth account but failed while
-      // saving its profile or sending the verification email. Reuse that
-      // same signed-in account instead of attempting to create a duplicate.
-      if (user != null && (user.email ?? '').toLowerCase() != email) {
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser != null && (currentUser.email ?? '').toLowerCase() != email) {
         throw FirebaseAuthException(
           code: 'another-account-signed-in',
           message: 'Sign out of the current account before creating a new one.',
         );
       }
 
-      if (user == null) {
+      final User user;
+      if (currentUser != null) {
+        user = currentUser;
+      } else {
         final userCredential = await FirebaseAuth.instance
             .createUserWithEmailAndPassword(email: email, password: password);
-        user = userCredential.user;
-      }
-
-      if (user == null) {
-        throw FirebaseAuthException(
-          code: 'user-not-created',
-          message: 'Firebase did not return the created account.',
-        );
+        final createdUser = userCredential.user;
+        if (createdUser == null) {
+          throw FirebaseAuthException(
+            code: 'user-not-created',
+            message: 'Firebase did not return the created account.',
+          );
+        }
+        user = createdUser;
       }
 
       await user.reload();
-      user = FirebaseAuth.instance.currentUser ?? user;
+      final refreshedUser = FirebaseAuth.instance.currentUser ?? user;
 
-      final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
+      final userRef = FirebaseFirestore.instance.collection('users').doc(refreshedUser.uid);
       final profile = await userRef.get();
       if (!profile.exists) {
         await userRef.set({
           'fullName': _fullNameController.text.trim(),
-          'email': user.email ?? email,
+          'email': refreshedUser.email ?? email,
           'phone': _phoneController.text.trim(),
           'createdAt': FieldValue.serverTimestamp(),
         });
       }
 
-      if (!user.emailVerified) {
-        await user.sendEmailVerification();
+      if (!refreshedUser.emailVerified) {
+        await refreshedUser.sendEmailVerification();
       }
 
       await FirebaseAuth.instance.signOut();
