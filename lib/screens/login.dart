@@ -48,23 +48,23 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _checkUserProfileAndNavigate(User user) async {
-    final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
-
+    final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
+    final doc = await userRef.get();
     if (!doc.exists) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => SignupSecurityScreen(email: user.email ?? ''),
-        ),
-      );
-    } else {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => const HomeController(initialIndex: 2),
-        ),
-      );
+      // Restore a missing profile for an already authenticated provider account.
+      // Merge avoids overwriting any profile fields if another process creates it.
+      await userRef.set({
+        'email': user.email ?? '',
+        'fullName': user.displayName ?? '',
+        'phone': user.phoneNumber ?? '',
+        'createdAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
     }
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const HomeController(initialIndex: 2)),
+      (route) => false,
+    );
   }
 
   Future<void> _loginWithEmailPassword() async {
@@ -195,29 +195,9 @@ hintText: 'phone'.tr(),
             },
           ),
           const SizedBox(height: 16),
-          Text('password'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.primary)),
-          const SizedBox(height: 8),
-          TextFormField(
-            controller: _passwordController,
-            obscureText: _obscurePassword,
+          Text(
+            'An SMS verification code will be sent to this number.',
             style: TextStyle(color: Theme.of(context).colorScheme.primary),
-            decoration: InputDecoration(
-              hintText: 'password'.tr(),
-              filled: true,
-              fillColor: darkSurface,
-              border: const UnderlineInputBorder(),
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _obscurePassword ? Icons.visibility : Icons.visibility_off,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-              ),
-            ),
-            validator: (value) {
-              if (value == null || value.length < 6) return 'password_min_length'.tr();
-              return null;
-            },
           ),
           const SizedBox(height: 24),
           SizedBox(
