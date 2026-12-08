@@ -148,8 +148,11 @@ void _listenToWithdrawalChanges() {
         });
 
         if (mounted) {
-          showAnimatedFeedbackDialog(context: context, success: false, message: 'Withdrawal of ${doc['total'] ?? doc['base_amount']} XAF was rejected. Funds refunded.',
-                style: const TextStyle(color: Colors.white),);;
+          showAnimatedFeedbackDialog(
+            context: context,
+            success: false,
+            message: 'Withdrawal of ${doc['total'] ?? doc['base_amount']} XAF was rejected. Funds refunded.',
+          );
         }
 
         await _fetchAccountBalance();
