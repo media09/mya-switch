@@ -48,7 +48,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   bool _isValidPhoneNumber(String phone) {
-    final digits = phone.replaceAll(RegExp(r'\\D'), '');
+    final digits = phone.replaceAll(RegExp(r'\D'), '');
     return digits.length >= 8 && digits.length <= 15;
   }
 
