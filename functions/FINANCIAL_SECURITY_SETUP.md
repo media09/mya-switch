@@ -4,7 +4,7 @@ These callable Cloud Functions replace the client-side withdrawal PIN check and 
 
 ## What is protected
 
-- Withdrawal PINs are HMAC-SHA256 digests stored in Firebase Authentication custom claims. The HMAC key is a Firebase Secret Manager secret (PIN_PEPPER), so a copied digest cannot be used for an offline four-digit PIN search.
+- Withdrawal PINs are HMAC-SHA256 digests stored in Firebase Authentication custom claims. The HMAC key is a Firebase Secret Manager secret (PIN_PEPPER), so a copied digest cannot be used for an offline four-digit PIN search. Keep this secret stable; rotating it invalidates existing PIN hashes and requires a coordinated PIN reset.
 - Legacy plaintext users/{uid}.pin values are migrated by migrateLegacyWithdrawalPin and deleted from the user profile before the withdrawal screen loads profile data. The app also migrates when opening the PIN settings screen.
 - Failed PIN attempts are kept in an atomic private subcollection document under the existing user profile, not in local SharedPreferences. The rules addendum blocks direct client access.
 - createWithdrawal verifies the PIN on the server, enforces a five-attempt/15-minute lock, reads the authoritative fees/FiUJtTbIkhH9GFbMdssD.fund_local rate, and atomically reserves the wallet balance and creates the existing withdrawals document. A client request ID makes retries idempotent.
@@ -41,7 +41,7 @@ The repository is linked to Firebase project myapay-32b04. These steps must be r
    cd functions
    npm run manage-admin -- grant FIREBASE_AUTH_UID
    ```
-   Revoke it with npm run manage-admin -- revoke FIREBASE_AUTH_UID. This script uses Application Default Credentials. It preserves other custom claims. The administrator must sign out/in or refresh the ID token after a claim change.
+   Revoke it with npm run manage-admin -- revoke FIREBASE_AUTH_UID. This script uses Application Default Credentials. It preserves other custom claims. The administrator must sign out/in or refresh the ID token after a claim change. The protected financial screen appears in Profile only when the admin claim is present.
 7. Confirm the project has the expected fees/FiUJtTbIkhH9GFbMdssD.fund_local numeric field. The server intentionally fails closed if it is missing or invalid.
 
 ## Existing PIN migration
