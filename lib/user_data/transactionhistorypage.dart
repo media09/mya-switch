@@ -128,7 +128,9 @@ Stream<List<Map<String, dynamic>>> getMergedTransactionsStream() {
         : data.where((tx) {
             final sender = (tx['sender'] ?? tx['phone'] ?? '').toString().toLowerCase();
             final receiver = (tx['receiver'] ?? tx['bankNumber'] ?? tx['cardNumber'] ?? '').toString().toLowerCase();
-            return sender.contains(query) || receiver.contains(query);
+            final senderName = (tx['sender_name'] ?? tx['user_name'] ?? '').toString().toLowerCase();
+            final receiverName = (tx['receiver_name'] ?? tx['bankHolder'] ?? tx['cardHolder'] ?? '').toString().toLowerCase();
+            return sender.contains(query) || receiver.contains(query) || senderName.contains(query) || receiverName.contains(query);
           }).toList();
 
     filtered.sort((a, b) => b['_date'].compareTo(a['_date']));
