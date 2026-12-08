@@ -295,9 +295,17 @@ module.exports = (admin) => {
     requireAdmin(context);
     const [wuPending, withdrawals] = await Promise.all([
       db.collection("west_union").where("type", "==", "receive").limit(200).get(),
-      db.collection("withdrawals").where("status", "in", ["pending", "approved", "processing"]).limit(50).get(),
+      db.collection("withdrawals").where("status", "in", ["pending", "approved", "processing", "rejected", "failed"]).limit(100).get(),
     ]);
-    const wu = {docs: wuPending.docs.filter((doc) => doc.get("status") === "pending").slice(0, 50)};
+    const wu = {docs: wuPending.docs.filter((doc) =>
+      doc.get("status") === "pending" ||
+      (doc.get("status") === "approved" && doc.get("credited") !== true)
+    ).slice(0, 50)};
+    const withdrawalQueue = {
+      docs: withdrawals.docs.filter((doc) =>
+        !["rejected", "failed"].includes(doc.get("status")) || doc.get("refunded") !== true
+      ).slice(0, 50),
+    };
     const queueItem = (doc) => {
       const value = doc.data();
       const timestamp = value.timestamp && typeof value.timestamp.toMillis === "function" ?
@@ -321,7 +329,7 @@ module.exports = (admin) => {
     };
     return {
       westernUnion: wu.docs.map(queueItem),
-      withdrawals: withdrawals.docs.map(queueItem),
+      withdrawals: withdrawalQueue.docs.map(queueItem),
     };
   });
 
@@ -346,7 +354,8 @@ module.exports = (admin) => {
         throw new HttpsError("not-found", "Western Union receive transaction not found.");
       }
       const status = String(wuSnap.get("status") || "pending");
-      if (status !== "pending") {
+      if (status !== "pending" &&
+          !(status === "approved" && wuSnap.get("credited") !== true)) {
         if (status === "approved" && wuSnap.get("credited") === true) return;
         throw new HttpsError("failed-precondition", "This transaction has already been processed.");
       }
@@ -425,13 +434,15 @@ module.exports = (admin) => {
       const current = String(withdrawalSnap.get("status") || "pending");
       const uid = String(withdrawalSnap.get("user_id") || "");
       if (!uid) throw new HttpsError("failed-precondition", "Withdrawal has no owner.");
-      if (current === nextStatus) return;
+      const refundReconciliation = current === nextStatus &&
+        ["rejected", "failed"].includes(current) && withdrawalSnap.get("refunded") !== true;
+      if (current === nextStatus && !refundReconciliation) return;
       const transitions = {
         pending: ["approved", "processing", "rejected", "failed"],
         approved: ["processing", "paid", "failed"],
         processing: ["paid", "failed"],
       };
-      if (!(transitions[current] || []).includes(nextStatus)) {
+      if (!refundReconciliation && !(transitions[current] || []).includes(nextStatus)) {
         throw new HttpsError("failed-precondition", "Invalid withdrawal status transition.");
       }
       const userRef = db.collection("users").doc(uid);
