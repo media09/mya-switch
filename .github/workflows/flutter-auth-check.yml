@@ -5,6 +5,9 @@ on:
     branches:
       - fix/authentication-refactor
       - fix/mtn-orange-reliability
+  pull_request:
+    branches:
+      - fix/authentication-refactor
 
 jobs:
   analyze:
@@ -19,4 +22,15 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
       - name: Analyze Flutter project
-        run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+        shell: bash
+        run: |
+          set +e
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.log
+          result=${PIPESTATUS[0]}
+          {
+            echo "### Flutter analyze output"
+            echo '~~~text'
+            cat analyze.log
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$result"
