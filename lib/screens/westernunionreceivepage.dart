@@ -207,9 +207,11 @@ if (mtcn.length != 15 || !RegExp(r'^\d{15}
   } catch (e) {
     _showSnackBar(tr('an_error_occurred'));
   } finally {
-    setState(() {
-      _isSubmitting = false;
-    });
+    if (mounted) {
+      setState(() {
+        _isSubmitting = false;
+      });
+    }
   }
 }
 
