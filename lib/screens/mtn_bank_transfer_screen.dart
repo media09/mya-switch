@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -304,6 +305,8 @@ class _MtnToBankTransferPageState extends State<MtnToBankTransferPage> {
     final fee = amountValue * 0.05;
     final total = amountValue + fee;
 
+    final profile = await FirebaseFirestore.instance.collection('users').doc(user!.uid).get();
+    final senderName = (profile.data()?['fullName'] ?? user!.displayName ?? 'Unknown').toString();
     final uuid = const Uuid().v4();
     final String apiUser = "be72b69c-537e-48aa-a9ec-7a628a507ed8";
     final String apiKey = "f10c3f09e38944d5bcf978cc634244bb";
@@ -377,6 +380,8 @@ class _MtnToBankTransferPageState extends State<MtnToBankTransferPage> {
               await FirebaseFirestore.instance.collection("mtn_payments").doc(uuid).set({
                 "transactionId": uuid,
                 "user_id": user!.uid,
+                "sender_name": senderName,
+                "receiver_name": nameController.text.trim(),
                 "phone": phoneController.text.trim(),
                 "bank": selectedbank,
                 "bankNumber": bankNumberController.text,
@@ -406,39 +411,7 @@ class _MtnToBankTransferPageState extends State<MtnToBankTransferPage> {
 
         if (success) {
           // Show dialog first
-          showDialog(
-            context: context,
-            barrierDismissible: false,
-            builder: (_) => AlertDialog(
-              backgroundColor: Colors.black,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              title: const Icon(Icons.check_circle, color: Colors.green, size: 64),
-              content: Text(
-tr('transfer_success'),                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-              ),
-              actions: [
-                Center(
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.black),
-                    onPressed: () {
-                      if (!mounted) return;
-                      Navigator.pop(context); // Close dialog first
-                      // Now navigate to waiting page
-                      Navigator.pushReplacement(
-  context,
-  MaterialPageRoute(
-    builder: (_) => const WaitingPage(),
-  ),
-);
-
-                    },
-                    child: const Text('OK'),
-                  ),
-                )
-              ],
-            ),
-          );
+          showAnimatedFeedbackDialog(context: context, success: true, message: tr('transfer_success'), onAction: () { if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WaitingPage())); });
         } else {
           _showResultDialog(success: false, message: failReason ?? "Transaction not completed");
         }
@@ -476,45 +449,7 @@ tr('transfer_success'),                textAlign: TextAlign.center,
   }
 
   void _showResultDialog({required bool success, String? message, String? transactionId}) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        backgroundColor: Colors.black,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Icon(success ? Icons.check_circle : Icons.error, color: success ? Colors.green : Colors.red, size: 64),
-        content: Text(
-  success ? tr('transfer_success') : '${tr('transfer_failed')}\n\n$message',
-  textAlign: TextAlign.center,
-  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-),
-
-        actions: [
-          Center(
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.black),
-              onPressed: () {
-                if (!mounted) return;
-                Navigator.pop(context); // Close the dialog first
-
-                if (success && transactionId != null) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    Navigator.pushReplacement(
-  context,
-  MaterialPageRoute(
-    builder: (_) => const WaitingPage(),
-  ),
-);
-
-                  });
-                }
-              },
-child: Text('ok'.tr()),
-            ),
-          )
-        ],
-      ),
-    );
+    showAnimatedFeedbackDialog(context: context, success: success, message: message ?? (success ? tr('transfer_success') : tr('transfer_failed')), onAction: () { if (success && transactionId != null && mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WaitingPage())); });
   }
 }
 

@@ -47,12 +47,12 @@ class _TransactionProcessingScreenState extends State<TransactionProcessingScree
       if (data == null) return;
       final status = data['status'];
 
-      if (status == 'approved' || status == 'rejected') {
+      if (['approved', 'rejected', 'successful', 'failed'].contains(status)) {
         _progressTimer?.cancel();
         setState(() {
           _progress = 1.0;
-          _status = status;
-          _message = status == 'approved'
+          _status = (status == 'approved' || status == 'successful') ? 'approved' : 'rejected';
+          _message = (status == 'approved' || status == 'successful')
               ? 'transaction_success'.tr()
               : 'transaction_failed1'.tr();
         });
