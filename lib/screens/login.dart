@@ -43,6 +43,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _showMessage(String msg) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
@@ -119,7 +120,11 @@ Future<void> _completePhoneSignIn(PhoneAuthCredential credential) async {
     if (result.additionalUserInfo?.isNewUser == true) {
       // Firebase Phone Auth creates an Auth user for an unregistered number.
       // Remove only that just-created account; never delete an existing account.
-      await user.delete();
+      try {
+        await user.delete();
+      } on FirebaseAuthException {
+        await FirebaseAuth.instance.signOut();
+      }
     } else {
       await FirebaseAuth.instance.signOut();
     }
@@ -143,7 +148,10 @@ Future<void> _loginWithPhoneAndPassword() async {
         try {
           await _completePhoneSignIn(credential);
         } on FirebaseAuthException catch (e) {
-          if (mounted) _showMessage(e.message ?? 'Phone sign-in failed.');
+          _showMessage(e.message ?? 'Phone sign-in failed.');
+        } catch (_) {
+          await FirebaseAuth.instance.signOut();
+          _showMessage('login_error'.tr());
         }
       },
       verificationFailed: (e) {
