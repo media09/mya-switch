@@ -223,7 +223,7 @@ Future<void> _submitWithdraw(String pin) async {
   setState(() => _isSubmitting = true);
   try {
     final baseAmount = double.parse(_amountController.text.trim());
-    final requestId = const Uuid().v4();
+    final requestId = _pendingRequestKey ??= const Uuid().v4();
     await FirebaseFunctions.instance.httpsCallable('createWithdrawal').call({
       'pin': pin,
       'requestId': requestId,
@@ -234,6 +234,7 @@ Future<void> _submitWithdraw(String pin) async {
     });
 
     if (!mounted) return;
+    _pendingRequestKey = null;
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
