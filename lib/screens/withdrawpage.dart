@@ -355,7 +355,7 @@ throw Exception('insufficient_balance_exception'.tr());
       SnackBar(content: Text('withdraw_failed_error'.tr(args: [e.toString()]))),
     );
   } finally {
-    setState(() => _isSubmitting = false);
+    if (mounted) setState(() => _isSubmitting = false);
   }
 }
 
@@ -366,6 +366,13 @@ Map<String, double> _calculateFeeAndTotal(double amount) {
   return {'fee': fee, 'total': total};
 }
 
+
+  @override
+  void dispose() {
+    _fullNameController.dispose();
+    _amountController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
