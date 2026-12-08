@@ -71,11 +71,6 @@ module.exports = (functions, admin) => {
   async function verifyPinAndUpdateAttempts(uid, pin) {
     const authUser = await admin.auth().getUser(uid);
     const claims = authUser.customClaims || {};
-    const lockedUntil = Number(claims.withdrawalPinLockedUntil || 0);
-    if (lockedUntil > Date.now()) {
-      throw new functions.https.HttpsError("resource-exhausted", "PIN temporarily locked. Try again later.");
-    }
-
     const userRef = db.collection("users").doc(uid);
     const userSnap = await userRef.get();
     const legacyPin = userSnap.exists ? userSnap.get("pin") : null;
@@ -92,33 +87,47 @@ module.exports = (functions, admin) => {
           withdrawalPinSalt: salt,
           withdrawalPinHash: expected,
           withdrawalPinVersion: 1,
-          withdrawalPinFailedAttempts: 0,
-          withdrawalPinLockedUntil: 0,
         });
         await userRef.update({pin: admin.firestore.FieldValue.delete()});
       }
     }
 
     const matched = legacyMatch || (salt && expected && safeEqualHex(expected, pinDigest(uid, salt, pin)));
+    const attemptsRef = userRef.collection("private_security").doc("withdrawal_pin");
+    const now = Date.now();
+    const attemptState = await db.runTransaction(async (tx) => {
+      const state = await tx.get(attemptsRef);
+      const lockedUntil = Number(state.exists ? state.get("locked_until") || 0 : 0);
+      if (lockedUntil > now) return {locked: true, remaining: 0};
+
+      if (matched) {
+        tx.set(attemptsRef, {
+          failed_attempts: 0,
+          locked_until: 0,
+          updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        }, {merge: true});
+        return {locked: false, remaining: MAX_PIN_ATTEMPTS};
+      }
+
+      const attempts = Number(state.exists ? state.get("failed_attempts") || 0 : 0) + 1;
+      const lock = attempts >= MAX_PIN_ATTEMPTS ? now + PIN_LOCK_MS : 0;
+      tx.set(attemptsRef, {
+        failed_attempts: attempts >= MAX_PIN_ATTEMPTS ? 0 : attempts,
+        locked_until: lock,
+        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+      }, {merge: true});
+      return {locked: lock > 0, remaining: Math.max(0, MAX_PIN_ATTEMPTS - attempts)};
+    });
+
+    if (attemptState.locked) {
+      throw new functions.https.HttpsError("resource-exhausted", "PIN temporarily locked for 15 minutes.");
+    }
     if (!matched) {
-      const attempts = Number(claims.withdrawalPinFailedAttempts || 0) + 1;
-      const lock = attempts >= MAX_PIN_ATTEMPTS ? Date.now() + PIN_LOCK_MS : 0;
-      await updateClaims(uid, {
-        withdrawalPinFailedAttempts: attempts >= MAX_PIN_ATTEMPTS ? 0 : attempts,
-        withdrawalPinLockedUntil: lock,
-      });
-      const remaining = Math.max(0, MAX_PIN_ATTEMPTS - attempts);
       throw new functions.https.HttpsError(
-        lock ? "resource-exhausted" : "permission-denied",
-        lock ? "PIN locked for 15 minutes after too many attempts." :
-          "Incorrect PIN. " + remaining + " attempt(s) remaining."
+        "permission-denied",
+        "Incorrect PIN. " + attemptState.remaining + " attempt(s) remaining."
       );
     }
-
-    await updateClaims(uid, {
-      withdrawalPinFailedAttempts: 0,
-      withdrawalPinLockedUntil: 0,
-    });
   }
 
   function safeEqualText(a, b) {
@@ -176,10 +185,13 @@ module.exports = (functions, admin) => {
       withdrawalPinSalt: salt,
       withdrawalPinHash: pinDigest(uid, salt, pin),
       withdrawalPinVersion: 1,
-      withdrawalPinFailedAttempts: 0,
-      withdrawalPinLockedUntil: 0,
     });
     const userRef = db.collection("users").doc(uid);
+    await userRef.collection("private_security").doc("withdrawal_pin").set({
+      failed_attempts: 0,
+      locked_until: 0,
+      updated_at: admin.firestore.FieldValue.serverTimestamp(),
+    }, {merge: true});
     const userSnap = await userRef.get();
     if (userSnap.exists && userSnap.get("pin") != null) {
       await userRef.update({pin: admin.firestore.FieldValue.delete()});
