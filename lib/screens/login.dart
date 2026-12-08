@@ -106,7 +106,7 @@ class _LoginPageState extends State<LoginPage> {
     } catch (e) {
       _showMessage('Login error. Please try again.');
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -212,7 +212,7 @@ Future<void> _loginWithGoogle() async {
       await _checkUserProfileAndNavigate(user);
     } on FirebaseAuthException catch (e) {
       if (e.code == 'provider-already-linked' &&
-          currentUser.phoneNumber == credential.providerId) {
+          currentUser.phoneNumber == _fullPhone.trim()) {
         await _checkUserProfileAndNavigate(currentUser);
         return;
       }
@@ -232,7 +232,7 @@ Future<void> _loginWithGoogle() async {
     final credentials = await showDialog<Map<String, String>>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Link phone to existing account'),
+        title: Text('link_phone_title'.tr()),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(
             controller: emailController,
@@ -245,7 +245,7 @@ Future<void> _loginWithGoogle() async {
             decoration: InputDecoration(labelText: 'password'.tr()),
           ),
           const SizedBox(height: 8),
-          const Text('This is a one-time step for existing accounts not yet linked to phone sign-in.'),
+          Text('link_phone_description'.tr()),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text('cancel'.tr())),
@@ -349,7 +349,7 @@ hintText: 'phone'.tr(),
           ),
           const SizedBox(height: 16),
           Text(
-            'An SMS verification code will be sent to this number.',
+            'sms_will_be_sent'.tr(),
             style: TextStyle(color: Theme.of(context).colorScheme.primary),
           ),
           const SizedBox(height: 24),
@@ -367,7 +367,7 @@ hintText: 'phone'.tr(),
             alignment: Alignment.center,
             child: TextButton(
               onPressed: _isLoading ? null : _startPhoneLinking,
-              child: const Text('First time? Link this number to your existing MYA account.'),
+              child: Text('link_phone_first_time'.tr()),
             ),
           ),
         ],
@@ -678,15 +678,15 @@ class _PhoneLinkCodeScreenState extends State<_PhoneLinkCodeScreen> {
   }
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Link phone number')),
+    appBar: AppBar(title: Text('link_phone_number'.tr())),
     body: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
-      Text('Enter the SMS code sent to ${widget.phoneNumber}.'),
+      Text(tr('sms_code_sent_to', args: [widget.phoneNumber])),
       TextField(controller: _codeController, keyboardType: TextInputType.number,
-        maxLength: 6, decoration: InputDecoration(labelText: 'SMS verification code', errorText: _error)),
+        maxLength: 6, decoration: InputDecoration(labelText: 'sms_verification_code'.tr(), errorText: _error)),
       const SizedBox(height: 16),
       SizedBox(width: double.infinity, child: ElevatedButton(
         onPressed: _loading ? null : _verify,
-        child: _loading ? const CircularProgressIndicator() : const Text('Verify and link phone'),
+        child: _loading ? const CircularProgressIndicator() : Text('verify_link_phone'.tr()),
       )),
     ])),
   );
