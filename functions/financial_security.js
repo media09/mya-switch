@@ -325,6 +325,8 @@ module.exports = (admin) => {
         method: value.method || value.payment_method || "",
         fee: Number(value.fee || 0),
         total: Number(value.total || 0),
+        credited: value.credited === true,
+        refunded: value.refunded === true,
       };
     };
     return {
@@ -358,6 +360,9 @@ module.exports = (admin) => {
           !(status === "approved" && wuSnap.get("credited") !== true)) {
         if (status === "approved" && wuSnap.get("credited") === true) return;
         throw new HttpsError("failed-precondition", "This transaction has already been processed.");
+      }
+      if (decision === "reject" && status !== "pending") {
+        throw new HttpsError("failed-precondition", "An approved Western Union request cannot be rejected through reconciliation.");
       }
       const uid = String(wuSnap.get("user_id") || "");
       if (!uid) throw new HttpsError("failed-precondition", "Transaction has no user owner.");
