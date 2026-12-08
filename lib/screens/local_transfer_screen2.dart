@@ -109,7 +109,7 @@ void _updateCarriersAndTitle() {
 
   if (receiver.length >= 2) {
     if (isOrangePrefix(receiver)) {
-      rCarrier = 'orange';
+      rCarrier = 'mtn';
     } else if (isCamtelPrefix(receiver)) {
       rCarrier = 'camtel';
     }
@@ -117,7 +117,7 @@ void _updateCarriersAndTitle() {
 
   if (sender.length >= 2) {
     if (isOrangePrefix(sender)) {
-      sCarrier = 'orange';
+      sCarrier = 'mtn';
     } else if (isCamtelPrefix(sender)) {
       sCarrier = 'camtel';
     }
@@ -125,12 +125,12 @@ void _updateCarriersAndTitle() {
 
   String dynamicTitle = tr('mya_pay');  // or 'MYA PAY' if you want hardcoded fallback
   if (rCarrier != null && sCarrier != null) {
-    if (sCarrier == 'orange' && rCarrier == 'camtel') {
-      dynamicTitle = 'Orange Money → CAMTEL';
-    } else if (sCarrier == 'camtel' && rCarrier == 'orange') {
-      dynamicTitle = 'CAMTEL → Orange Money';
-    } else if (sCarrier == rCarrier && rCarrier == 'orange') {
-      dynamicTitle = 'Orange Money → Orange Money';
+    if (sCarrier == 'mtn' && rCarrier == 'camtel') {
+      dynamicTitle = 'MoMo → CAMTEL';
+    } else if (sCarrier == 'camtel' && rCarrier == 'mtn') {
+      dynamicTitle = 'CAMTEL → MoMo';
+    } else if (sCarrier == rCarrier && rCarrier == 'mtn') {
+      dynamicTitle = 'MoMo → MoMo';
     } else if (sCarrier == rCarrier && rCarrier == 'camtel') {
       dynamicTitle = 'CAMTEL → CAMTEL';
     }
@@ -388,7 +388,7 @@ message: "${tr('payment_request_failed')}: ${payRes.statusCode}",
           break;
         } else if (status == "FAILED" || status == "REJECTED") {
           failReason = reason.isNotEmpty ? reason : failReason;
-          await FirebaseFirestore.instance.collection("orange_camtel").doc(uuid).update({
+          await FirebaseFirestore.instance.collection("ORANGE").doc(uuid).update({
             "status": "failed",
             "updatedAt": FieldValue.serverTimestamp(),
           });

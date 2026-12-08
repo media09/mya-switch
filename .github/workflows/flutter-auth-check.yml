@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/authentication-refactor
+      - fix/mtn-orange-reliability
 
 jobs:
   analyze:
