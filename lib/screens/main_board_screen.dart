@@ -28,6 +28,7 @@ class MainBoardScreen extends StatefulWidget {
 
 class _MainBoardScreenState extends State<MainBoardScreen> {
   double accountBalance = 0;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _balanceSubscription;
 
     String? carrier;
   String? carrierLogo;
@@ -40,8 +41,21 @@ void initState() {
   super.initState();
   _secureAccessCheck();
   _fetchAccountBalance();
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  if (uid != null) {
+    _balanceSubscription = FirebaseFirestore.instance.collection('users').doc(uid).snapshots().listen((snapshot) {
+      final value = snapshot.data()?['account_balance'];
+      if (mounted && value is num) setState(() => accountBalance = value.toDouble());
+    });
+  }
 
 }
+
+  @override
+  void dispose() {
+    _balanceSubscription?.cancel();
+    super.dispose();
+  }
 
   /* ───────────────────── AUTH / BALANCE HELPERS  ─────────────────── */
 
