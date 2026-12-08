@@ -62,6 +62,7 @@ class _WithdrawPageState extends State<WithdrawPage> {
       final data = doc.data();
       final verified = List<String>.from(data?['verifiedPhones'] ?? []);
       setState(() {
+        _fullNameController.text = data?['fullName']?.toString() ?? '';
         _verifiedPhones = verified;
         _selectedPhone = verified.isNotEmpty ? verified.first : null;
         _accountBalance = (data?['account_balance'] ?? 0).toDouble();
@@ -97,15 +98,17 @@ class _WithdrawPageState extends State<WithdrawPage> {
           .get();
 
       final raw = doc.data()?['fund_local'];
-      if (raw != null) {
+      if (raw != null && double.tryParse(raw.toString()) != null) {
+        if (!mounted) return;
         setState(() {
-          _withdrawFeePercent = double.tryParse(raw.toString());
+          _withdrawFeePercent = double.parse(raw.toString());
           _isFetchingFee = false;
         });
       } else {
-        throw Exception("Field 'fund_local' not found.");
+        throw Exception("Field 'fund_local' not found or invalid.");
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isFetchingFee = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text("Failed to load fee: $e")),
@@ -148,7 +151,10 @@ void _promptForPin() async {
   setState(() => _isProcessingPin = true);
 
   final user = FirebaseAuth.instance.currentUser;
-  if (user == null) return;
+  if (user == null) {
+    if (mounted) setState(() => _isProcessingPin = false);
+    return;
+  }
 
   final userDoc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
   final savedPin = userDoc.data()?['pin'];
@@ -267,6 +273,7 @@ final userDoc = await FirebaseFirestore.instance
 final registeredName = userDoc.data()?['fullName']?.toString().trim() ?? '';
 
 final withdrawalData = {
+  'withdrawal_id': withdrawalRefIdPlaceholder,
   'user_id': user.uid,
   'phone': _selectedPhone,
   'full_name': enteredName,        // 👈 the name user entered for this withdrawal
