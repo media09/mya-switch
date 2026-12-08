@@ -98,7 +98,7 @@ void _updateCarriersAndTitle() {
   final receiver = normalize(_receiverController.text);
   final sender = normalize(_senderController.text);
 
-  final List<String> mtnPrefixes = ['67', '651', '652', '653', '654', '680', '681', '682', '683', '684'];
+  final List<String> mtnPrefixes = ['67', '650', '651', '652', '653', '654', '680', '681', '682', '683', '684'];
   final List<String> orangePrefixes = ['69', '655', '656', '657', '658', '659', '685', '686', '687', '688', '689'];
 
   String? rCarrier;
@@ -155,7 +155,7 @@ if ((receiver.isNotEmpty && rCarrier == null) || (sender.isNotEmpty && sCarrier 
   Future<void> _pickContact(TextEditingController controller) async {
     final permission = await FlutterContacts.requestPermission();
     if (!permission) {
-      showAnimatedFeedbackDialog(context: context, success: false, message: 'contacts_permission_denied'.tr());;
+      showAnimatedFeedbackDialog(context: context, success: false, message: 'contacts_permission_denied'.tr());
       return;
     }
 
@@ -163,7 +163,7 @@ if ((receiver.isNotEmpty && rCarrier == null) || (sender.isNotEmpty && sCarrier 
     final phoneContacts = contacts.where((c) => c.phones.isNotEmpty).toList();
 
     if (phoneContacts.isEmpty) {
-      showAnimatedFeedbackDialog(context: context, success: false, message: 'no_contacts_found'.tr());;
+      showAnimatedFeedbackDialog(context: context, success: false, message: 'no_contacts_found'.tr());
       return;
     }
 
@@ -229,7 +229,7 @@ Future<void> _initiatePayment() async {
   final amount = double.tryParse(_amountController.text.trim());
 
   if (senderRaw.isEmpty || receiverRaw.isEmpty || receiverName.isEmpty || amount == null || amount <= 0) {
-    showAnimatedFeedbackDialog(context: context, success: false, message: "fill_all_fields".tr());;
+    showAnimatedFeedbackDialog(context: context, success: false, message: "fill_all_fields".tr());
     return;
   }
 
@@ -277,17 +277,17 @@ final isOrange = startsWithAny(sender, orangePrefixes);
 
 
   if (!isMTN && !isOrange) {
-    showAnimatedFeedbackDialog(context: context, success: false, message: "only_supported_carriers".tr());;
+    showAnimatedFeedbackDialog(context: context, success: false, message: "only_supported_carriers".tr());
     return;
   }
 
   if (isOrange) {
-    showAnimatedFeedbackDialog(context: context, success: false, message: "om_not_supported".tr());;
+    showAnimatedFeedbackDialog(context: context, success: false, message: "om_not_supported".tr());
     return;
   }
 
 if (momoOmFeePercentage == null) {
-  showAnimatedFeedbackDialog(context: context, success: false, message: "Fee info not loaded. Please try again.");;
+  showAnimatedFeedbackDialog(context: context, success: false, message: "Fee info not loaded. Please try again.");
   return;
 }
 
