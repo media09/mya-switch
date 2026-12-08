@@ -229,4 +229,4 @@ exports.sendApprovalEmail = functions.firestore
   });
 
 // Secure financial operations: callable functions with server-side PIN and admin authorization.
-Object.assign(exports, require("./financial_security")(functions, admin));
+Object.assign(exports, require("./financial_security")(admin));
