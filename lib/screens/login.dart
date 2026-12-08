@@ -120,14 +120,20 @@ Future<void> _completePhoneSignIn(PhoneAuthCredential credential) async {
   final result = await FirebaseAuth.instance.signInWithCredential(credential);
   final user = result.user;
   if (user == null) throw FirebaseAuthException(code: 'phone-user-null');
-  final profile = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+  DocumentSnapshot<Map<String, dynamic>> profile;
+  try {
+    profile = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+  } catch (_) {
+    await FirebaseAuth.instance.signOut();
+    rethrow;
+  }
   if (!profile.exists) {
     if (result.additionalUserInfo?.isNewUser == true) {
       // Firebase Phone Auth creates an Auth user for an unregistered number.
       // Remove only that just-created account; never delete an existing account.
       try {
         await user.delete();
-      } on FirebaseAuthException {
+      } catch (_) {
         await FirebaseAuth.instance.signOut();
       }
     } else {
