@@ -63,7 +63,7 @@ class _MtnToBankTransferPageState extends State<MtnToBankTransferPage> {
       cleaned = cleaned.substring(3);
     }
 
-    final mtnPrefixes = ['67', '651', '652', '653', '654', '680', '681', '682', '683', '684'];
+    final mtnPrefixes = ['67', '650', '651', '652', '653', '654', '680', '681', '682', '683', '684'];
     final orangePrefixes = ['69', '655', '656', '657', '658', '659', '685', '686', '687', '688', '689'];
 
     bool isMtn = mtnPrefixes.any((prefix) => cleaned.startsWith(prefix));

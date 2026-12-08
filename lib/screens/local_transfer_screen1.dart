@@ -256,6 +256,11 @@ Future<void> _initiatePayment() async {
     return;
   }
 
+  if (!receiver.startsWith('62')) {
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('camtel_not_supported'));
+    return;
+  }
+
  if (momoOmFeePercentage == null) {
   showAnimatedFeedbackDialog(context: context, success: false, message: "Fee info not loaded. Please try again.");
   return;
