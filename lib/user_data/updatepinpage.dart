@@ -34,7 +34,12 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
       if (!mounted) return;
       setState(() {
         _hasPin = result.data['hasPin'] == true;
-        _showPasswordPrompt = _hasPin;
+        final hasPasswordProvider = _auth.currentUser?.providerData
+                .any((provider) => provider.providerId == 'password') ??
+            false;
+        // Password accounts reauthenticate here. Phone/Google accounts must have
+        // signed in recently; the callable enforces the same ten-minute window.
+        _showPasswordPrompt = _hasPin && hasPasswordProvider;
         _loading = false;
       });
     } catch (_) {
@@ -58,6 +63,8 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
       await _auth.currentUser?.getIdToken(true);
       _showSnack(_hasPin ? 'pin_updated_successfully'.tr() : 'pin_set_successfully'.tr());
       if (mounted) Navigator.pop(context);
+    } on FirebaseFunctionsException catch (e) {
+      _showSnack(e.message ?? 'failed_to_save_pin'.tr());
     } catch (e) {
       _showSnack('failed_to_save_pin'.tr());
     }
