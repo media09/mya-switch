@@ -5,7 +5,8 @@ These callable Cloud Functions replace the client-side withdrawal PIN check and 
 ## What is protected
 
 - Withdrawal PINs are HMAC-SHA256 digests stored in Firebase Authentication custom claims. The HMAC key is a Firebase Secret Manager secret (PIN_PEPPER), so a copied digest cannot be used for an offline four-digit PIN search.
-- Legacy plaintext users/{uid}.pin values are migrated by migrateLegacyWithdrawalPin and deleted from the user profile. The app calls this migration when opening the PIN and withdrawal screens.
+- Legacy plaintext users/{uid}.pin values are migrated by migrateLegacyWithdrawalPin and deleted from the user profile before the withdrawal screen loads profile data. The app also migrates when opening the PIN settings screen.
+- Failed PIN attempts are kept in an atomic private subcollection document under the existing user profile, not in local SharedPreferences. The rules addendum blocks direct client access.
 - createWithdrawal verifies the PIN on the server, enforces a five-attempt/15-minute lock, reads the authoritative fees/FiUJtTbIkhH9GFbMdssD.fund_local rate, and atomically reserves the wallet balance and creates the existing withdrawals document. A client request ID makes retries idempotent.
 - adminVerifyWesternUnionReceive only credits a wallet after an administrator explicitly confirms provider verification and supplies a verification reference. The status change and wallet credit happen in one Firestore transaction, with a credited guard and duplicate-MTCN check.
 - adminProcessWithdrawal enforces status transitions. Rejection/failure refunds the reserved amount in the same transaction and only once. Marking paid requires a payout reference.
