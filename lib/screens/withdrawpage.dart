@@ -29,6 +29,7 @@ class _WithdrawPageState extends State<WithdrawPage> {
   bool _isFetchingFee = true;
   bool _feeLoadFailed = false;
   bool _pinSecurityReady = false;
+  bool _isCheckingPinSecurity = true;
   String? _balanceError;
   bool _isProcessingPin = false;
 
@@ -75,17 +76,26 @@ class _WithdrawPageState extends State<WithdrawPage> {
     try {
       await FirebaseFunctions.instance.httpsCallable('migrateLegacyWithdrawalPin').call();
       if (!mounted) return;
-      setState(() => _pinSecurityReady = true);
+      setState(() {
+        _pinSecurityReady = true;
+        _isCheckingPinSecurity = false;
+      });
       await _fetchUserData();
     } on FirebaseFunctionsException catch (e) {
       if (!mounted) return;
-      setState(() => _pinSecurityReady = false);
+      setState(() {
+        _pinSecurityReady = false;
+        _isCheckingPinSecurity = false;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.message ?? 'PIN security is unavailable. Please try again later.')),
       );
     } catch (_) {
       if (!mounted) return;
-      setState(() => _pinSecurityReady = false);
+      setState(() {
+        _pinSecurityReady = false;
+        _isCheckingPinSecurity = false;
+      });
     }
   }
 
@@ -299,8 +309,10 @@ Map<String, double> _calculateFeeAndTotal(double amount) {
         padding: const EdgeInsets.all(20),
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 400),
-          child: _isFetchingFee || !_pinSecurityReady
+          child: _isFetchingFee || _isCheckingPinSecurity
     ? const Center(child: CircularProgressIndicator(color: Colors.orange))
+    : !_pinSecurityReady
+        ? const Center(child: Text('PIN security is unavailable. Please try again later.', style: TextStyle(color: Colors.redAccent)))
     : _feeLoadFailed || _withdrawFeePercent == null
         ? const Center(child: Text('Withdrawal fee unavailable. Please try again later.', style: TextStyle(color: Colors.redAccent)))
         : Column(
