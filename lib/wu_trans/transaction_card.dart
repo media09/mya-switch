@@ -28,6 +28,14 @@ class TransactionCard extends StatelessWidget {
         return tr('pending');
       case 'rejected':
         return tr('rejected');
+      case 'processing':
+        return 'Processing';
+      case 'paid':
+        return 'Paid';
+      case 'failed':
+        return 'Failed';
+      case 'refunded':
+        return 'Refunded';
       default:
         return status;
     }
@@ -68,8 +76,12 @@ class TransactionCard extends StatelessWidget {
             ),
             if (type == 'send') ...[
               ListTile(
-                title: Text("${'recipient'.tr()}: ${tx['recipient_name']}"),
-                subtitle: Text("${tx['recipient_city']} - ${tx['recipient_country']}"),
+                title: Text("${'recipient'.tr()}: ${tx['recipient_name'] ?? tx['receiver_name'] ?? '-'}"),
+                subtitle: Text("${tx['recipient_city'] ?? '-'} - ${tx['recipient_country'] ?? '-'}"),
+              ),
+              ListTile(
+                title: Text("Sender: ${tx['sender_name'] ?? tx['user_name'] ?? '-'}"),
+                subtitle: Text("${tx['sender_phone'] ?? ''} · ${tx['sender_email'] ?? ''}"),
               ),
               ListTile(
                 title: Text("${'total'.tr()}: ${tx['total']} XAF"),
@@ -77,8 +89,12 @@ class TransactionCard extends StatelessWidget {
               ),
             ] else ...[
               ListTile(
-                title: Text("${'sender'.tr()}: ${tx['sender_name']}"),
-                subtitle: Text("${tx['sender_country']}"),
+                title: Text("${'sender'.tr()}: ${tx['sender_name'] ?? '-'}"),
+                subtitle: Text("${tx['sender_country'] ?? '-'}"),
+              ),
+              ListTile(
+                title: Text("Receiver: ${tx['receiver_name'] ?? tx['user_name'] ?? '-'}"),
+                subtitle: Text("${tx['receiver_email'] ?? ''}"),
               ),
               ListTile(
                 title: Text("${'method'.tr()}: ${tx['receive_method']}"),
