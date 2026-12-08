@@ -1,9 +1,6 @@
 name: Flutter authentication checks
 
 on:
-  push:
-    branches:
-      - fix/authentication-refactor
   pull_request:
     branches:
       - main
