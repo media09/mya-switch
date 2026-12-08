@@ -282,9 +282,30 @@ module.exports = (functions, admin) => {
       db.collection("withdrawals").where("status", "in", ["pending", "approved", "processing"])
         .orderBy("timestamp", "desc").limit(50).get(),
     ]);
+    const queueItem = (doc) => {
+      const value = doc.data();
+      const timestamp = value.timestamp && typeof value.timestamp.toMillis === "function" ?
+        value.timestamp.toMillis() : null;
+      return {
+        id: doc.id,
+        user_id: value.user_id || "",
+        status: value.status || "pending",
+        amount: Number(value.payout_amount || value.amount || 0),
+        currency: value.payout_currency || value.currency || "XAF",
+        timestamp: timestamp,
+        mtcn_code: value.mtcn_code || "",
+        sender_name: value.sender_name || "",
+        sender_country: value.sender_country || "",
+        receiver_name: value.receiver_name || value.user_name || "",
+        receiver_phone: value.receiver_phone || "",
+        method: value.method || value.payment_method || "",
+        fee: Number(value.fee || 0),
+        total: Number(value.total || 0),
+      };
+    };
     return {
-      westernUnion: wu.docs.map((doc) => ({id: doc.id, ...doc.data()})),
-      withdrawals: withdrawals.docs.map((doc) => ({id: doc.id, ...doc.data()})),
+      westernUnion: wu.docs.map(queueItem),
+      withdrawals: withdrawals.docs.map(queueItem),
     };
   });
 
