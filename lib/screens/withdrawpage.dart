@@ -173,7 +173,7 @@ Future<void> _promptForPin() async {
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
               onPressed: () {
-                if (!RegExp(r'^\d{4}(inputPin)) return;
+                if (!RegExp(r'^\d{4}$').hasMatch(inputPin) return;
                 Navigator.pop(dialogContext, inputPin);
               },
               child: Text('verify'.tr()),
