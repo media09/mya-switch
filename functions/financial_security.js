@@ -1,0 +1,448 @@
+const crypto = require("crypto");
+const {defineSecret} = require("firebase-functions/params");
+
+const PIN_PEPPER = defineSecret("PIN_PEPPER");
+const PIN_LENGTH = 4;
+const MAX_PIN_ATTEMPTS = 5;
+const PIN_LOCK_MS = 15 * 60 * 1000;
+const FEE_DOC_ID = "FiUJtTbIkhH9GFbMdssD";
+
+module.exports = (functions, admin) => {
+  const db = admin.firestore();
+  const secureCallable = functions.runWith({secrets: [PIN_PEPPER]});
+
+  function requireUser(context) {
+    if (!context.auth) {
+      throw new functions.https.HttpsError("unauthenticated", "Sign in is required.");
+    }
+    return context.auth.uid;
+  }
+
+  function requireAdmin(context) {
+    const uid = requireUser(context);
+    if (context.auth.token.admin !== true) {
+      throw new functions.https.HttpsError("permission-denied", "Administrator access is required.");
+    }
+    return uid;
+  }
+
+  function pepper() {
+    const value = PIN_PEPPER.value();
+    if (!value || value.length < 32) {
+      throw new functions.https.HttpsError("failed-precondition", "PIN security is not configured on the server.");
+    }
+    return value;
+  }
+
+  function pinDigest(uid, salt, pin) {
+    return crypto.createHmac("sha256", pepper())
+      .update(uid + ":" + salt + ":" + pin)
+      .digest("hex");
+  }
+
+  function safeEqualHex(a, b) {
+    if (typeof a !== "string" || typeof b !== "string" ||
+        !/^[a-f0-9]{64}$/i.test(a) || !/^[a-f0-9]{64}$/i.test(b)) return false;
+    return crypto.timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
+  }
+
+  function validatePin(pin) {
+    return typeof pin === "string" && /^\d{4}$/.test(pin);
+  }
+
+  function requireRecentAuthentication(context) {
+    const authTime = Number(context.auth.token.auth_time || 0) * 1000;
+    if (!authTime || Date.now() - authTime > 10 * 60 * 1000) {
+      throw new functions.https.HttpsError(
+        "failed-precondition",
+        "Please sign in again before changing your withdrawal PIN."
+      );
+    }
+  }
+
+  async function updateClaims(uid, patch) {
+    const user = await admin.auth().getUser(uid);
+    await admin.auth().setCustomUserClaims(uid, {
+      ...(user.customClaims || {}),
+      ...patch,
+    });
+  }
+
+  async function verifyPinAndUpdateAttempts(uid, pin) {
+    const authUser = await admin.auth().getUser(uid);
+    const claims = authUser.customClaims || {};
+    const lockedUntil = Number(claims.withdrawalPinLockedUntil || 0);
+    if (lockedUntil > Date.now()) {
+      throw new functions.https.HttpsError("resource-exhausted", "PIN temporarily locked. Try again later.");
+    }
+
+    const userRef = db.collection("users").doc(uid);
+    const userSnap = await userRef.get();
+    const legacyPin = userSnap.exists ? userSnap.get("pin") : null;
+    let salt = claims.withdrawalPinSalt;
+    let expected = claims.withdrawalPinHash;
+    let legacyMatch = false;
+
+    if ((!salt || !expected) && typeof legacyPin === "string") {
+      legacyMatch = safeEqualText(legacyPin, pin);
+      if (legacyMatch) {
+        salt = crypto.randomBytes(16).toString("hex");
+        expected = pinDigest(uid, salt, pin);
+        await updateClaims(uid, {
+          withdrawalPinSalt: salt,
+          withdrawalPinHash: expected,
+          withdrawalPinVersion: 1,
+          withdrawalPinFailedAttempts: 0,
+          withdrawalPinLockedUntil: 0,
+        });
+        await userRef.update({pin: admin.firestore.FieldValue.delete()});
+      }
+    }
+
+    const matched = legacyMatch || (salt && expected && safeEqualHex(expected, pinDigest(uid, salt, pin)));
+    if (!matched) {
+      const attempts = Number(claims.withdrawalPinFailedAttempts || 0) + 1;
+      const lock = attempts >= MAX_PIN_ATTEMPTS ? Date.now() + PIN_LOCK_MS : 0;
+      await updateClaims(uid, {
+        withdrawalPinFailedAttempts: attempts >= MAX_PIN_ATTEMPTS ? 0 : attempts,
+        withdrawalPinLockedUntil: lock,
+      });
+      const remaining = Math.max(0, MAX_PIN_ATTEMPTS - attempts);
+      throw new functions.https.HttpsError(
+        lock ? "resource-exhausted" : "permission-denied",
+        lock ? "PIN locked for 15 minutes after too many attempts." :
+          "Incorrect PIN. " + remaining + " attempt(s) remaining."
+      );
+    }
+
+    await updateClaims(uid, {
+      withdrawalPinFailedAttempts: 0,
+      withdrawalPinLockedUntil: 0,
+    });
+  }
+
+  function safeEqualText(a, b) {
+    if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+    return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  }
+
+  const migrateLegacyWithdrawalPin = secureCallable.https.onCall(async (data, context) => {
+    const uid = requireUser(context);
+    const userRef = db.collection("users").doc(uid);
+    const userSnap = await userRef.get();
+    const legacyPin = userSnap.exists ? userSnap.get("pin") : null;
+    const authUser = await admin.auth().getUser(uid);
+    const claims = authUser.customClaims || {};
+
+    if (claims.withdrawalPinHash && claims.withdrawalPinSalt) {
+      if (legacyPin != null) await userRef.update({pin: admin.firestore.FieldValue.delete()});
+      return {hasPin: true, migrated: legacyPin != null};
+    }
+    if (typeof legacyPin !== "string" || !validatePin(legacyPin)) {
+      return {hasPin: false, migrated: false};
+    }
+
+    const salt = crypto.randomBytes(16).toString("hex");
+    await updateClaims(uid, {
+      withdrawalPinSalt: salt,
+      withdrawalPinHash: pinDigest(uid, salt, legacyPin),
+      withdrawalPinVersion: 1,
+      withdrawalPinFailedAttempts: 0,
+      withdrawalPinLockedUntil: 0,
+    });
+    await userRef.update({pin: admin.firestore.FieldValue.delete()});
+    return {hasPin: true, migrated: true};
+  });
+
+  const getWithdrawalPinStatus = functions.https.onCall(async (data, context) => {
+    const uid = requireUser(context);
+    const user = await admin.auth().getUser(uid);
+    const claims = user.customClaims || {};
+    if (claims.withdrawalPinHash && claims.withdrawalPinSalt) return {hasPin: true};
+    const profile = await db.collection("users").doc(uid).get();
+    return {hasPin: profile.exists && validatePin(profile.get("pin"))};
+  });
+
+  const setWithdrawalPin = secureCallable.https.onCall(async (data, context) => {
+    const uid = requireUser(context);
+    requireRecentAuthentication(context);
+    const pin = data && data.pin;
+    if (!validatePin(pin)) {
+      throw new functions.https.HttpsError("invalid-argument", "PIN must contain exactly four digits.");
+    }
+
+    const salt = crypto.randomBytes(16).toString("hex");
+    await updateClaims(uid, {
+      withdrawalPinSalt: salt,
+      withdrawalPinHash: pinDigest(uid, salt, pin),
+      withdrawalPinVersion: 1,
+      withdrawalPinFailedAttempts: 0,
+      withdrawalPinLockedUntil: 0,
+    });
+    const userRef = db.collection("users").doc(uid);
+    const userSnap = await userRef.get();
+    if (userSnap.exists && userSnap.get("pin") != null) {
+      await userRef.update({pin: admin.firestore.FieldValue.delete()});
+    }
+    return {success: true};
+  });
+
+  const createWithdrawal = secureCallable.https.onCall(async (data, context) => {
+    const uid = requireUser(context);
+    const pin = data && data.pin;
+    const requestId = data && data.requestId;
+    const amount = Number(data && data.amount);
+    const phone = String(data && data.phone || "").trim();
+    const recipientName = String(data && data.fullName || "").trim();
+    const method = String(data && data.method || "");
+
+    if (!validatePin(pin)) throw new functions.https.HttpsError("invalid-argument", "A valid four-digit PIN is required.");
+    if (typeof requestId !== "string" || !/^[A-Za-z0-9_-]{16,100}$/.test(requestId)) {
+      throw new functions.https.HttpsError("invalid-argument", "Invalid withdrawal request reference.");
+    }
+    if (!Number.isFinite(amount) || amount < 1000 || amount > 100000000) {
+      throw new functions.https.HttpsError("invalid-argument", "Withdrawal amount is invalid.");
+    }
+    if (!phone || phone.length > 32 || !recipientName || recipientName.length > 120 ||
+        !["MoMo", "OM"].includes(method)) {
+      throw new functions.https.HttpsError("invalid-argument", "Withdrawal details are incomplete.");
+    }
+
+    await verifyPinAndUpdateAttempts(uid, pin);
+
+    const userRef = db.collection("users").doc(uid);
+    const feeRef = db.collection("fees").doc(FEE_DOC_ID);
+    const withdrawalRef = db.collection("withdrawals").doc(requestId);
+    const result = await db.runTransaction(async (tx) => {
+      const existing = await tx.get(withdrawalRef);
+      if (existing.exists) {
+        if (existing.get("user_id") !== uid) {
+          throw new functions.https.HttpsError("already-exists", "Request reference already used.");
+        }
+        return {withdrawalId: withdrawalRef.id, duplicateRequest: true};
+      }
+      const userSnap = await tx.get(userRef);
+      const feeSnap = await tx.get(feeRef);
+      if (!userSnap.exists) throw new functions.https.HttpsError("failed-precondition", "User profile is missing.");
+      const feePercent = Number(feeSnap.exists ? feeSnap.get("fund_local") : NaN);
+      if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent > 100) {
+        throw new functions.https.HttpsError("failed-precondition", "Withdrawal fee configuration is unavailable.");
+      }
+      const balance = Number(userSnap.get("account_balance") || 0);
+      const fee = amount * feePercent / 100;
+      const total = amount + fee;
+      if (!Number.isFinite(balance) || balance < total) {
+        throw new functions.https.HttpsError("failed-precondition", "Insufficient wallet balance.");
+      }
+
+      const registeredName = String(userSnap.get("fullName") || "");
+      const now = admin.firestore.FieldValue.serverTimestamp();
+      tx.create(withdrawalRef, {
+        withdrawal_id: withdrawalRef.id,
+        request_id: requestId,
+        user_id: uid,
+        phone: phone,
+        full_name: recipientName,
+        registered_name: registeredName,
+        amount: amount,
+        fee: fee,
+        base_amount: amount,
+        total: total,
+        currency: "XAF",
+        fee_percent: feePercent,
+        method: method,
+        payment_method: method,
+        status: "pending",
+        payment_status: "awaiting_manual_payout",
+        timestamp: now,
+        created_at: now,
+        updated_at: now,
+        approved_by: null,
+        approved_at: null,
+        rejected_by: null,
+        rejected_at: null,
+        rejection_reason: "",
+        paid_at: null,
+        payment_reference: "",
+        credited: false,
+        refunded: false,
+        refund_reference: "",
+      });
+      tx.update(userRef, {account_balance: balance - total});
+      return {withdrawalId: withdrawalRef.id, duplicateRequest: false};
+    });
+    return result;
+  });
+
+  const listAdminFinancialQueue = functions.https.onCall(async (data, context) => {
+    requireAdmin(context);
+    const [wu, withdrawals] = await Promise.all([
+      db.collection("west_union").where("type", "==", "receive").where("status", "==", "pending")
+        .orderBy("timestamp", "desc").limit(50).get(),
+      db.collection("withdrawals").where("status", "in", ["pending", "approved", "processing"])
+        .orderBy("timestamp", "desc").limit(50).get(),
+    ]);
+    return {
+      westernUnion: wu.docs.map((doc) => ({id: doc.id, ...doc.data()})),
+      withdrawals: withdrawals.docs.map((doc) => ({id: doc.id, ...doc.data()})),
+    };
+  });
+
+  const adminVerifyWesternUnionReceive = functions.https.onCall(async (data, context) => {
+    const adminUid = requireAdmin(context);
+    const transactionId = String(data && data.transactionId || "");
+    const decision = String(data && data.decision || "");
+    const verificationReference = String(data && data.verificationReference || "").trim();
+    const adminNote = String(data && data.adminNote || "").trim();
+    const providerVerified = data && data.providerVerified === true;
+    if (!transactionId || !["approve", "reject"].includes(decision)) {
+      throw new functions.https.HttpsError("invalid-argument", "Invalid Western Union decision.");
+    }
+    if (decision === "approve" && (!providerVerified || !verificationReference)) {
+      throw new functions.https.HttpsError("failed-precondition", "Confirm provider MTCN verification and enter its reference before crediting.");
+    }
+
+    const wuRef = db.collection("west_union").doc(transactionId);
+    await db.runTransaction(async (tx) => {
+      const wuSnap = await tx.get(wuRef);
+      if (!wuSnap.exists || wuSnap.get("type") !== "receive") {
+        throw new functions.https.HttpsError("not-found", "Western Union receive transaction not found.");
+      }
+      const status = String(wuSnap.get("status") || "pending");
+      if (status !== "pending") {
+        if (status === "approved" && wuSnap.get("credited") === true) return;
+        throw new functions.https.HttpsError("failed-precondition", "This transaction has already been processed.");
+      }
+      const uid = String(wuSnap.get("user_id") || "");
+      if (!uid) throw new functions.https.HttpsError("failed-precondition", "Transaction has no user owner.");
+      const userRef = db.collection("users").doc(uid);
+      const userSnap = await tx.get(userRef);
+      if (!userSnap.exists) throw new functions.https.HttpsError("not-found", "Recipient wallet was not found.");
+
+      if (decision === "reject") {
+        tx.update(wuRef, {
+          status: "rejected",
+          verification_status: "rejected",
+          verified_by: adminUid,
+          verified_at: admin.firestore.FieldValue.serverTimestamp(),
+          admin_note: adminNote,
+          updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        return;
+      }
+
+      if (wuSnap.get("credited") === true) {
+        throw new functions.https.HttpsError("already-exists", "Wallet credit has already been applied.");
+      }
+      const mtcn = String(wuSnap.get("mtcn_code") || "");
+      const duplicateQuery = db.collection("west_union").where("mtcn_code", "==", mtcn).limit(2);
+      const duplicates = await tx.get(duplicateQuery);
+      if (duplicates.docs.some((doc) => doc.id !== transactionId)) {
+        throw new functions.https.HttpsError("already-exists", "This MTCN is already attached to another transaction.");
+      }
+      const amount = Number(wuSnap.get("payout_amount") || wuSnap.get("amount"));
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new functions.https.HttpsError("failed-precondition", "Western Union payout amount is invalid.");
+      }
+      const balance = Number(userSnap.get("account_balance") || 0);
+      tx.update(userRef, {account_balance: balance + amount});
+      tx.update(wuRef, {
+        status: "approved",
+        verification_status: "verified",
+        payment_status: "credited",
+        credited: true,
+        credited_at: admin.firestore.FieldValue.serverTimestamp(),
+        verified_by: adminUid,
+        verified_at: admin.firestore.FieldValue.serverTimestamp(),
+        verification_reference: verificationReference,
+        admin_note: adminNote,
+        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+      });
+    });
+    return {success: true};
+  });
+
+  const adminProcessWithdrawal = functions.https.onCall(async (data, context) => {
+    const adminUid = requireAdmin(context);
+    const withdrawalId = String(data && data.withdrawalId || "");
+    const nextStatus = String(data && data.status || "");
+    const paymentReference = String(data && data.paymentReference || "").trim();
+    const rejectionReason = String(data && data.rejectionReason || "").trim();
+    const allowed = ["approved", "processing", "paid", "rejected", "failed"];
+    if (!withdrawalId || !allowed.includes(nextStatus)) {
+      throw new functions.https.HttpsError("invalid-argument", "Invalid withdrawal update.");
+    }
+    if (nextStatus === "paid" && !paymentReference) {
+      throw new functions.https.HttpsError("invalid-argument", "A payout reference is required to mark a withdrawal as paid.");
+    }
+    const withdrawalRef = db.collection("withdrawals").doc(withdrawalId);
+    await db.runTransaction(async (tx) => {
+      const withdrawalSnap = await tx.get(withdrawalRef);
+      if (!withdrawalSnap.exists) throw new functions.https.HttpsError("not-found", "Withdrawal not found.");
+      const current = String(withdrawalSnap.get("status") || "pending");
+      const uid = String(withdrawalSnap.get("user_id") || "");
+      if (!uid) throw new functions.https.HttpsError("failed-precondition", "Withdrawal has no owner.");
+      if (current === nextStatus) return;
+      const transitions = {
+        pending: ["approved", "processing", "rejected", "failed"],
+        approved: ["processing", "paid", "failed"],
+        processing: ["paid", "failed"],
+      };
+      if (!(transitions[current] || []).includes(nextStatus)) {
+        throw new functions.https.HttpsError("failed-precondition", "Invalid withdrawal status transition.");
+      }
+      const userRef = db.collection("users").doc(uid);
+      const userSnap = await tx.get(userRef);
+      if (!userSnap.exists) throw new functions.https.HttpsError("not-found", "Withdrawal wallet owner not found.");
+
+      const update = {
+        status: nextStatus,
+        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        last_admin_action_by: adminUid,
+      };
+      if (nextStatus === "approved") update.approved_by = adminUid;
+      if (nextStatus === "approved") update.approved_at = admin.firestore.FieldValue.serverTimestamp();
+      if (nextStatus === "rejected") {
+        update.rejected_by = adminUid;
+        update.rejected_at = admin.firestore.FieldValue.serverTimestamp();
+        update.rejection_reason = rejectionReason;
+      }
+      if (nextStatus === "paid") {
+        update.paid_at = admin.firestore.FieldValue.serverTimestamp();
+        update.payment_reference = paymentReference;
+        update.payment_status = "paid";
+      }
+      if (nextStatus === "processing") update.processing_at = admin.firestore.FieldValue.serverTimestamp();
+
+      if (nextStatus === "rejected" || nextStatus === "failed") {
+        if (withdrawalSnap.get("refunded") === true) {
+          throw new functions.https.HttpsError("already-exists", "This withdrawal has already been refunded.");
+        }
+        const total = Number(withdrawalSnap.get("total") ||
+          (Number(withdrawalSnap.get("amount") || 0) + Number(withdrawalSnap.get("fee") || 0)));
+        if (!Number.isFinite(total) || total <= 0) {
+          throw new functions.https.HttpsError("failed-precondition", "Withdrawal refund amount is invalid.");
+        }
+        const balance = Number(userSnap.get("account_balance") || 0);
+        tx.update(userRef, {account_balance: balance + total});
+        update.refunded = true;
+        update.refunded_at = admin.firestore.FieldValue.serverTimestamp();
+        update.refund_reference = "withdrawal-refund-" + withdrawalId;
+        update.payment_status = "refunded";
+        update.failed_at = nextStatus === "failed" ? admin.firestore.FieldValue.serverTimestamp() : null;
+      }
+      tx.update(withdrawalRef, update);
+    });
+    return {success: true};
+  });
+
+  return {
+    migrateLegacyWithdrawalPin,
+    getWithdrawalPinStatus,
+    setWithdrawalPin,
+    createWithdrawal,
+    listAdminFinancialQueue,
+    adminVerifyWesternUnionReceive,
+    adminProcessWithdrawal,
+  };
+};
