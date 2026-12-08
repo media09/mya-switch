@@ -21,6 +21,11 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.41.0'
+      - name: Check Firebase Functions JavaScript syntax
+        run: |
+          node --check functions/index.js
+          node --check functions/financial_security.js
+          node --check functions/scripts/manage-admin.js
       - name: Resolve dependencies
         run: flutter pub get
       - name: Analyze Flutter project
