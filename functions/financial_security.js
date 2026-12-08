@@ -3,7 +3,6 @@ const {defineSecret} = require("firebase-functions/params");
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 
 const PIN_PEPPER = defineSecret("PIN_PEPPER");
-const PIN_LENGTH = 4;
 const MAX_PIN_ATTEMPTS = 5;
 const PIN_LOCK_MS = 15 * 60 * 1000;
 const FEE_DOC_ID = "FiUJtTbIkhH9GFbMdssD";
@@ -158,8 +157,6 @@ module.exports = (admin) => {
       withdrawalPinSalt: salt,
       withdrawalPinHash: pinDigest(uid, salt, legacyPin),
       withdrawalPinVersion: 1,
-      withdrawalPinFailedAttempts: 0,
-      withdrawalPinLockedUntil: 0,
     });
     await userRef.update({pin: admin.firestore.FieldValue.delete()});
     return {hasPin: true, migrated: true};
@@ -291,10 +288,11 @@ module.exports = (admin) => {
 
   const listAdminFinancialQueue = callable(async (data, context) => {
     requireAdmin(context);
-    const [wu, withdrawals] = await Promise.all([
-      db.collection("west_union").where("type", "==", "receive").where("status", "==", "pending").limit(50).get(),
+    const [wuPending, withdrawals] = await Promise.all([
+      db.collection("west_union").where("status", "==", "pending").limit(200).get(),
       db.collection("withdrawals").where("status", "in", ["pending", "approved", "processing"]).limit(50).get(),
     ]);
+    const wu = {docs: wuPending.docs.filter((doc) => doc.get("type") === "receive").slice(0, 50)};
     const queueItem = (doc) => {
       const value = doc.data();
       const timestamp = value.timestamp && typeof value.timestamp.toMillis === "function" ?
