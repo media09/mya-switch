@@ -68,6 +68,14 @@ class _WaitingPageState extends State<WaitingPage>
               typeLabel: 'MTN MoMo',
             ),
             const SizedBox(height: 20),
+            _buildSectionTitle('withdraw_funds1'.tr()),
+            _buildTransactionStream(
+              collection: 'withdrawals',
+              filterField: 'user_id',
+              statusField: 'status',
+              typeLabel: 'Withdraw Funds',
+            ),
+            const SizedBox(height: 20),
             _buildSectionTitle('western_union_sent'.tr()),
             _buildTransactionStream(
               collection: 'west_union',
