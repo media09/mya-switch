@@ -47,6 +47,11 @@ class _LoginPageState extends State<LoginPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  bool _isValidPhoneNumber(String phone) {
+    final digits = phone.replaceAll(RegExp(r'\\D'), '');
+    return digits.length >= 8 && digits.length <= 15;
+  }
+
   Future<void> _checkUserProfileAndNavigate(User user) async {
     final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
     final doc = await userRef.get();
@@ -139,7 +144,7 @@ Future<void> _completePhoneSignIn(PhoneAuthCredential credential) async {
 Future<void> _loginWithPhoneAndPassword() async {
   if (!_formKey.currentState!.validate() || _isLoading) return;
   final phoneNumber = _fullPhone.trim();
-  if (phoneNumber.isEmpty) { _showMessage('enter_phone_number'.tr()); return; }
+  if (!_isValidPhoneNumber(phoneNumber)) { _showMessage('enter_phone_number'.tr()); return; }
   setState(() => _isLoading = true);
   try {
     await FirebaseAuth.instance.verifyPhoneNumber(
@@ -233,7 +238,7 @@ Future<void> _loginWithGoogle() async {
 
   Future<void> _startPhoneLinking() async {
     final phoneNumber = _fullPhone.trim();
-    if (phoneNumber.isEmpty) {
+    if (!_isValidPhoneNumber(phoneNumber)) {
       _showMessage('enter_phone_number'.tr());
       return;
     }
@@ -355,7 +360,7 @@ hintText: 'phone'.tr(),
             style: TextStyle(color: Theme.of(context).colorScheme.primary),
             onChanged: (phone) => _fullPhone = phone.completeNumber,
             validator: (value) {
-              if (_fullPhone.isEmpty) return 'enter_phone_number'.tr();
+              if (!_isValidPhoneNumber(_fullPhone)) return 'enter_phone_number'.tr();
               return null;
             },
           ),
@@ -513,6 +518,7 @@ hintText: 'phone'.tr(),
                           _emailController.clear();
                           _passwordController.clear();
                           _phoneController.clear();
+                          _fullPhone = '';
                         });
                       }
                     },
