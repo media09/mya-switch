@@ -297,10 +297,10 @@ module.exports = (admin) => {
       db.collection("west_union").where("type", "==", "receive").limit(200).get(),
       db.collection("withdrawals").where("status", "in", ["pending", "approved", "processing", "rejected", "failed"]).limit(100).get(),
     ]);
-    const wu = {docs: wuPending.docs.filter((doc) =>
-      doc.get("status") === "pending" ||
-      (doc.get("status") === "approved" && doc.get("credited") !== true)
-    ).slice(0, 50)};
+    const wu = {docs: wuPending.docs.filter((doc) => {
+      const status = String(doc.get("status") || "").toLowerCase();
+      return status === "pending" || (status === "approved" && doc.get("credited") !== true);
+    }).slice(0, 50)};
     const withdrawalQueue = {
       docs: withdrawals.docs.filter((doc) =>
         !["rejected", "failed"].includes(doc.get("status")) || doc.get("refunded") !== true
@@ -313,7 +313,7 @@ module.exports = (admin) => {
       return {
         id: doc.id,
         user_id: value.user_id || "",
-        status: value.status || "pending",
+        status: String(value.status || "pending").toLowerCase(),
         amount: Number(value.payout_amount || value.amount || 0),
         currency: value.payout_currency || value.currency || "XAF",
         timestamp: timestamp,
@@ -355,7 +355,7 @@ module.exports = (admin) => {
       if (!wuSnap.exists || wuSnap.get("type") !== "receive") {
         throw new HttpsError("not-found", "Western Union receive transaction not found.");
       }
-      const status = String(wuSnap.get("status") || "pending");
+      const status = String(wuSnap.get("status") || "pending").toLowerCase();
       if (status !== "pending" &&
           !(status === "approved" && wuSnap.get("credited") !== true)) {
         if (status === "approved" && wuSnap.get("credited") === true) return;
