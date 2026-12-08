@@ -32,6 +32,7 @@ class _MtnToBankTransferPageState extends State<MtnToBankTransferPage> {
   double amount = 0.0;
   double fee = 0.0;
   double total = 0.0;
+  double feePercentage = 5.0; // Preserve the current 5% until the Firestore setting is configured.
 
   String? carrier; // 'MTN' or 'ORANGE'
   String? carrierLogo; // asset path
@@ -51,6 +52,7 @@ class _MtnToBankTransferPageState extends State<MtnToBankTransferPage> {
     }
 
     amountController.addListener(_updateSummary);
+    _fetchMtnBankFee();
     phoneController.addListener(() => _detectCarrier(phoneController.text));
   }
 
@@ -85,10 +87,24 @@ class _MtnToBankTransferPageState extends State<MtnToBankTransferPage> {
     }
   }
 
+  Future<void> _fetchMtnBankFee() async {
+    try {
+      final doc = await FirebaseFirestore.instance.collection('fees').doc('FiUJtTbIkhH9GFbMdssD').get();
+      final configured = doc.data()?['mtn_bank'];
+      final parsed = configured == null ? null : double.tryParse(configured.toString());
+      if (parsed != null && mounted) {
+        setState(() => feePercentage = parsed);
+        _updateSummary();
+      }
+    } catch (e) {
+      debugPrint('Unable to load MTN bank transfer fee: $e');
+    }
+  }
+
   void _updateSummary() {
     setState(() {
       amount = double.tryParse(amountController.text) ?? 0;
-      fee = amount * 0.05;
+      fee = amount * (feePercentage / 100);
       total = amount + fee;
     });
   }
@@ -300,7 +316,7 @@ class _MtnToBankTransferPageState extends State<MtnToBankTransferPage> {
   Future<void> _sendPayment() async {
     final number = phoneController.text.trim();
     final amountValue = double.tryParse(amountController.text.trim()) ?? 0;
-    final fee = amountValue * 0.05;
+    final fee = amountValue * (feePercentage / 100);
     final total = amountValue + fee;
 
     final profile = await FirebaseFirestore.instance.collection('users').doc(user!.uid).get();
