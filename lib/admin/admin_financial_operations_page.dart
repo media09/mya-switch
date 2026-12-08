@@ -173,16 +173,18 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
         Text('User: ${tx['user_id']}'),
         const SizedBox(height: 8),
         Wrap(spacing: 8, children: [
-          ElevatedButton.icon(
-            onPressed: _busy ? null : () => _verifyReceive(tx),
-            icon: const Icon(Icons.verified),
-            label: const Text('Verify & credit'),
-          ),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : () => _rejectReceive(tx),
-            icon: const Icon(Icons.close),
-            label: const Text('Reject'),
-          ),
+          if (tx['status'] == 'pending' || tx['status'] == 'approved')
+            ElevatedButton.icon(
+              onPressed: _busy ? null : () => _verifyReceive(tx),
+              icon: const Icon(Icons.verified),
+              label: Text(tx['status'] == 'approved' ? 'Reconcile & credit' : 'Verify & credit'),
+            ),
+          if (tx['status'] == 'pending')
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _rejectReceive(tx),
+              icon: const Icon(Icons.close),
+              label: const Text('Reject'),
+            ),
         ]),
         const Text('Credit is applied once by the server after explicit provider verification.',
           style: TextStyle(fontSize: 11, color: Colors.grey)),
@@ -220,6 +222,11 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
             OutlinedButton(
               onPressed: _busy ? null : () => _withdrawAction(tx, 'failed'),
               child: const Text('Failed & refund'),
+            ),
+          if ((tx['status'] == 'rejected' || tx['status'] == 'failed') && tx['refunded'] != true)
+            ElevatedButton(
+              onPressed: _busy ? null : () => _withdrawAction(tx, tx['status'].toString()),
+              child: const Text('Reconcile refund'),
             ),
         ]),
         const Text('A rejection/failure refunds the reserved amount exactly once in the same server transaction.',
