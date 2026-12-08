@@ -1,0 +1,7 @@
+// ADD THIS INSIDE match /databases/{database}/documents IN THE EXISTING FIRESTORE RULES.
+// Do not replace the deployed rules file with this fragment.
+// Also inspect broader recursive wildcard matches: Firestore grants access if ANY matching
+// allow expression evaluates true, so a catch-all allow can override this explicit deny.
+match /users/{userId}/private_security/{securityDocument} {
+  allow read, write: if false;
+}
