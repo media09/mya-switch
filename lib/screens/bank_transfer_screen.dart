@@ -555,6 +555,11 @@ await tx.set(
   }
 
   // Use MTN MoMo path
+  final profileSnapshot = await FirebaseFirestore.instance
+      .collection('users')
+      .doc(user!.uid)
+      .get();
+  final userFullName = profileSnapshot.data()?['fullName']?.toString() ?? '';
   final uuid = const Uuid().v4();
   const String apiUser = "be72b69c-537e-48aa-a9ec-7a628a507ed8";
   const String apiKey = "f10c3f09e38944d5bcf978cc634244bb";
