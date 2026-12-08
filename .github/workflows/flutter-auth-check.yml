@@ -6,7 +6,6 @@ on:
       - fix/authentication-refactor
       - fix/mtn-orange-reliability
       - fix/western-union-withdrawal-safety
-      - fix/western-union-withdrawal-safety
       - fix/server-side-financial-protections
   pull_request:
     branches:
