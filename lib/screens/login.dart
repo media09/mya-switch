@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
-import 'package:mya_switch/screens/signupsecurity.dart';
 import 'package:mya_switch/widgets/home_controller.dart';
 import 'package:mya_switch/screens/termsandconditionspage.dart';
 import 'resetpasswordpage.dart';
@@ -77,14 +76,23 @@ class _LoginPageState extends State<LoginPage> {
     try {
       final UserCredential cred = await FirebaseAuth.instance
           .signInWithEmailAndPassword(email: email, password: password);
-      final user = cred.user;
+      var user = cred.user;
 
       if (user == null) {
         _showMessage('login_failed_user_null'.tr());
       } else {
         await user.reload();
+        user = FirebaseAuth.instance.currentUser ?? user;
         if (!user.emailVerified) {
-_showMessage('verify_email_before_login'.tr());          await FirebaseAuth.instance.signOut();
+          // Send a fresh Firebase verification link so users whose original
+          // message expired can recover without creating another account.
+          try {
+            await user.sendEmailVerification();
+          } on FirebaseAuthException catch (verificationError) {
+            debugPrint('Verification email resend failed: ${verificationError.code}');
+          }
+          await FirebaseAuth.instance.signOut();
+          if (mounted) _showMessage('verify_email_before_login'.tr());
         } else {
           await _checkUserProfileAndNavigate(user);
         }
@@ -161,24 +169,159 @@ Future<void> _loginWithPhoneAndPassword() async {
 }
 
 Future<void> _loginWithGoogle() async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
     try {
-      final GoogleSignIn googleSignIn = GoogleSignIn();
-      final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
+      final googleSignIn = GoogleSignIn();
+      final googleUser = await googleSignIn.signIn();
       if (googleUser == null) return;
 
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      final googleAuth = await googleUser.authentication;
       final credential = GoogleAuthProvider.credential(
         accessToken: googleAuth.accessToken,
         idToken: googleAuth.idToken,
       );
-
-      final userCredential = await FirebaseAuth.instance.signInWithCredential(credential);
-      final user = userCredential.user;
-      if (user != null) await _checkUserProfileAndNavigate(user);
+      final result = await FirebaseAuth.instance.signInWithCredential(credential);
+      final user = result.user;
+      if (user == null) {
+        throw FirebaseAuthException(code: 'google-user-null');
+      }
+      await _checkUserProfileAndNavigate(user);
+    } on FirebaseAuthException catch (e) {
+      if (mounted) _showMessage(e.message ?? 'Google sign-in failed.');
     } catch (e) {
-_showMessage('google_sign_in_error'.tr(args: [e.toString()]));
+      if (mounted) _showMessage('google_sign_in_error'.tr(args: [e.toString()]));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
+
+  Future<void> _linkPhoneCredential(PhoneAuthCredential credential) async {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) {
+      throw FirebaseAuthException(
+        code: 'link-account-session-missing',
+        message: 'Please sign in with your email and password again.',
+      );
+    }
+
+    try {
+      final linked = await currentUser.linkWithCredential(credential);
+      final user = linked.user;
+      if (user == null) throw FirebaseAuthException(code: 'phone-link-user-null');
+      await _checkUserProfileAndNavigate(user);
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'provider-already-linked' &&
+          currentUser.phoneNumber == credential.providerId) {
+        await _checkUserProfileAndNavigate(currentUser);
+        return;
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _startPhoneLinking() async {
+    final phoneNumber = _fullPhone.trim();
+    if (phoneNumber.isEmpty) {
+      _showMessage('enter_phone_number'.tr());
+      return;
+    }
+
+    final emailController = TextEditingController();
+    final passwordController = TextEditingController();
+    final credentials = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Link phone to existing account'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            controller: emailController,
+            keyboardType: TextInputType.emailAddress,
+            decoration: InputDecoration(labelText: 'email'.tr()),
+          ),
+          TextField(
+            controller: passwordController,
+            obscureText: true,
+            decoration: InputDecoration(labelText: 'password'.tr()),
+          ),
+          const SizedBox(height: 8),
+          const Text('This is a one-time step for existing accounts not yet linked to phone sign-in.'),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text('cancel'.tr())),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, {
+              'email': emailController.text.trim(),
+              'password': passwordController.text,
+            }),
+            child: Text('continue'.tr()),
+          ),
+        ],
+      ),
+    );
+    emailController.dispose();
+    passwordController.dispose();
+    if (credentials == null || !mounted) return;
+
+    setState(() => _isLoading = true);
+    try {
+      final signedIn = await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: credentials['email']!,
+        password: credentials['password']!,
+      );
+      var user = signedIn.user;
+      if (user == null) throw FirebaseAuthException(code: 'email-user-null');
+      await user.reload();
+      user = FirebaseAuth.instance.currentUser ?? user;
+      if (!user.emailVerified) {
+        try { await user.sendEmailVerification(); } catch (_) {}
+        await FirebaseAuth.instance.signOut();
+        throw FirebaseAuthException(
+          code: 'email-not-verified',
+          message: 'Verify your email using the link sent to your inbox, then try again.',
+        );
+      }
+
+      final profile = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      if (!profile.exists) {
+        await FirebaseAuth.instance.signOut();
+        throw FirebaseAuthException(
+          code: 'profile-not-found',
+          message: 'The existing MYA profile could not be found. Please contact support.',
+        );
+      }
+
+      await FirebaseAuth.instance.verifyPhoneNumber(
+        phoneNumber: phoneNumber,
+        verificationCompleted: (credential) async {
+          try {
+            await _linkPhoneCredential(credential);
+          } on FirebaseAuthException catch (e) {
+            if (mounted) _showMessage(e.message ?? 'Phone linking failed.');
+          }
+        },
+        verificationFailed: (e) {
+          if (mounted) _showMessage(e.message ?? 'Phone verification failed.');
+        },
+        codeSent: (verificationId, resendToken) {
+          if (!mounted) return;
+          Navigator.push(context, MaterialPageRoute(builder: (_) => _PhoneLinkCodeScreen(
+            verificationId: verificationId,
+            phoneNumber: phoneNumber,
+            onCredential: _linkPhoneCredential,
+          )));
+        },
+        codeAutoRetrievalTimeout: (_) {},
+      );
+    } on FirebaseAuthException catch (e) {
+      if (mounted) _showMessage(e.message ?? 'Phone linking failed.');
+    } catch (_) {
+      if (mounted) _showMessage('login_error'.tr());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
 
   Widget _buildPhoneLogin() {
     return Form(
@@ -218,6 +361,13 @@ hintText: 'phone'.tr(),
               child: _isLoading
                   ? const CircularProgressIndicator()
                   : Text('send_otp'.tr(), style: const TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ),
+          Align(
+            alignment: Alignment.center,
+            child: TextButton(
+              onPressed: _isLoading ? null : _startPhoneLinking,
+              child: const Text('First time? Link this number to your existing MYA account.'),
             ),
           ),
         ],
@@ -487,6 +637,57 @@ class _PhoneLoginCodeScreenState extends State<_PhoneLoginCodeScreen> {
       const SizedBox(height: 16),
       SizedBox(width: double.infinity, child: ElevatedButton(onPressed: _loading ? null : _verify,
         child: _loading ? const CircularProgressIndicator() : const Text('Verify and sign in'))),
+    ])),
+  );
+}
+
+
+class _PhoneLinkCodeScreen extends StatefulWidget {
+  final String verificationId, phoneNumber;
+  final Future<void> Function(PhoneAuthCredential credential) onCredential;
+  const _PhoneLinkCodeScreen({required this.verificationId, required this.phoneNumber,
+    required this.onCredential});
+  @override
+  State<_PhoneLinkCodeScreen> createState() => _PhoneLinkCodeScreenState();
+}
+class _PhoneLinkCodeScreenState extends State<_PhoneLinkCodeScreen> {
+  final _codeController = TextEditingController();
+  bool _loading = false;
+  String? _error;
+  @override
+  void dispose() { _codeController.dispose(); super.dispose(); }
+  Future<void> _verify() async {
+    final code = _codeController.text.trim();
+    if (code.length != 6 || _loading) {
+      setState(() => _error = 'Enter the 6-digit SMS code.');
+      return;
+    }
+    setState(() { _loading = true; _error = null; });
+    try {
+      final credential = PhoneAuthProvider.credential(
+        verificationId: widget.verificationId, smsCode: code,
+      );
+      await widget.onCredential(credential);
+    } on FirebaseAuthException catch (e) {
+      if (mounted) setState(() => _error = e.message ?? 'Invalid or expired SMS code.');
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to link this phone number.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Link phone number')),
+    body: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
+      Text('Enter the SMS code sent to ${widget.phoneNumber}.'),
+      TextField(controller: _codeController, keyboardType: TextInputType.number,
+        maxLength: 6, decoration: InputDecoration(labelText: 'SMS verification code', errorText: _error)),
+      const SizedBox(height: 16),
+      SizedBox(width: double.infinity, child: ElevatedButton(
+        onPressed: _loading ? null : _verify,
+        child: _loading ? const CircularProgressIndicator() : const Text('Verify and link phone'),
+      )),
     ])),
   );
 }
