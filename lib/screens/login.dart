@@ -102,41 +102,51 @@ _showMessage('verify_email_before_login'.tr());          await FirebaseAuth.inst
     }
   }
 
+Future<void> _completePhoneSignIn(PhoneAuthCredential credential) async {
+  final result = await FirebaseAuth.instance.signInWithCredential(credential);
+  final user = result.user;
+  if (user == null) throw FirebaseAuthException(code: 'phone-user-null');
+  final profile = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+  if (!profile.exists) {
+    if (result.additionalUserInfo?.isNewUser == true) {
+      // Firebase Phone Auth creates an Auth user for an unregistered number.
+      // Remove only that just-created account; never delete an existing account.
+      await user.delete();
+    } else {
+      await FirebaseAuth.instance.signOut();
+    }
+    throw FirebaseAuthException(
+      code: 'phone-profile-not-found',
+      message: 'This phone number is not linked to an existing MYA account.',
+    );
+  }
+  await _checkUserProfileAndNavigate(user);
+}
+
 Future<void> _loginWithPhoneAndPassword() async {
   if (!_formKey.currentState!.validate() || _isLoading) return;
   final phoneNumber = _fullPhone.trim();
   if (phoneNumber.isEmpty) { _showMessage('enter_phone_number'.tr()); return; }
   setState(() => _isLoading = true);
   try {
-    final query = await FirebaseFirestore.instance.collection('users')
-        .where('phone', isEqualTo: phoneNumber).limit(2).get();
-    if (query.docs.isEmpty) { _showMessage('no_user_found_phone'.tr()); return; }
-    if (query.docs.length != 1) {
-      _showMessage('This phone number is linked to multiple profiles. Contact support.');
-      return;
-    }
-    final expectedUid = query.docs.first.id;
     await FirebaseAuth.instance.verifyPhoneNumber(
       phoneNumber: phoneNumber,
       verificationCompleted: (credential) async {
         try {
-          final result = await FirebaseAuth.instance.signInWithCredential(credential);
-          if (result.user?.uid != expectedUid) {
-            await FirebaseAuth.instance.signOut();
-            if (mounted) _showMessage('Phone number does not match this account.');
-            return;
-          }
-          if (result.user != null && mounted) await _checkUserProfileAndNavigate(result.user!);
+          await _completePhoneSignIn(credential);
         } on FirebaseAuthException catch (e) {
           if (mounted) _showMessage(e.message ?? 'Phone sign-in failed.');
         }
       },
-      verificationFailed: (e) { if (mounted) _showMessage(e.message ?? 'Phone verification failed.'); },
+      verificationFailed: (e) {
+        if (mounted) _showMessage(e.message ?? 'Phone verification failed.');
+      },
       codeSent: (verificationId, resendToken) {
         if (!mounted) return;
         Navigator.push(context, MaterialPageRoute(builder: (_) => _PhoneLoginCodeScreen(
-          verificationId: verificationId, phoneNumber: phoneNumber,
-          expectedUid: expectedUid, onSignedIn: _checkUserProfileAndNavigate,
+          verificationId: verificationId,
+          phoneNumber: phoneNumber,
+          onCredential: _completePhoneSignIn,
         )));
       },
       codeAutoRetrievalTimeout: (_) {},
@@ -439,10 +449,10 @@ Padding(
 
 
 class _PhoneLoginCodeScreen extends StatefulWidget {
-  final String verificationId, phoneNumber, expectedUid;
-  final Future<void> Function(User user) onSignedIn;
+  final String verificationId, phoneNumber;
+  final Future<void> Function(PhoneAuthCredential credential) onCredential;
   const _PhoneLoginCodeScreen({required this.verificationId, required this.phoneNumber,
-    required this.expectedUid, required this.onSignedIn});
+    required this.onCredential});
   @override
   State<_PhoneLoginCodeScreen> createState() => _PhoneLoginCodeScreenState();
 }
@@ -457,15 +467,10 @@ class _PhoneLoginCodeScreenState extends State<_PhoneLoginCodeScreen> {
     if (code.length != 6 || _loading) { setState(() => _error = 'Enter the 6-digit SMS code.'); return; }
     setState(() { _loading = true; _error = null; });
     try {
-      final credential = PhoneAuthProvider.credential(verificationId: widget.verificationId, smsCode: code);
-      final result = await FirebaseAuth.instance.signInWithCredential(credential);
-      final user = result.user;
-      if (user == null || user.uid != widget.expectedUid) {
-        await FirebaseAuth.instance.signOut();
-        throw FirebaseAuthException(code: 'phone-account-mismatch',
-          message: 'This number is not linked to the expected MYA account.');
-      }
-      if (mounted) await widget.onSignedIn(user);
+      final credential = PhoneAuthProvider.credential(
+        verificationId: widget.verificationId, smsCode: code,
+      );
+      await widget.onCredential(credential);
     } on FirebaseAuthException catch (e) {
       if (mounted) setState(() => _error = e.message ?? 'Invalid or expired SMS code.');
     } catch (_) {
@@ -476,6 +481,7 @@ class _PhoneLoginCodeScreenState extends State<_PhoneLoginCodeScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text('Verify ${widget.phoneNumber}')),
     body: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
+      Text('A verification code was sent by SMS to ${widget.phoneNumber}.'),
       TextField(controller: _codeController, keyboardType: TextInputType.number, maxLength: 6,
         decoration: InputDecoration(labelText: 'SMS verification code', errorText: _error)),
       const SizedBox(height: 16),
