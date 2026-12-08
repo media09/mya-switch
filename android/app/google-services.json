@@ -1,0 +1,259 @@
+{
+  "project_info": {
+    "project_number": "60646351201",
+    "firebase_url": "https://myapay-32b04-default-rtdb.firebaseio.com",
+    "project_id": "myapay-32b04",
+    "storage_bucket": "myapay-32b04.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:60646351201:android:0aad12ad822d61ccbc6520",
+        "android_client_info": {
+          "package_name": "com.example.admin_mya_switch"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "60646351201-c2gb60pmjrkemf8eo3lb6aaikufs30hn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA5tNgesVrxe8at5owvrQqvKC5u-B-74ws"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "60646351201-c2gb60pmjrkemf8eo3lb6aaikufs30hn.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "60646351201-6u0o8sc48tou7meacjr8hfcuj699uofa.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.myaSwitchClean"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:60646351201:android:a564cd0a60eac395bc6520",
+        "android_client_info": {
+          "package_name": "com.example.mya_switch_ios"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "60646351201-c2gb60pmjrkemf8eo3lb6aaikufs30hn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA5tNgesVrxe8at5owvrQqvKC5u-B-74ws"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "60646351201-c2gb60pmjrkemf8eo3lb6aaikufs30hn.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "60646351201-6u0o8sc48tou7meacjr8hfcuj699uofa.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.myaSwitchClean"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:60646351201:android:78d0d03af5381d66bc6520",
+        "android_client_info": {
+          "package_name": "com.myafrique.myaSwitch"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "60646351201-c2gb60pmjrkemf8eo3lb6aaikufs30hn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA5tNgesVrxe8at5owvrQqvKC5u-B-74ws"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "60646351201-c2gb60pmjrkemf8eo3lb6aaikufs30hn.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "60646351201-6u0o8sc48tou7meacjr8hfcuj699uofa.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.myaSwitchClean"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:60646351201:android:74d14cf2e78c17dbbc6520",
+        "android_client_info": {
+          "package_name": "com.myafrique.mya_ashboard"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "60646351201-c2gb60pmjrkemf8eo3lb6aaikufs30hn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA5tNgesVrxe8at5owvrQqvKC5u-B-74ws"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "60646351201-c2gb60pmjrkemf8eo3lb6aaikufs30hn.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "60646351201-6u0o8sc48tou7meacjr8hfcuj699uofa.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.myaSwitchClean"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:60646351201:android:6612cc8cc00b684ebc6520",
+        "android_client_info": {
+          "package_name": "com.myafrique.mya_switch"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "60646351201-0bq25nii7und37ssln7smlqjut8pgogm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.myafrique.mya_switch",
+            "certificate_hash": "3747c7ed4c6fc76dbb2a388c994d8f57455c11e1"
+          }
+        },
+        {
+          "client_id": "60646351201-g4kuodhdd1itr1dd2g30jb83qgfpsj9s.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.myafrique.mya_switch",
+            "certificate_hash": "bf55400fa12e3244639e17dc957ee9c447453c58"
+          }
+        },
+        {
+          "client_id": "60646351201-khett91dovj3712vq99nrvt040ustib9.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.myafrique.mya_switch",
+            "certificate_hash": "044f49fc2dcdd800676e2711bb9c1d9d86ea7dee"
+          }
+        },
+        {
+          "client_id": "60646351201-c2gb60pmjrkemf8eo3lb6aaikufs30hn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA5tNgesVrxe8at5owvrQqvKC5u-B-74ws"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "60646351201-c2gb60pmjrkemf8eo3lb6aaikufs30hn.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "60646351201-6u0o8sc48tou7meacjr8hfcuj699uofa.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.myaSwitchClean"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:60646351201:android:48017703bd6562d7bc6520",
+        "android_client_info": {
+          "package_name": "org.myafrique2s2i.myapay"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "60646351201-ftoab99rreji5hopmnbpod35vu72pf7n.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "org.myafrique2s2i.myapay",
+            "certificate_hash": "ba53f5fe7435ec386a115c6b51bfebc22e0c85ee"
+          }
+        },
+        {
+          "client_id": "60646351201-c2gb60pmjrkemf8eo3lb6aaikufs30hn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA5tNgesVrxe8at5owvrQqvKC5u-B-74ws"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "60646351201-c2gb60pmjrkemf8eo3lb6aaikufs30hn.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "60646351201-6u0o8sc48tou7meacjr8hfcuj699uofa.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.myaSwitchClean"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

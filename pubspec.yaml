@@ -1,0 +1,87 @@
+name: mya_switch
+description: "Send Money With Ease"
+
+publish_to: 'none'
+
+version: 1.9.1
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  intl_phone_field: ^3.2.0
+  country_picker: ^2.0.27
+  shimmer: ^3.0.0
+  http: ^1.4.0
+  jose: ^0.3.5
+  firebase_core: ^3.13.0
+  firebase_storage: ^12.4.6
+  cloud_firestore: ^5.6.8
+  camera: ^0.11.1
+  path: ^1.9.1
+  uuid: ^4.5.1
+  shared_preferences: ^2.5.3
+  change_app_package_name: ^1.1.0
+  flutter_launcher_icons: ^0.14.3
+  image_picker: ^1.1.2
+  intl: 0.20.2
+  video_player: ^2.10.0
+  path_provider: ^2.1.5
+  lucide_icons: ^0.257.0
+  font_awesome_flutter: ^11.0.0
+  google_mlkit_face_detection: ^0.13.1
+  url_launcher: ^6.3.1
+  get: ^4.7.2
+  pdf: ^3.11.3
+  printing: ^5.14.2
+  csv: ^6.0.0
+  share_plus: ^11.0.0
+  provider: ^6.1.5
+  package_info_plus: ^8.3.0
+  local_auth: ^2.3.0
+  pinput: ^5.0.1
+  firebase_auth: ^5.6.2
+  firebase_app_check: ^0.3.2+9
+  google_sign_in: 5.4.0
+  intl_phone_field2: ^3.3.4
+  permission_handler: ^12.0.0+1
+  flutter_contacts: ^1.1.9+2
+  currency_picker: ^2.0.21
+  country_flags: ^2.2.0
+  easy_localization: ^3.0.7+1
+  flutter_localizations:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+     - assets/images/Google__G__logo.png
+     - assets/images/mya.png
+     - assets/images/glow_particles.png
+     - assets/images/banner1.png
+     - assets/images/banner2.png
+     - assets/images/banner3.png
+     - assets/mtn_logo.png
+     - assets/orange_logo.png
+     - assets/camtel.png
+     - assets/banks/uba.png
+     - assets/banks/access.png
+     - assets/banks/western.png
+     - assets/banks/master_visa.png
+     - assets/banks/withdraw.png
+     - assets/translations/
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/foreground_mya.png"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/images/foreground_mya.png"

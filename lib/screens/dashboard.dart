@@ -1,0 +1,779 @@
+import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:mya_switch/user_data/transactionhistorypage.dart';
+import 'mtn_to_prepaid.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:mya_switch/wu_trans/my_transactions_page.dart';
+import 'westernunionsendpage.dart';
+import 'westernunionreceivepage.dart';
+import 'package:mya_switch/prepaid_trans/my_transactions_page.dart';
+// ignore: unused_import
+import 'package:mya_switch/verto_transfer/SendMoneyHomePage.dart';
+
+class AppColors {
+  static const Color scaffoldBg = Color(0xFF000000); // true black background
+  static const Color topBar = Color(0xFF0B0B0B);     // black app bar area
+  static const Color cardBg = Color(0xFF141414);
+  static const Color cardBgSoft = Color(0xFF0D0D0D); // slight contrast area
+  static const Color cardBorder = Color(0xFF252525);
+  static const Color orange = Color(0xFFFF9A2E);
+  static const Color orangeDark = Color(0xFFF97B2D);
+  static const Color muted = Color(0xFF9B9B9B);
+  static const Color onBlackSoft = Color(0xFFCCCCCC);
+}
+
+/// Breakpoints (phones vs tablets) _ServiceCardCentered WelcomeHeader
+class AppBreakpoints {
+  static const double tabletMinWidth = 720; // tablets only
+  static bool isTablet(BuildContext context) =>
+      MediaQuery.of(context).size.width >= tabletMinWidth;
+}
+
+class DashboardPage extends StatefulWidget {
+  final Function(int) onTabChange;
+  const DashboardPage({Key? key, required this.onTabChange}) : super(key: key);
+  
+  
+
+  @override
+  State<DashboardPage> createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends State<DashboardPage> {
+  String userName = 'Utilisateur'; // Default value
+
+   @override
+  void initState() {
+    super.initState();
+    _checkAuthAndFetchData();
+  }
+
+Future<void> _checkAuthAndFetchData() async {
+  final user = FirebaseAuth.instance.currentUser;
+
+  if (user == null) {
+    // Delay to ensure build context is ready before navigation
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Navigator.of(context).pushReplacementNamed('/login');
+    });
+    return;
+  }
+
+  try {
+    final userDoc = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .get();
+
+    if (userDoc.exists) {
+      setState(() {
+        userName = userDoc['fullName'] ?? 'User';
+      });
+    }
+  } catch (e) {
+    debugPrint('Error fetching user data: $e');
+  }
+}
+
+
+
+  EdgeInsets _pagePadding(BuildContext context) {
+    final width = MediaQuery.of(context).size.width;
+    // Slightly larger horizontal padding on wide phones / tablets
+    final horizontal = width >= 420 ? 20.0 : 16.0;
+    return EdgeInsets.fromLTRB(horizontal, 16, horizontal, 16);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.scaffoldBg, // ✅ Force pure black background
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            TopBar(userName: userName),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: _pagePadding(context),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children:  [
+                    WelcomeHeader(),
+                    SizedBox(height: 18),
+                    QuickActionsRow(),
+                    SizedBox(height: 22),
+                    SectionHeader(text: tr('available_services')),
+                    SizedBox(height: 12),
+
+                    /// ✅ Services Grid Wrapper for contrast background
+                    ServicesSectionWrapper(),
+
+                    SizedBox(height: 20),
+                    BottomPromoBanner(),
+                    SizedBox(height: 26),
+                    FooterNote(),
+                    SizedBox(height: 24),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+ 
+  void _showWesternUnionOptions() {
+  showDialog(
+    context: context,
+    builder: (_) => AlertDialog(
+      backgroundColor: Colors.black,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Center(
+        child: Text(
+          'WESTERN UNION',
+          style: const TextStyle(
+            color: Colors.orange,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ElevatedButton.icon(
+            icon: const Icon(Icons.send),
+            label: Text('send_money'.tr()),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange,
+              foregroundColor: Colors.black,
+              minimumSize: const Size(double.infinity, 45),
+            ),
+            onPressed: () {
+              Navigator.pop(context); // close dialog
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const WesternUnionSendPage()),
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.download),
+            label: Text('receive_money'.tr()),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange,
+              foregroundColor: Colors.black,
+              minimumSize: const Size(double.infinity, 45),
+            ),
+            onPressed: () {
+              Navigator.pop(context); // close dialog
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const WesternUnionReceivePage()),
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.view_array),
+            label: Text('transaction_status'.tr()),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange,
+              foregroundColor: Colors.black,
+              minimumSize: const Size(double.infinity, 45),
+            ),
+            onPressed: () {
+              Navigator.pop(context); // close dialog
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MyTransactionsPage()),
+              );
+            },
+          ),
+        ],
+      ),
+    ),
+  );
+}
+void _showPrepaidOptions() {
+  showDialog(
+    context: context,
+    builder: (_) => AlertDialog(
+      backgroundColor: Colors.black,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Center(
+        child: Text(
+          'PREPAID CARD',
+          style: const TextStyle(
+            color: Colors.orange,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ElevatedButton.icon(
+            icon: const Icon(Icons.send),
+            label: Text('send_money_prepaid'.tr()),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange,
+              foregroundColor: Colors.black,
+              minimumSize: const Size(double.infinity, 45),
+            ),
+            onPressed: () {
+              Navigator.pop(context); // close dialog
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MtnToPrepaidCardPage()),
+              );
+            },
+          ),
+
+          const SizedBox(height: 10),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.view_array),
+            label: Text('transaction_status_prepaid'.tr()),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange,
+              foregroundColor: Colors.black,
+              minimumSize: const Size(double.infinity, 45),
+            ),
+            onPressed: () {
+              Navigator.pop(context); // close dialog
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MyCardTransactionsPage()),
+              );
+            },
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+
+
+}
+
+class TopBar extends StatelessWidget {
+  final String userName;
+  const TopBar({super.key, required this.userName});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 64,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: const BoxDecoration(color: AppColors.topBar),
+      child: Row(
+        children: [
+          // Logo
+          Image.asset(
+            'assets/images/mya.png',
+            height: 34,
+            filterQuality: FilterQuality.high,
+          ),
+          const SizedBox(width: 10),
+
+          // App name + user name stacked
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'MYA SWITCH',
+                style: TextStyle(
+                  color: AppColors.orange,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 20,
+                  letterSpacing: 0.2,
+                ),
+              ),
+              Text(
+                userName,
+                style: const TextStyle(
+                  color: AppColors.onBlackSoft,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+
+          const Spacer(),
+
+          // Chat / support icon _ServiceCardData
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.cardBg,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.cardBorder),
+            ),
+            child: const Icon(
+              Icons.chat_bubble_outline,
+              color: AppColors.orange,
+              size: 20,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class WelcomeHeader extends StatelessWidget {
+  const WelcomeHeader({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Fixed sizes (not scaled by width) to match the screenshot
+    return  Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'welcome_title'.tr(),
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+            height: 1.2,
+          ),
+        ),
+        SizedBox(height: 6),
+        Text(
+          'welcome_subtitle'.tr(),
+          style: TextStyle(
+            color: AppColors.muted,
+            fontSize: 14,
+            height: 1.35,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class QuickActionsRow extends StatelessWidget {
+  const QuickActionsRow({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+       _QuickAction(
+  icon: Icons.compare_arrows,
+  label: 'Envoie',
+  isPrimary: true,
+  onTap: () {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const SendMoneyHomePage()),
+    );
+  },
+),
+        _QuickAction(
+          icon: Icons.phone_android,
+          label: 'Recharge', 
+          onTap: () {
+          /*  Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const MtnToPrepaidCardPage()),
+            ); */
+          },
+        ),
+        _QuickAction(
+          icon: Icons.credit_card,
+          label: 'Cartes',
+          onTap: () {
+            Navigator.push(
+               context,
+               MaterialPageRoute(builder: (context) => const MtnToPrepaidCardPage()),
+            );
+          },
+        ),
+        _QuickAction(
+          icon: Icons.history,
+          label: 'Historique',
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const TransactionHistoryPage()),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+
+class _QuickAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool isPrimary;
+
+  const _QuickAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.isPrimary = false,
+  });
+
+@override
+Widget build(BuildContext context) {
+  return Column(
+    children: [
+      GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: isPrimary ? 70 : 60,
+          height: isPrimary ? 70 : 60,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+
+            // 🔥 PRIMARY BUTTON STYLE
+            gradient: isPrimary
+                ? const LinearGradient(
+                    colors: [AppColors.orange, AppColors.orangeDark],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  )
+                : null,
+
+            color: isPrimary ? null : AppColors.cardBg,
+
+            border: Border.all(
+              color: isPrimary
+                  ? Colors.transparent
+                  : AppColors.cardBorder,
+            ),
+
+            // 🔥 GLOW EFFECT
+            boxShadow: isPrimary
+                ? [
+                    BoxShadow(
+                      color: AppColors.orange.withOpacity(0.6),
+                      blurRadius: 18,
+                      spreadRadius: 2,
+                    )
+                  ]
+                : [],
+          ),
+          child: Center(
+            child: Icon(
+              icon,
+              color: isPrimary ? Colors.black : AppColors.orange,
+              size: isPrimary ? 28 : 24,
+            ),
+          ),
+        ),
+      ),
+
+      const SizedBox(height: 8),
+
+      Text(
+        label,
+        style: TextStyle(
+          color: isPrimary ? AppColors.orange : AppColors.onBlackSoft,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ],
+  );
+}
+}
+
+
+class SectionHeader extends StatelessWidget {
+  final String text;
+  const SectionHeader({super.key, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: const TextStyle(
+        color: AppColors.orange,
+        fontWeight: FontWeight.w700,
+        fontSize: 15, // ✅ Smaller, matches design
+        letterSpacing: 0.2,
+      ),
+    );
+  }
+}
+
+class ServicesSectionWrapper extends StatelessWidget {
+  const ServicesSectionWrapper({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.cardBgSoft, // ✅ Slight contrast area behind grid
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      child: const ServicesGrid(),
+    );
+  }
+}
+
+class ServicesGrid extends StatelessWidget {
+  const ServicesGrid({super.key});
+
+  static final List<_ServiceCardData> items = [
+    _ServiceCardData(
+      id: 'mobile_money',
+  icon: Icons.sync_alt,
+  title: tr('mobile_money_transfer'),
+  subtitle: tr('mtn_orange_transfer'),
+),
+_ServiceCardData(
+  id: 'card_recharge',
+  icon: Icons.credit_card,
+  title: tr('prepaid_card_recharge'),
+  subtitle: tr('uba_access_bank'),
+),
+_ServiceCardData(
+  id: 'bank_transfer',
+  icon: Icons.account_balance,
+  title: tr('bank_transfer'),
+  subtitle: tr('to_your_uba_access'),
+),
+_ServiceCardData(
+  id: 'western_union',
+  icon: Icons.public,
+  title: tr('western_union1'),
+  subtitle: tr('wu_digital_transfer'),
+),
+_ServiceCardData(
+  id: 'support',
+  icon: Icons.headset_mic,
+  title: tr('customer_support'),
+  subtitle: tr('online_assistance'),
+),
+_ServiceCardData(
+  id: 'gdpr_security',
+  icon: Icons.lock_outline,
+  title: tr('rgpd_security'),
+  subtitle: tr('data_protection'),
+),
+
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final isTablet = AppBreakpoints.isTablet(context);
+    final crossAxisCount = isTablet ? 3 : 2;
+
+    return GridView.builder(
+      itemCount: items.length,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        mainAxisExtent: 145,
+        mainAxisSpacing: 14,
+        crossAxisSpacing: 12,
+      ),
+      itemBuilder: (context, index) {
+        final item = items[index];
+
+        // ✅ Ajout des redirections en fonction du titre
+        return _ServiceCardCentered(
+  item: item,
+  onTap: () {
+    switch (item.id) {
+      case 'mobile_money':
+        // Navigator.push(context, MaterialPageRoute(builder: (_) => const LocalTransferScreen()));
+        break;
+
+      case 'card_recharge':
+        final dashboardState = context.findAncestorStateOfType<_DashboardPageState>();
+        dashboardState?._showPrepaidOptions();
+        break;
+
+      case 'bank_transfer':
+        // Navigator.push(context, MaterialPageRoute(builder: (_) => const BankTransferPage()));
+        break;
+
+      case 'western_union':
+      //  final dashboardState = context.findAncestorStateOfType<_DashboardPageState>();
+       // dashboardState?._showWesternUnionOptions();
+        break;
+
+      case 'support':
+        // support logic here
+        break;
+
+      case 'gdpr_security':
+        // RGPD logic here
+        break;
+    }
+  },
+);
+
+      },
+    );
+  }
+}
+
+class _ServiceCardCentered extends StatelessWidget {
+  final _ServiceCardData item;
+  final VoidCallback? onTap;
+
+  const _ServiceCardCentered({required this.item, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.cardBg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.cardBorder),
+        ),
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(item.icon, color: AppColors.orange, size: 34),
+              const SizedBox(height: 10),
+              Text(
+                item.title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.fade,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                item.subtitle,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.fade,
+                style: const TextStyle(
+                  color: AppColors.muted,
+                  fontSize: 9,
+                  height: 1.2,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ServiceCardData {
+  final String id;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  const _ServiceCardData({
+    required this.id,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+}
+
+class BottomPromoBanner extends StatelessWidget {
+  const BottomPromoBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: const LinearGradient(
+          colors: [AppColors.orange, AppColors.orangeDark],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+      ),
+      child: Row(
+        children: [
+           Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+  'wu_banner_title'.tr(),
+  style: TextStyle(
+    color: Colors.black,
+    fontSize: 18,
+    fontWeight: FontWeight.w800,
+    height: 1.1,
+  ),
+),
+SizedBox(height: 6),
+Text(
+  'wu_banner_subtitle'.tr(),
+  style: TextStyle(
+    color: Colors.black87,
+    fontSize: 14,
+    height: 1.25,
+  ),
+),
+
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Icon(
+            Icons.arrow_forward_ios,
+            color: Colors.black,
+            size: 18,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class FooterNote extends StatelessWidget {
+  const FooterNote({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Text(
+        'footer_note'.tr(),
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: AppColors.muted,
+          fontSize: 12,
+          letterSpacing: 0.3,
+        ),
+      ),
+    );
+  }
+}
+
+
+

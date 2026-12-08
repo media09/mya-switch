@@ -1,0 +1,268 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../verto_transfer/SendMoneyHomePage.dart';
+
+class TransferFailedPage extends StatefulWidget {
+  final String transactionId;
+  final String reason;
+  final double sendAmount;
+  final double convertedBeforeFee;
+  final double receiveAmount;
+  final double total;
+  final String currency;
+  final String country;
+  final String method;
+  final Map<String, String> recipient;
+
+  const TransferFailedPage({
+    super.key,
+    required this.transactionId,
+    required this.reason,
+    required this.sendAmount,
+    required this.convertedBeforeFee,
+    required this.receiveAmount,
+    required this.total,
+    required this.currency,
+    required this.country,
+    required this.method,
+    required this.recipient,
+  });
+
+  @override
+  State<TransferFailedPage> createState() => _TransferFailedPageState();
+}
+
+class _TransferFailedPageState extends State<TransferFailedPage>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _scale;
+  late Animation<double> _fade;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    );
+
+    _scale = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutBack,
+    );
+
+    _fade = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeIn,
+    );
+
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String _formatReason(String reason) {
+    switch (reason) {
+      case "insufficient_balance":
+        return "Insufficient balance";
+      case "user_not_found":
+        return "User not found";
+      default:
+        return "Transaction failed. Please try again.";
+    }
+  }
+
+  String _formatMethod(String method) {
+    switch (method) {
+      case 'bank':
+        return 'Bank Transfer';
+      case 'momo':
+        return 'Mobile Money';
+      case 'wallet':
+        return 'Wallet / Crypto';
+      default:
+        return method.toUpperCase();
+    }
+  }
+
+  Widget _row(String label, String value, {bool highlight = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label,
+              style: const TextStyle(color: Colors.white70)),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                color: highlight ? Colors.orange : Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = const Color(0xFF0F0F10);
+
+    return Scaffold(
+      backgroundColor: dark,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: Center(
+            child: FadeTransition(
+              opacity: _fade,
+              child: ScaleTransition(
+                scale: _scale,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1E1E1F),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // ❌ RED ICON instead of green
+                        const Icon(Icons.error,
+                            color: Colors.red, size: 80),
+
+                        const SizedBox(height: 12),
+
+                        const Text(
+                          "Transaction Failed",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        // 🔥 Transaction Info (same as success)
+                        GestureDetector(
+                          onTap: () {
+                            Clipboard.setData(
+                              ClipboardData(
+                                  text: widget.transactionId),
+                            );
+
+                            ScaffoldMessenger.of(context)
+                                .showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                    "Transaction ID copied"),
+                              ),
+                            );
+                          },
+                          child: _row(
+                              "Transaction ID", widget.transactionId),
+                        ),
+
+                        _row("Country", widget.country),
+                        _row("Method",
+                            _formatMethod(widget.method)),
+
+                        const Divider(
+                            color: Colors.white24, height: 30),
+
+                        _row("Sent",
+                            "${widget.sendAmount} ${widget.currency}"),
+
+                             _row("Full conversion",
+                            "${widget.convertedBeforeFee} ${widget.currency}"),
+
+                        _row("Recipient Gets",
+                            "${widget.receiveAmount}",
+                            highlight: true),
+
+                        _row("Total Paid",
+                            "${widget.total} ${widget.currency}",
+                            highlight: true),
+
+                        const Divider(
+                            color: Colors.white24, height: 30),
+
+                        // 🔥 Recipient Details
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: const Text(
+                            "Recipient Details",
+                            style: TextStyle(
+                                color: Colors.white70),
+                          ),
+                        ),
+
+                        const SizedBox(height: 10),
+
+                        ...widget.recipient.entries.map(
+                          (e) => _row(e.key, e.value),
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        // ❌ FAILURE REASON (ONLY EXTRA)
+                        Text(
+                          _formatReason(widget.reason),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.redAccent,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+
+                        const SizedBox(height: 25),
+
+                        // 🔥 Button (same as success)
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.orange,
+                            ),
+                            onPressed: () {
+                              Navigator.of(context)
+                                  .pushAndRemoveUntil(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      const SendMoneyHomePage(),
+                                ),
+                                (route) => false,
+                              );
+                            },
+                            child: const Text(
+                              "Back to Home",
+                              style: TextStyle(
+                                  color: Colors.white),
+                            ),
+                          ),
+                        )
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
