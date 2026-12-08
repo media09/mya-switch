@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const {defineSecret} = require("firebase-functions/params");
+const {onCall, HttpsError} = require("firebase-functions/v2/https");
 
 const PIN_PEPPER = defineSecret("PIN_PEPPER");
 const PIN_LENGTH = 4;
@@ -7,13 +8,14 @@ const MAX_PIN_ATTEMPTS = 5;
 const PIN_LOCK_MS = 15 * 60 * 1000;
 const FEE_DOC_ID = "FiUJtTbIkhH9GFbMdssD";
 
-module.exports = (functions, admin) => {
+module.exports = (admin) => {
   const db = admin.firestore();
-  const secureCallable = functions.runWith({secrets: [PIN_PEPPER]});
+  const secureCallable = (handler) => onCall({secrets: [PIN_PEPPER]}, (request) => handler(request.data || {}, request));
+  const callable = (handler) => onCall((request) => handler(request.data || {}, request));
 
   function requireUser(context) {
     if (!context.auth) {
-      throw new functions.https.HttpsError("unauthenticated", "Sign in is required.");
+      throw new HttpsError("unauthenticated", "Sign in is required.");
     }
     return context.auth.uid;
   }
@@ -21,7 +23,7 @@ module.exports = (functions, admin) => {
   function requireAdmin(context) {
     const uid = requireUser(context);
     if (context.auth.token.admin !== true) {
-      throw new functions.https.HttpsError("permission-denied", "Administrator access is required.");
+      throw new HttpsError("permission-denied", "Administrator access is required.");
     }
     return uid;
   }
@@ -29,7 +31,7 @@ module.exports = (functions, admin) => {
   function pepper() {
     const value = PIN_PEPPER.value();
     if (!value || value.length < 32) {
-      throw new functions.https.HttpsError("failed-precondition", "PIN security is not configured on the server.");
+      throw new HttpsError("failed-precondition", "PIN security is not configured on the server.");
     }
     return value;
   }
@@ -53,7 +55,7 @@ module.exports = (functions, admin) => {
   function requireRecentAuthentication(context) {
     const authTime = Number(context.auth.token.auth_time || 0) * 1000;
     if (!authTime || Date.now() - authTime > 10 * 60 * 1000) {
-      throw new functions.https.HttpsError(
+      throw new HttpsError(
         "failed-precondition",
         "Please sign in again before changing your withdrawal PIN."
       );
@@ -120,10 +122,10 @@ module.exports = (functions, admin) => {
     });
 
     if (attemptState.locked) {
-      throw new functions.https.HttpsError("resource-exhausted", "PIN temporarily locked for 15 minutes.");
+      throw new HttpsError("resource-exhausted", "PIN temporarily locked for 15 minutes.");
     }
     if (!matched) {
-      throw new functions.https.HttpsError(
+      throw new HttpsError(
         "permission-denied",
         "Incorrect PIN. " + attemptState.remaining + " attempt(s) remaining."
       );
@@ -135,7 +137,7 @@ module.exports = (functions, admin) => {
     return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
   }
 
-  const migrateLegacyWithdrawalPin = secureCallable.https.onCall(async (data, context) => {
+  const migrateLegacyWithdrawalPin = secureCallable(async (data, context) => {
     const uid = requireUser(context);
     const userRef = db.collection("users").doc(uid);
     const userSnap = await userRef.get();
@@ -163,7 +165,7 @@ module.exports = (functions, admin) => {
     return {hasPin: true, migrated: true};
   });
 
-  const getWithdrawalPinStatus = functions.https.onCall(async (data, context) => {
+  const getWithdrawalPinStatus = callable(async (data, context) => {
     const uid = requireUser(context);
     const user = await admin.auth().getUser(uid);
     const claims = user.customClaims || {};
@@ -172,12 +174,12 @@ module.exports = (functions, admin) => {
     return {hasPin: profile.exists && validatePin(profile.get("pin"))};
   });
 
-  const setWithdrawalPin = secureCallable.https.onCall(async (data, context) => {
+  const setWithdrawalPin = secureCallable(async (data, context) => {
     const uid = requireUser(context);
     requireRecentAuthentication(context);
     const pin = data && data.pin;
     if (!validatePin(pin)) {
-      throw new functions.https.HttpsError("invalid-argument", "PIN must contain exactly four digits.");
+      throw new HttpsError("invalid-argument", "PIN must contain exactly four digits.");
     }
 
     const salt = crypto.randomBytes(16).toString("hex");
@@ -199,7 +201,7 @@ module.exports = (functions, admin) => {
     return {success: true};
   });
 
-  const createWithdrawal = secureCallable.https.onCall(async (data, context) => {
+  const createWithdrawal = secureCallable(async (data, context) => {
     const uid = requireUser(context);
     const pin = data && data.pin;
     const requestId = data && data.requestId;
@@ -208,16 +210,16 @@ module.exports = (functions, admin) => {
     const recipientName = String(data && data.fullName || "").trim();
     const method = String(data && data.method || "");
 
-    if (!validatePin(pin)) throw new functions.https.HttpsError("invalid-argument", "A valid four-digit PIN is required.");
+    if (!validatePin(pin)) throw new HttpsError("invalid-argument", "A valid four-digit PIN is required.");
     if (typeof requestId !== "string" || !/^[A-Za-z0-9_-]{16,100}$/.test(requestId)) {
-      throw new functions.https.HttpsError("invalid-argument", "Invalid withdrawal request reference.");
+      throw new HttpsError("invalid-argument", "Invalid withdrawal request reference.");
     }
     if (!Number.isFinite(amount) || amount < 1000 || amount > 100000000) {
-      throw new functions.https.HttpsError("invalid-argument", "Withdrawal amount is invalid.");
+      throw new HttpsError("invalid-argument", "Withdrawal amount is invalid.");
     }
     if (!phone || phone.length > 32 || !recipientName || recipientName.length > 120 ||
         !["MoMo", "OM"].includes(method)) {
-      throw new functions.https.HttpsError("invalid-argument", "Withdrawal details are incomplete.");
+      throw new HttpsError("invalid-argument", "Withdrawal details are incomplete.");
     }
 
     await verifyPinAndUpdateAttempts(uid, pin);
@@ -229,23 +231,23 @@ module.exports = (functions, admin) => {
       const existing = await tx.get(withdrawalRef);
       if (existing.exists) {
         if (existing.get("user_id") !== uid) {
-          throw new functions.https.HttpsError("already-exists", "Request reference already used.");
+          throw new HttpsError("already-exists", "Request reference already used.");
         }
         return {withdrawalId: withdrawalRef.id, duplicateRequest: true};
       }
       const userSnap = await tx.get(userRef);
       const feeSnap = await tx.get(feeRef);
-      if (!userSnap.exists) throw new functions.https.HttpsError("failed-precondition", "User profile is missing.");
+      if (!userSnap.exists) throw new HttpsError("failed-precondition", "User profile is missing.");
       const rawFee = feeSnap.exists ? feeSnap.get("fund_local") : null;
       const feePercent = rawFee == null ? NaN : Number(rawFee);
       if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent > 100) {
-        throw new functions.https.HttpsError("failed-precondition", "Withdrawal fee configuration is unavailable.");
+        throw new HttpsError("failed-precondition", "Withdrawal fee configuration is unavailable.");
       }
       const balance = Number(userSnap.get("account_balance") || 0);
       const fee = amount * feePercent / 100;
       const total = amount + fee;
       if (!Number.isFinite(balance) || balance < total) {
-        throw new functions.https.HttpsError("failed-precondition", "Insufficient wallet balance.");
+        throw new HttpsError("failed-precondition", "Insufficient wallet balance.");
       }
 
       const registeredName = String(userSnap.get("fullName") || "");
@@ -287,7 +289,7 @@ module.exports = (functions, admin) => {
     return result;
   });
 
-  const listAdminFinancialQueue = functions.https.onCall(async (data, context) => {
+  const listAdminFinancialQueue = callable(async (data, context) => {
     requireAdmin(context);
     const [wu, withdrawals] = await Promise.all([
       db.collection("west_union").where("type", "==", "receive").where("status", "==", "pending").limit(50).get(),
@@ -320,7 +322,7 @@ module.exports = (functions, admin) => {
     };
   });
 
-  const adminVerifyWesternUnionReceive = functions.https.onCall(async (data, context) => {
+  const adminVerifyWesternUnionReceive = callable(async (data, context) => {
     const adminUid = requireAdmin(context);
     const transactionId = String(data && data.transactionId || "");
     const decision = String(data && data.decision || "");
@@ -328,28 +330,28 @@ module.exports = (functions, admin) => {
     const adminNote = String(data && data.adminNote || "").trim();
     const providerVerified = data && data.providerVerified === true;
     if (!transactionId || !["approve", "reject"].includes(decision)) {
-      throw new functions.https.HttpsError("invalid-argument", "Invalid Western Union decision.");
+      throw new HttpsError("invalid-argument", "Invalid Western Union decision.");
     }
     if (decision === "approve" && (!providerVerified || !verificationReference)) {
-      throw new functions.https.HttpsError("failed-precondition", "Confirm provider MTCN verification and enter its reference before crediting.");
+      throw new HttpsError("failed-precondition", "Confirm provider MTCN verification and enter its reference before crediting.");
     }
 
     const wuRef = db.collection("west_union").doc(transactionId);
     await db.runTransaction(async (tx) => {
       const wuSnap = await tx.get(wuRef);
       if (!wuSnap.exists || wuSnap.get("type") !== "receive") {
-        throw new functions.https.HttpsError("not-found", "Western Union receive transaction not found.");
+        throw new HttpsError("not-found", "Western Union receive transaction not found.");
       }
       const status = String(wuSnap.get("status") || "pending");
       if (status !== "pending") {
         if (status === "approved" && wuSnap.get("credited") === true) return;
-        throw new functions.https.HttpsError("failed-precondition", "This transaction has already been processed.");
+        throw new HttpsError("failed-precondition", "This transaction has already been processed.");
       }
       const uid = String(wuSnap.get("user_id") || "");
-      if (!uid) throw new functions.https.HttpsError("failed-precondition", "Transaction has no user owner.");
+      if (!uid) throw new HttpsError("failed-precondition", "Transaction has no user owner.");
       const userRef = db.collection("users").doc(uid);
       const userSnap = await tx.get(userRef);
-      if (!userSnap.exists) throw new functions.https.HttpsError("not-found", "Recipient wallet was not found.");
+      if (!userSnap.exists) throw new HttpsError("not-found", "Recipient wallet was not found.");
 
       if (decision === "reject") {
         tx.update(wuRef, {
@@ -364,24 +366,24 @@ module.exports = (functions, admin) => {
       }
 
       if (wuSnap.get("credited") === true) {
-        throw new functions.https.HttpsError("already-exists", "Wallet credit has already been applied.");
+        throw new HttpsError("already-exists", "Wallet credit has already been applied.");
       }
       const mtcn = String(wuSnap.get("mtcn_code") || "");
       if (!/^\d{15}$/.test(mtcn)) {
-        throw new functions.https.HttpsError("failed-precondition", "MTCN must contain exactly 15 digits.");
+        throw new HttpsError("failed-precondition", "MTCN must contain exactly 15 digits.");
       }
       const duplicateQuery = db.collection("west_union").where("mtcn_code", "==", mtcn).limit(2);
       const duplicates = await tx.get(duplicateQuery);
       if (duplicates.docs.some((doc) => doc.id !== transactionId)) {
-        throw new functions.https.HttpsError("already-exists", "This MTCN is already attached to another transaction.");
+        throw new HttpsError("already-exists", "This MTCN is already attached to another transaction.");
       }
       const amount = Number(wuSnap.get("payout_amount") || wuSnap.get("amount"));
       if (!Number.isFinite(amount) || amount <= 0) {
-        throw new functions.https.HttpsError("failed-precondition", "Western Union payout amount is invalid.");
+        throw new HttpsError("failed-precondition", "Western Union payout amount is invalid.");
       }
       const balance = Number(userSnap.get("account_balance") || 0);
       if (!Number.isFinite(balance)) {
-        throw new functions.https.HttpsError("failed-precondition", "Recipient wallet balance is invalid.");
+        throw new HttpsError("failed-precondition", "Recipient wallet balance is invalid.");
       }
       tx.update(userRef, {account_balance: balance + amount});
       tx.update(wuRef, {
@@ -400,7 +402,7 @@ module.exports = (functions, admin) => {
     return {success: true};
   });
 
-  const adminProcessWithdrawal = functions.https.onCall(async (data, context) => {
+  const adminProcessWithdrawal = callable(async (data, context) => {
     const adminUid = requireAdmin(context);
     const withdrawalId = String(data && data.withdrawalId || "");
     const nextStatus = String(data && data.status || "");
@@ -408,18 +410,18 @@ module.exports = (functions, admin) => {
     const rejectionReason = String(data && data.rejectionReason || "").trim();
     const allowed = ["approved", "processing", "paid", "rejected", "failed"];
     if (!withdrawalId || !allowed.includes(nextStatus)) {
-      throw new functions.https.HttpsError("invalid-argument", "Invalid withdrawal update.");
+      throw new HttpsError("invalid-argument", "Invalid withdrawal update.");
     }
     if (nextStatus === "paid" && !paymentReference) {
-      throw new functions.https.HttpsError("invalid-argument", "A payout reference is required to mark a withdrawal as paid.");
+      throw new HttpsError("invalid-argument", "A payout reference is required to mark a withdrawal as paid.");
     }
     const withdrawalRef = db.collection("withdrawals").doc(withdrawalId);
     await db.runTransaction(async (tx) => {
       const withdrawalSnap = await tx.get(withdrawalRef);
-      if (!withdrawalSnap.exists) throw new functions.https.HttpsError("not-found", "Withdrawal not found.");
+      if (!withdrawalSnap.exists) throw new HttpsError("not-found", "Withdrawal not found.");
       const current = String(withdrawalSnap.get("status") || "pending");
       const uid = String(withdrawalSnap.get("user_id") || "");
-      if (!uid) throw new functions.https.HttpsError("failed-precondition", "Withdrawal has no owner.");
+      if (!uid) throw new HttpsError("failed-precondition", "Withdrawal has no owner.");
       if (current === nextStatus) return;
       const transitions = {
         pending: ["approved", "processing", "rejected", "failed"],
@@ -427,11 +429,11 @@ module.exports = (functions, admin) => {
         processing: ["paid", "failed"],
       };
       if (!(transitions[current] || []).includes(nextStatus)) {
-        throw new functions.https.HttpsError("failed-precondition", "Invalid withdrawal status transition.");
+        throw new HttpsError("failed-precondition", "Invalid withdrawal status transition.");
       }
       const userRef = db.collection("users").doc(uid);
       const userSnap = await tx.get(userRef);
-      if (!userSnap.exists) throw new functions.https.HttpsError("not-found", "Withdrawal wallet owner not found.");
+      if (!userSnap.exists) throw new HttpsError("not-found", "Withdrawal wallet owner not found.");
 
       const update = {
         status: nextStatus,
@@ -458,16 +460,16 @@ module.exports = (functions, admin) => {
 
       if (nextStatus === "rejected" || nextStatus === "failed") {
         if (withdrawalSnap.get("refunded") === true) {
-          throw new functions.https.HttpsError("already-exists", "This withdrawal has already been refunded.");
+          throw new HttpsError("already-exists", "This withdrawal has already been refunded.");
         }
         const total = Number(withdrawalSnap.get("total") ||
           (Number(withdrawalSnap.get("amount") || 0) + Number(withdrawalSnap.get("fee") || 0)));
         if (!Number.isFinite(total) || total <= 0) {
-          throw new functions.https.HttpsError("failed-precondition", "Withdrawal refund amount is invalid.");
+          throw new HttpsError("failed-precondition", "Withdrawal refund amount is invalid.");
         }
         const balance = Number(userSnap.get("account_balance") || 0);
         if (!Number.isFinite(balance)) {
-          throw new functions.https.HttpsError("failed-precondition", "Withdrawal wallet balance is invalid.");
+          throw new HttpsError("failed-precondition", "Withdrawal wallet balance is invalid.");
         }
         tx.update(userRef, {account_balance: balance + total});
         update.refunded = true;
