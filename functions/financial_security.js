@@ -224,7 +224,8 @@ module.exports = (functions, admin) => {
       const userSnap = await tx.get(userRef);
       const feeSnap = await tx.get(feeRef);
       if (!userSnap.exists) throw new functions.https.HttpsError("failed-precondition", "User profile is missing.");
-      const feePercent = Number(feeSnap.exists ? feeSnap.get("fund_local") : NaN);
+      const rawFee = feeSnap.exists ? feeSnap.get("fund_local") : null;
+      const feePercent = rawFee == null ? NaN : Number(rawFee);
       if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent > 100) {
         throw new functions.https.HttpsError("failed-precondition", "Withdrawal fee configuration is unavailable.");
       }
@@ -277,10 +278,8 @@ module.exports = (functions, admin) => {
   const listAdminFinancialQueue = functions.https.onCall(async (data, context) => {
     requireAdmin(context);
     const [wu, withdrawals] = await Promise.all([
-      db.collection("west_union").where("type", "==", "receive").where("status", "==", "pending")
-        .orderBy("timestamp", "desc").limit(50).get(),
-      db.collection("withdrawals").where("status", "in", ["pending", "approved", "processing"])
-        .orderBy("timestamp", "desc").limit(50).get(),
+      db.collection("west_union").where("type", "==", "receive").where("status", "==", "pending").limit(50).get(),
+      db.collection("withdrawals").where("status", "in", ["pending", "approved", "processing"]).limit(50).get(),
     ]);
     const queueItem = (doc) => {
       const value = doc.data();
@@ -296,8 +295,8 @@ module.exports = (functions, admin) => {
         mtcn_code: value.mtcn_code || "",
         sender_name: value.sender_name || "",
         sender_country: value.sender_country || "",
-        receiver_name: value.receiver_name || value.user_name || "",
-        receiver_phone: value.receiver_phone || "",
+        receiver_name: value.receiver_name || value.full_name || value.recipient_name || value.user_name || "",
+        receiver_phone: value.receiver_phone || value.phone || "",
         method: value.method || value.payment_method || "",
         fee: Number(value.fee || 0),
         total: Number(value.total || 0),
@@ -356,6 +355,9 @@ module.exports = (functions, admin) => {
         throw new functions.https.HttpsError("already-exists", "Wallet credit has already been applied.");
       }
       const mtcn = String(wuSnap.get("mtcn_code") || "");
+      if (!/^\\d{15}$/.test(mtcn)) {
+        throw new functions.https.HttpsError("failed-precondition", "MTCN must contain exactly 15 digits.");
+      }
       const duplicateQuery = db.collection("west_union").where("mtcn_code", "==", mtcn).limit(2);
       const duplicates = await tx.get(duplicateQuery);
       if (duplicates.docs.some((doc) => doc.id !== transactionId)) {
