@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ class LocalTransferScreen extends StatefulWidget {
 
 class _LocalTransferScreenState extends State<LocalTransferScreen> {
   final TextEditingController _receiverController = TextEditingController();
+  final TextEditingController _receiverNameController = TextEditingController();
   final TextEditingController _senderController = TextEditingController();
   final TextEditingController _amountController = TextEditingController();
 
@@ -63,6 +65,7 @@ void _checkIfUserIsLoggedIn() {
   @override
   void dispose() {
     _receiverController.dispose();
+    _receiverNameController.dispose();
     _senderController.dispose();
     _amountController.dispose();
     super.dispose();
@@ -191,6 +194,7 @@ if ((receiver.isNotEmpty && rCarrier == null) || (sender.isNotEmpty && sCarrier 
                       number = number.substring(3);
                     }
                     controller.text = number;
+                    if (controller == _receiverController) _receiverNameController.text = contact.displayName;
                   },
                 );
               },
@@ -225,9 +229,10 @@ Future<void> _initiatePayment() async {
 
   final senderRaw = _senderController.text.trim();
   final receiverRaw = _receiverController.text.trim();
+  final receiverName = _receiverNameController.text.trim();
   final amount = double.tryParse(_amountController.text.trim());
 
-  if (senderRaw.isEmpty || receiverRaw.isEmpty || amount == null || amount <= 0) {
+  if (senderRaw.isEmpty || receiverRaw.isEmpty || receiverName.isEmpty || amount == null || amount <= 0) {
     ScaffoldMessenger.of(context).showSnackBar(
        SnackBar(content: Text("fill_all_fields".tr())),
     );
@@ -350,6 +355,8 @@ final userName = userDoc.data()?['fullName'] ?? 'Unknown';
     await FirebaseFirestore.instance.collection("momo").doc(uuid).set({
       "user_id": user.uid,
       "user_name": userName,
+      "sender_name": userName,
+      "receiver_name": receiverName,
       "sender": formattedSender,
       "receiver": formattedReceiver,
       "amount": amount,
@@ -452,6 +459,21 @@ final userName = userDoc.data()?['fullName'] ?? 'Unknown';
                   onPressed: () => _pickContact(_receiverController),
                 ),
                 suffixIcon: _buildCarrierIcon(_receiverCarrier),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            Text('receiver_name'.tr(), style: const TextStyle(fontWeight: FontWeight.w500, color: Colors.white)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _receiverNameController,
+              textCapitalization: TextCapitalization.words,
+              style: const TextStyle(color: Colors.white),
+              decoration: InputDecoration(
+                hintText: 'enter_receiver_name'.tr(),
+                hintStyle: const TextStyle(color: Colors.white54),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               ),

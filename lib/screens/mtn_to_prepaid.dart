@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -523,6 +524,8 @@ await tx.set(
     "transactionId": uuid,
     "user_id": user!.uid,
     "user_name": userFullName,
+    "sender_name": userFullName,
+    "receiver_name": nameController.text.trim(),
     "phone": normalizedNumber,
     "card": selectedCard,
     "cardNumber": cardNumberController.text,
@@ -563,35 +566,7 @@ try { await sendMtnPaymentEmail(
       Navigator.pop(context); // close loading
 
       if (!mounted) return;
-      await showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => AlertDialog(
-          backgroundColor: Colors.black,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Icon(Icons.check_circle, color: Colors.green, size: 64),
-          content: Text(
-            tr('transfer_success'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-          ),
-          actions: [
-            Center(
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.black),
-                onPressed: () {
-                  Navigator.pop(context);
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(builder: (_) => const WaitingPage()),
-                  );
-                },
-                child: const Text('OK'),
-              ),
-            )
-          ],
-        ),
-      );
+      await showAnimatedFeedbackDialog(context: context, success: true, message: tr('transfer_success'), onAction: () { if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WaitingPage())); });
     } catch (e) {
       Navigator.pop(context);
       _showResultDialog(success: false, message: e.toString());
@@ -693,6 +668,9 @@ final userFullName = userData?['fullName'] ?? '';
       await FirebaseFirestore.instance.collection("mtn_payments").doc(uuid).set({
         "transactionId": uuid,
         "user_id": user!.uid,
+        "user_name": userFullName,
+        "sender_name": userFullName,
+        "receiver_name": nameController.text.trim(),
         "phone": normalizedNumber,
         "card": selectedCard,
         "bank": "access",
@@ -730,35 +708,7 @@ try { await sendMtnPaymentEmail(
 }
 
       if (!mounted) return;
-      await showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => AlertDialog(
-          backgroundColor: Colors.black,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Icon(Icons.check_circle, color: Colors.green, size: 64),
-          content: Text(
-            tr('transfer_success'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-          ),
-          actions: [
-            Center(
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.black),
-                onPressed: () {
-                  Navigator.pop(context);
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(builder: (_) => const WaitingPage()),
-                  );
-                },
-                child: const Text('OK'),
-              ),
-            )
-          ],
-        ),
-      );
+      await showAnimatedFeedbackDialog(context: context, success: true, message: tr('transfer_success'), onAction: () { if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WaitingPage())); });
     } else {
       _showResultDialog(success: false, message: failReason ?? tr('payment_failed'));
     }
@@ -835,32 +785,7 @@ void _showfundLoadingDialog() {
 
 
   void _showResultDialog({required bool success, required String message}) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: Colors.black,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Icon(
-          success ? Icons.check_circle : Icons.error,
-          color: success ? Colors.green : Colors.red,
-          size: 64,
-        ),
-        content: Text(
-          message,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        actions: [
-          Center(
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.black),
-              onPressed: () => Navigator.pop(context),
-              child: const Text('OK'),
-            ),
-          )
-        ],
-      ),
-    );
+    showAnimatedFeedbackDialog(context: context, success: success, message: message);
   }
 
   Future<void> _fetchKycStatus() async {

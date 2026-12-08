@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -456,6 +457,8 @@ void _detectCarrier(String number) {
 Future<void> _processMoMoPayment(String number, double amount) async {
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) return;
+  final profile = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+  final senderName = (profile.data()?['fullName'] ?? user.displayName ?? 'Unknown').toString();
 
   final uuid = const Uuid().v4();
   final feePercentage = await _getMoMoFeePercentage();
@@ -566,6 +569,10 @@ Future<void> _processMoMoPayment(String number, double amount) async {
           .doc(uuid)
           .set({
         'user_id': user.uid,
+        'sender_name': senderName,
+        'receiver_name': 'MY AFRIQUE',
+        'sender': number,
+        'receiver': 'MY AFRIQUE',
         'amount': amount,
         'fee': fee,
         'total': total,
@@ -593,6 +600,10 @@ Future<void> _processMoMoPayment(String number, double amount) async {
             .set({
           'transactionId': uuid,
           'user_id': user.uid,
+          'sender_name': senderName,
+          'receiver_name': 'MY AFRIQUE',
+          'sender': number,
+          'receiver': 'MY AFRIQUE',
           'amount': amount,
           'fee': fee,
           'total': total,
@@ -641,37 +652,7 @@ Future<void> _processMoMoPayment(String number, double amount) async {
   }
 
   void _showResultDialog({required bool success, required String message}) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        backgroundColor: Colors.black,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Icon(
-          success ? Icons.check_circle : Icons.error,
-          color: success ? Colors.green : Colors.red,
-          size: 64,
-        ),
-        content: Text(
-          success ? '$message 🎉' : '${'funding_failed'.tr()} ❌\n\n$message',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-              color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        actions: [
-          Center(
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.orange,
-                foregroundColor: Colors.black,
-              ),
-              onPressed: () => Navigator.pop(context),
-child: Text('ok'.tr()),
-            ),
-          ),
-        ],
-      ),
-    );
+    showAnimatedFeedbackDialog(context: context, success: success, message: message);
   }
 
   /* ─────────────────────────  UI HELPERS  ────────────────────────── */
