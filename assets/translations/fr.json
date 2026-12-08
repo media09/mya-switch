@@ -858,5 +858,8 @@
   "link_phone_number": "Association du numéro de téléphone",
   "sms_code_sent_to": "Saisissez le code SMS envoyé au {}.",
   "sms_verification_code": "Code de vérification SMS",
-  "verify_link_phone": "Vérifier et associer le téléphone"
+  "verify_link_phone": "Vérifier et associer le téléphone",
+  "phone_not_linked_use_link": "Ce numéro n'est pas encore associé à votre compte MYA. Utilisez l'option d'association ci-dessous et connectez-vous avec votre e-mail et votre mot de passe.",
+  "verify_phone_title": "Vérifier {}",
+  "verify_and_sign_in": "Vérifier et se connecter"
 }
