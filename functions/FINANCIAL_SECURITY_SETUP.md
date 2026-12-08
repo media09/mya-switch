@@ -27,20 +27,21 @@ The repository is linked to Firebase project myapay-32b04. These steps must be r
    firebase use myapay-32b04
    firebase functions:secrets:set PIN_PEPPER
    ```
-4. Deploy the callable functions:
+4. Before deploying, merge the rule in `functions/firestore-security-rules.addendum` into the existing deployed Firestore rules, inside the database documents match. Do not replace the current rules file. Check that no recursive wildcard `allow` rule also grants clients access to `users/{uid}/private_security/**`; Firestore allow rules are additive. Deploy the merged rules and verify a signed-in user cannot read or write `users/{uid}/private_security/withdrawal_pin`.
+5. Deploy the callable functions:
    ```bash
    cd functions
    npm ci
    cd ..
    firebase deploy --only functions
    ```
-5. Grant the admin claim only to the verified administrator's Firebase Auth UID. From the repository root:
+6. Grant the admin claim only to the verified administrator's Firebase Auth UID. From the repository root:
    ```bash
    cd functions
    npm run manage-admin -- grant FIREBASE_AUTH_UID
    ```
    Revoke it with npm run manage-admin -- revoke FIREBASE_AUTH_UID. This script uses Application Default Credentials. It preserves other custom claims. The administrator must sign out/in or refresh the ID token after a claim change.
-6. Confirm the project has the expected fees/FiUJtTbIkhH9GFbMdssD.fund_local numeric field. The server intentionally fails closed if it is missing or invalid.
+7. Confirm the project has the expected fees/FiUJtTbIkhH9GFbMdssD.fund_local numeric field. The server intentionally fails closed if it is missing or invalid.
 
 ## Existing PIN migration
 
