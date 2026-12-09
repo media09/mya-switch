@@ -24,6 +24,7 @@ class _HomeScreenState extends State<HomeScreen> {
   User? _user;
   bool _loading = true;
   bool _alreadySubmitted = false;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -98,7 +99,8 @@ _idCardController.text     = (data['idNumber'] ?? '').toString();
   }
 
   Future<void> _next() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_saving || !_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
 
    final stepData = {
   'fullName'        : _fullNameController.text.trim(),
@@ -110,28 +112,37 @@ _idCardController.text     = (data['idNumber'] ?? '').toString();
 };
 
 
-    await FirebaseFirestore.instance
-        .collection('kyc')
-        .doc(_user!.uid)
-        .set(stepData, SetOptions(merge: true));
+    try {
+      await FirebaseFirestore.instance
+          .collection('kyc')
+          .doc(_user!.uid)
+          .set(stepData, SetOptions(merge: true));
 
-    // Also update users collection with kycstatus = 'pending'
-    await FirebaseFirestore.instance
-        .collection('users')
-        .doc(_user!.uid)
-        .set({'kycstatus': 'pending'}, SetOptions(merge: true));
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(_user!.uid)
+          .set({'kycstatus': 'pending'}, SetOptions(merge: true));
 
-    if (!mounted) return;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => DocumentTypePage(
-          kycData: Map<String, String>.from(
-            stepData.map((k, v) => MapEntry(k, v.toString())),
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => DocumentTypePage(
+            kycData: Map<String, String>.from(
+              stepData.map((k, v) => MapEntry(k, v.toString())),
+            ),
           ),
         ),
-      ),
-    );
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${tr('submission_failed')}: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -155,7 +166,21 @@ _idCardController.text     = (data['idNumber'] ?? '').toString();
     final inputDecoration = InputDecoration(
       filled    : true,
       fillColor : const Color(0xFF1A1A1A),
-      border    : OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      labelStyle: const TextStyle(color: Colors.white70),
+      hintStyle: const TextStyle(color: Colors.white38),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Colors.white24),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Colors.orange, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Colors.redAccent),
+      ),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
     );
 
     return Scaffold(
@@ -173,6 +198,42 @@ _idCardController.text     = (data['idNumber'] ?? '').toString();
             key: _formKey,
             child: Column(
               children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  margin: const EdgeInsets.only(bottom: 22),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF171717),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.orange.withOpacity(0.25)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: Colors.orange.withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: const Icon(Icons.verified_user_outlined, color: Colors.orange),
+                      ),
+                      const SizedBox(width: 13),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(tr('fill_personal_info'),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 5),
+                            const Text('1 / 4  •  Identity information',
+                              style: TextStyle(color: Colors.white54, fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 TextFormField(
                   controller: _fullNameController,
                   style: const TextStyle(color: Colors.white),
@@ -217,8 +278,10 @@ _idCardController.text     = (data['idNumber'] ?? '').toString();
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
-                      onPressed: _next,
-                      child: Text(tr('next')),
+                      onPressed: _saving ? null : _next,
+                      child: _saving
+                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
+                          : Text(tr('next')),
                     ),
                   ),
 
