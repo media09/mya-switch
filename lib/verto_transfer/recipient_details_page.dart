@@ -46,7 +46,9 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
   /// 🔹 Static field definitions (for now)
   final Map<String, List<String>> methodFields = {
     'bank': ['Bank Name', 'Account Number', 'Beneficiary Name'],
+    'bank_transfer': ['Bank Name', 'Account Number', 'Beneficiary Name'],
     'momo': ['Provider', 'Phone Number', 'Beneficiary Name'],
+    'mobile_money': ['Provider', 'Phone Number', 'Beneficiary Name'],
     'mtn_momo': ['Provider', 'Phone Number', 'Beneficiary Name'],
     'om': ['Phone Number', 'Beneficiary Name'],
     'orange_money': ['Phone Number', 'Beneficiary Name'],
