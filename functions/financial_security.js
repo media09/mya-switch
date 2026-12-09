@@ -237,7 +237,7 @@ module.exports = (admin) => {
       if (!userSnap.exists) throw new HttpsError("failed-precondition", "User profile is missing.");
       const rawFee = feeSnap.exists ? feeSnap.get("fund_local") : null;
       const feePercent = rawFee == null ? NaN : Number(rawFee);
-      if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent > 100) {
+      if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent >= 100) {
         throw new HttpsError("failed-precondition", "Withdrawal fee configuration is unavailable.");
       }
       const balance = Number(userSnap.get("account_balance") || 0);
