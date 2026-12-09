@@ -13,6 +13,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   bool _loading = true, _saving = false;
+  String _email = '—', _phone = '—';
   User? get _user => FirebaseAuth.instance.currentUser;
 
   @override
@@ -25,7 +26,13 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       final snapshot = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
       final data = snapshot.data() ?? <String, dynamic>{};
       _nameController.text = (data['fullName'] ?? user.displayName ?? '').toString();
-    } catch (_) { _nameController.text = user.displayName ?? ''; }
+      _email = (data['email'] ?? user.email ?? '—').toString();
+      _phone = (data['phone'] ?? user.phoneNumber ?? '—').toString();
+    } catch (_) {
+      _nameController.text = user.displayName ?? '';
+      _email = user.email ?? '—';
+      _phone = user.phoneNumber ?? '—';
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -67,9 +74,9 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
           validator: (value) => value == null || value.trim().length < 2 ? 'please_enter_full_name'.tr() : null,
         )),
         const SizedBox(height: 14),
-        _readOnlyField('email'.tr(), _user?.email ?? '—'),
+        _readOnlyField('email'.tr(), _email),
         const SizedBox(height: 14),
-        _readOnlyField('phone'.tr(), _user?.phoneNumber ?? '—'),
+        _readOnlyField('phone'.tr(), _phone),
         const SizedBox(height: 24),
         ElevatedButton.icon(onPressed: _saving ? null : _save,
           icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black)) : const Icon(Icons.save),
