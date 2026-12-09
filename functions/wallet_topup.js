@@ -216,7 +216,7 @@ module.exports = (admin) => {
     let token;
     try {
       token = await getMtnToken();
-    } catch (error) {
+    } catch {
       await recordFailedTopUp(transactionRef, {
         user_id: uid, sender_name: profileAndFee.senderName, sender: phone,
         amount: amount, fee: profileAndFee.fee, total: profileAndFee.total,
@@ -245,7 +245,7 @@ module.exports = (admin) => {
           payeeNote: "Fund via MY AFRIQUE",
         }),
       });
-    } catch (error) {
+    } catch {
       await transactionRef.set({
         status: "PENDING",
         payment_status: "PENDING",
@@ -297,6 +297,10 @@ module.exports = (admin) => {
     if (!snap.exists || snap.get("user_id") !== uid) {
       throw new HttpsError("not-found", "Top-up transaction was not found.");
     }
+    if (snap.get("provider") !== "MTN_MOMO" ||
+        snap.get("provider_reference") !== requestId) {
+      throw new HttpsError("failed-precondition", "This is not a server-managed MTN top-up.");
+    }
     if (snap.get("credited") === true) {
       return {requestId: requestId, status: "SUCCESSFUL", credited: true};
     }
@@ -308,7 +312,7 @@ module.exports = (admin) => {
     let provider;
     try {
       provider = await queryMtnStatus(requestId);
-    } catch (error) {
+    } catch {
       return {requestId: requestId, status: "PENDING", credited: false};
     }
 
