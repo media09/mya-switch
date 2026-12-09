@@ -93,7 +93,7 @@ _idCardController.text     = (data['idNumber'] ?? '').toString();
       firstDate : DateTime(1900),
       lastDate  : DateTime.now(),
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       _dobController.text = DateFormat('yyyy-MM-dd').format(picked);
     }
   }
