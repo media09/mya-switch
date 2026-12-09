@@ -34,6 +34,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
     if (user == null) return;
 
     final userDoc = await _firestore.collection('users').doc(user.uid).get();
+    if (!mounted) return;
 
     if (userDoc.exists) {
       final data = userDoc.data()!;
@@ -84,6 +85,11 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
           .collection('users')
           .where('verifiedPhones', arrayContains: fullPhone)
           .get();
+      if (!mounted) return;
+      if (verifiedNumbers.contains(fullPhone)) {
+        setState(() { _error = 'This number is already verified on your account'; _verifying = false; });
+        return;
+      }
 
       if (query.docs.isNotEmpty) {
         setState(() {
@@ -97,12 +103,14 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
         phoneNumber: fullPhone,
         verificationCompleted: (credential) {},
         verificationFailed: (e) {
+          if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Verification failed: ${e.message}')),
           );
           setState(() => _verifying = false);
         },
         codeSent: (verificationId, resendToken) {
+          if (!mounted) return;
           setState(() => _verifying = false);
 
           Navigator.push(
@@ -135,6 +143,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
         codeAutoRetrievalTimeout: (verificationId) {},
       );
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _verifying = false;
         _error = 'An error occurred, please try again';
@@ -186,10 +195,23 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
                     trailing: IconButton(
                       icon: const Icon(Icons.delete, color: Colors.red),
                       onPressed: () async {
-                        await _firestore.collection('users').doc(_auth.currentUser!.uid).update({
-                          'verifiedPhones': FieldValue.arrayRemove([number])
-                        });
-                        _loadUserPhones();
+                        final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+                          title: Text('remove_verified_number'.tr()),
+                          content: Text('remove_verified_number_prompt'.tr(args: [number])),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('cancel'.tr())),
+                            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('remove'.tr())),
+                          ],
+                        ));
+                        if (confirmed != true || _auth.currentUser == null) return;
+                        try {
+                          await _firestore.collection('users').doc(_auth.currentUser!.uid).update({
+                            'verifiedPhones': FieldValue.arrayRemove([number])
+                          });
+                          if (mounted) await _loadUserPhones();
+                        } catch (_) {
+                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('something_went_wrong'.tr())));
+                        }
                       },
                     ),
                   )),
