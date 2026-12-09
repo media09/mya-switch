@@ -76,10 +76,13 @@ module.exports = (admin) => {
     return {
       status: String(body.status || "PENDING").toUpperCase(),
       reason: String(body.reason || ""),
+      raw: body,
     };
   }
 
-  async function recordFailedTopUp(transactionRef, transaction, reason, rawStatus) {
+  async function recordFailedTopUp(
+    transactionRef, transaction, reason, rawStatus, rawResponse
+  ) {
     const failedRef = db.collection("failed_transactions").doc(transactionRef.id);
     await db.runTransaction(async (tx) => {
       const current = await tx.get(transactionRef);
@@ -100,7 +103,12 @@ module.exports = (admin) => {
         status: "FAILED",
         reason: reason || "Payment failed",
         timestamp: now,
-        raw_response: {status: rawStatus || "FAILED"},
+        raw_response: {
+          status_code: rawResponse && rawResponse.status_code != null ?
+            rawResponse.status_code : null,
+          body: rawResponse && rawResponse.body != null ?
+            rawResponse.body : {status: rawStatus || "FAILED"},
+        },
       }, {merge: true});
       tx.set(transactionRef, {
         status: "FAILED",
@@ -255,6 +263,7 @@ module.exports = (admin) => {
       return {requestId: requestId, status: "PENDING", message: "Payment confirmation is pending."};
     }
 
+    const responseBody = await response.text().catch(() => "");
     if (response.status === 202) {
       await transactionRef.set({
         status: "PENDING",
@@ -282,7 +291,8 @@ module.exports = (admin) => {
       amount: amount,
       fee: profileAndFee.fee,
       total: profileAndFee.total,
-    }, "MTN rejected the payment request (HTTP " + response.status + ").", "REJECTED");
+    }, "MTN rejected the payment request (HTTP " + response.status + ").",
+    "REJECTED", {status_code: response.status, body: responseBody});
     return {requestId: requestId, status: "FAILED"};
   });
 
@@ -322,7 +332,10 @@ module.exports = (admin) => {
     }
     if (["FAILED", "REJECTED", "TIMEOUT"].includes(provider.status)) {
       const transaction = snap.data();
-      await recordFailedTopUp(transactionRef, transaction, provider.reason || provider.status, provider.status);
+      await recordFailedTopUp(
+        transactionRef, transaction, provider.reason || provider.status,
+        provider.status, {status_code: 200, body: provider.raw}
+      );
       return {requestId: requestId, status: "FAILED", credited: false};
     }
     return {requestId: requestId, status: "PENDING", credited: false};
