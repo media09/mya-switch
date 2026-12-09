@@ -4,8 +4,8 @@ These callable Cloud Functions replace the client-side withdrawal PIN check and 
 
 ## What is protected
 
-- Withdrawal PINs are HMAC-SHA256 digests stored in Firebase Authentication custom claims. The HMAC key is a Firebase Secret Manager secret (PIN_PEPPER), so a copied digest cannot be used for an offline four-digit PIN search. Keep this secret stable; rotating it invalidates existing PIN hashes and requires a coordinated PIN reset.
-- Legacy plaintext users/{uid}.pin values are migrated by migrateLegacyWithdrawalPin and deleted from the user profile before the withdrawal screen loads profile data. The app also migrates when opening the PIN settings screen.
+- Withdrawal PINs are stored as salted scrypt hashes in the existing server-only `users/{uid}/private_security/withdrawal_pin` document. No Secret Manager secret is required for PIN operations. Server-side verification retains the five-attempt/15-minute lock.
+- Legacy plaintext `users/{uid}.pin` values are migrated by `migrateLegacyWithdrawalPin` into the salted hash fields in the existing private security document, then the legacy plaintext field is deleted.
 - Failed PIN attempts are kept in an atomic private subcollection document under the existing user profile, not in local SharedPreferences. The rules addendum blocks direct client access.
 - createWithdrawal verifies the PIN on the server, enforces a five-attempt/15-minute lock, reads the authoritative fees/FiUJtTbIkhH9GFbMdssD.fund_local rate, and atomically reserves the wallet balance and creates the existing withdrawals document. A client request ID makes retries idempotent.
 - adminVerifyWesternUnionReceive only credits a wallet after an administrator explicitly confirms provider verification and supplies a verification reference. The status change and wallet credit happen in one Firestore transaction, with a credited guard and duplicate-MTCN check.
@@ -16,39 +16,27 @@ No collections are renamed or deleted. The functions use the existing users, fee
 
 ## Required one-time Firebase setup
 
-The repository is linked to Firebase project myapay-32b04. These steps must be run by a project owner with Firebase CLI access; they cannot be completed by a GitHub source edit alone.
+The PIN no longer depends on Secret Manager or a `PIN_PEPPER` secret. There is no PIN secret to create, grant, or rotate.
 
-1. Install the Firebase CLI and authenticate to the correct project.
-2. Generate a strong secret locally:
+1. Authenticate to Firebase project `myapay-32b04`.
+2. Integrate `functions/firestore-security-rules.addendum` into the existing deployed Firestore rules. Do not replace the current rules file. Check that no recursive wildcard `allow` rule overrides these restrictions. Deploy the merged rules and verify ordinary users cannot write `withdrawals`, cannot update Western Union status/credited fields, and cannot read/write `users/{uid}/private_security/withdrawal_pin`.
+3. Deploy the callable functions from the repository root:
    ```bash
-   node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"
-   ```
-3. Set the secret. Paste the generated value when prompted; do not commit it:
-   ```bash
-   firebase use myapay-32b04
-   firebase functions:secrets:set PIN_PEPPER
-   ```
-4. Before deploying, merge the rules in `functions/firestore-security-rules.addendum` into the existing deployed Firestore rules, inside the database documents match. Do not replace the current rules file. The addendum denies client writes to withdrawals and Western Union status fields, permits only owner-created pending Western Union requests, and protects the private PIN attempt document. Check that no recursive wildcard `allow` rule overrides these restrictions; Firestore allow rules are additive. Deploy the merged rules and verify ordinary users cannot write `withdrawals`, cannot update Western Union status/credited fields, and cannot read/write `users/{uid}/private_security/withdrawal_pin`.
-5. Deploy the callable functions:
-   ```bash
-   cd functions
-   npm ci
-   cd ..
    firebase deploy --only functions
    ```
-6. Grant the admin claim only to the verified administrator's Firebase Auth UID. From the repository root:
+4. Grant the admin claim only to the verified administrator's Firebase Auth UID:
    ```bash
    cd functions
    npm run manage-admin -- grant FIREBASE_AUTH_UID
    ```
-   Revoke it with npm run manage-admin -- revoke FIREBASE_AUTH_UID. This script uses Application Default Credentials. It preserves other custom claims. The administrator must sign out/in or refresh the ID token after a claim change. The protected financial screen appears in Profile only when the admin claim is present.
-7. Confirm the project has the expected fees/FiUJtTbIkhH9GFbMdssD.fund_local numeric field. The server intentionally fails closed if it is missing or invalid.
+   Revoke it with `npm run manage-admin -- revoke FIREBASE_AUTH_UID`. This script uses Application Default Credentials and preserves other custom claims. The administrator must refresh the ID token after a claim change.
+5. Confirm the numeric field `fees/FiUJtTbIkhH9GFbMdssD.fund_local` exists. The server fails closed if it is missing or invalid.
 
 ## Existing PIN migration
 
-On opening the withdrawal/PIN screens, the app calls the migration function. The server moves the legacy PIN to protected custom claims and removes only the legacy plaintext pin field from that user's existing profile document. All other profile fields and all wallet data remain untouched.
+On opening the withdrawal/PIN screens, the app calls the migration function. The server moves the legacy PIN into a salted scrypt hash in the existing private security document and removes only the legacy plaintext pin field from that user's existing profile document. All other profile fields and all wallet data remain untouched.
 
-Do not manually copy or log PIN values. If the secret is not configured, the callable functions fail closed and PIN operations will not work until the secret is set and functions are deployed.
+Do not manually copy or log PIN values. The PIN callables do not require a Secret Manager secret.
 
 ## Production verification checklist
 
