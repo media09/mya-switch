@@ -49,6 +49,12 @@ Stream<List<Map<String, dynamic>>> _fetchFilteredTransactions() async* {
 
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Column(
       children: [
@@ -57,14 +63,19 @@ Stream<List<Map<String, dynamic>>> _fetchFilteredTransactions() async* {
           padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6),
           child: TextField(
             controller: _searchController,
+            style: const TextStyle(color: Colors.white),
             decoration: InputDecoration(
               hintText: tr('search_cardNumber'),
+              hintStyle: const TextStyle(color: Colors.white54),
+              prefixIconColor: Colors.orange,
               prefixIcon: const Icon(Icons.search),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
               filled: true,
-              fillColor: Colors.grey.shade100,
+              fillColor: const Color(0xFF1D1D1D),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.white12)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.orange)),
             ),
           ),
         ),
@@ -73,10 +84,13 @@ Stream<List<Map<String, dynamic>>> _fetchFilteredTransactions() async* {
             stream: _fetchFilteredTransactions(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting)
-                return const Center(child: CircularProgressIndicator());
+                return const Center(child: CircularProgressIndicator(color: Colors.orange));
+
+              if (snapshot.hasError)
+                return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('prepaid_history_load_failed'.tr(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))));
 
               if (!snapshot.hasData || snapshot.data!.isEmpty)
-                return Center(child: Text('no_transactions_found'.tr()));
+                return Center(child: Text('no_transactions_found'.tr(), style: const TextStyle(color: Colors.white70)));
 
               final filteredList = snapshot.data!.where((tx) {
                 final cardNumber = (tx['cardNumber'] ?? '').toString().toLowerCase();
@@ -84,7 +98,7 @@ Stream<List<Map<String, dynamic>>> _fetchFilteredTransactions() async* {
               }).toList();
 
               if (filteredList.isEmpty) {
-                return Center(child: Text('no_transactions_found'.tr()));
+                return Center(child: Text('no_transactions_found'.tr(), style: const TextStyle(color: Colors.white70)));
               }
 
               return ListView.builder(
