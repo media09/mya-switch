@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 import 'package:flutter/services.dart';
@@ -40,6 +41,7 @@ double currentBalance = 0.0;
   User? user;
 
   bool _isSubmitting = false;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _balanceSubscription;
 
 @override
 void initState() {
@@ -54,12 +56,40 @@ void initState() {
   }
 
   _fetchKycStatus();
-  _fetchTransactionFees(); // <--- added here
+  _fetchTransactionFees();
+  _listenToWalletBalance();
 
   amountController.addListener(_updateSummary);
 }
 
 
+
+void _listenToWalletBalance() {
+  _balanceSubscription = FirebaseFirestore.instance
+      .collection('users')
+      .doc(user!.uid)
+      .snapshots()
+      .listen((snapshot) {
+    if (!mounted) return;
+    final data = snapshot.data();
+    setState(() {
+      currentBalance = (data?['account_balance'] as num?)?.toDouble() ?? 0;
+    });
+  });
+}
+
+@override
+void dispose() {
+  _balanceSubscription?.cancel();
+  amountController.removeListener(_updateSummary);
+  cardNumberController.dispose();
+  nameController.dispose();
+  expiryController.dispose();
+  cvvController.dispose();
+  amountController.dispose();
+  noteController.dispose();
+  super.dispose();
+}
 
 void _updateSummary() {
   setState(() {
@@ -216,25 +246,16 @@ Column(
   Widget _walletBalanceCard() {
     return Padding(
       padding: const EdgeInsets.only(top: 14),
-      child: StreamBuilder<DocumentSnapshot>(
-        stream: FirebaseFirestore.instance.collection('users').doc(user!.uid).snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasData && snapshot.data!.exists) {
-            final data = snapshot.data!.data() as Map<String, dynamic>;
-            currentBalance = (data['account_balance'] as num?)?.toDouble() ?? 0;
-          }
-          return Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(color: const Color(0xFF202020), borderRadius: BorderRadius.circular(14)),
-            child: Row(children: [
-              const Icon(Icons.account_balance_wallet_outlined, color: Colors.orange),
-              const SizedBox(width: 10),
-              Expanded(child: Text(tr('available_balance'), style: const TextStyle(color: Colors.white70))),
-              Text('${currentBalance.toStringAsFixed(0)} XAF', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-            ]),
-          );
-        },
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(color: const Color(0xFF202020), borderRadius: BorderRadius.circular(14)),
+        child: Row(children: [
+          const Icon(Icons.account_balance_wallet_outlined, color: Colors.orange),
+          const SizedBox(width: 10),
+          Expanded(child: Text(tr('available_balance'), style: const TextStyle(color: Colors.white70))),
+          Text('${currentBalance.toStringAsFixed(0)} XAF', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        ]),
       ),
     );
   }
