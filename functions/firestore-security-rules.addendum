@@ -40,3 +40,22 @@ match /west_union/{transactionId} {
 // has other existing fund-account/payment paths that must be audited and migrated first, or
 // restricting that field could break legitimate top-ups. The new withdrawal callable itself
 // performs the withdrawal debit/refund atomically with Admin SDK.
+
+// Verto transfers are written only by createVertoTransfer using the Admin SDK.
+// Merge the following conditions into the EXISTING /transactions/{transactionId}
+// client rules; do not add a second overlapping allow block, because Firestore
+// combines matching allow expressions with OR semantics.
+//
+// For client CREATE rules, require that a client cannot create a Verto debit record:
+//   !('transfer_type' in request.resource.data) || request.resource.data.transfer_type != 'verto'
+// For client UPDATE rules, require that a client cannot change a server-created Verto record:
+//   !('transfer_type' in resource.data) || resource.data.transfer_type != 'verto'
+// For client DELETE rules, apply the same existing-resource condition as UPDATE.
+// Keep the existing owner/admin read permissions. Trusted callable functions use
+// the Admin SDK and bypass these client rules.
+//
+// The Verto callable is the only app path that debits account_balance for this
+// transfer type. Do not add a blanket client account_balance prohibition until
+// the other top-up/payment flows have been audited and migrated; the current
+// repository does not contain the deployed complete rules file, so this addendum
+// cannot safely replace or fully verify those overlapping permissions.
