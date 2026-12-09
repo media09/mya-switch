@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
 import 'package:uuid/uuid.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -18,7 +16,6 @@ class MtnToPrepaidCardPage extends StatefulWidget {
 }
 
 class _MtnToPrepaidCardPageState extends State<MtnToPrepaidCardPage> {
-  final phoneController = TextEditingController();
   final cardNumberController = TextEditingController();
   final nameController = TextEditingController();
   final expiryController = TextEditingController();
@@ -40,39 +37,9 @@ double currentBalance = 0.0;
 
 
 
-  String? carrier; // 'MTN' or 'ORANGE' StreamBuilder()
-  String? carrierLogo; // asset path 
-
   User? user;
 
-  String normalizePhoneNumber(String input) {
-  String number = input.trim();
-  
-  // Remove spaces and other non-digit except +
-  number = number.replaceAll(RegExp(r'[^\d+]'), '');
-
-  // If it already starts with +237, keep it
-  if (number.startsWith('+237')) {
-    return number;
-  }
-  
-  // If it starts with 237 (no +), add +  _sendPayment _detectCarrier 
-  if (number.startsWith('237')) {
-    return '+$number';
-  }
-  
-  // If it starts with 0, replace 0 with +237
-  if (number.startsWith('0')) {
-    return '+237' + number.substring(1);
-  }
-  
-  // Else add +237 in front
-  return '+237$number';
-}
-
-
-  // Payment method choice: true = Use MoMo/Orange number, false = Use Fund Account
-  bool useMoMoNumber = false;
+  bool _isSubmitting = false;
 
 @override
 void initState() {
@@ -90,45 +57,8 @@ void initState() {
   _fetchTransactionFees(); // <--- added here
 
   amountController.addListener(_updateSummary);
-  phoneController.addListener(() => _detectCarrier(phoneController.text));
 }
 
-
-
-void _detectCarrier(String input) {
-  var cleaned = input.trim();
-
-  cleaned = cleaned.replaceAll(RegExp(r'[^\d+]'), '');
-
-  if (cleaned.startsWith('+237')) {
-    cleaned = cleaned.substring(4);
-  } else if (cleaned.startsWith('237')) {
-    cleaned = cleaned.substring(3);
-  }
-
-  final mtnPrefixes = ['67', '651', '652', '653', '654', '680', '681', '682', '683', '684'];
-  final orangePrefixes = ['69', '655', '656', '657', '658', '659', '685', '686', '687', '688', '689'];
-
-  bool isMtn = mtnPrefixes.any((prefix) => cleaned.startsWith(prefix));
-  bool isOrange = orangePrefixes.any((prefix) => cleaned.startsWith(prefix));
-
-  if (isMtn) {
-    setState(() {
-      carrier = 'MTN';
-      carrierLogo = 'assets/mtn_logo.png';
-    });
-  } else if (isOrange) {
-    setState(() {
-      carrier = 'ORANGE';
-      carrierLogo = 'assets/orange_logo.png';
-    });
-  } else {
-    setState(() {
-      carrier = null;
-      carrierLogo = null;
-    });
-  }
-}
 
 
 void _updateSummary() {
@@ -141,7 +71,6 @@ void _updateSummary() {
 
 
 bool _validateFields() {
-  final phone = phoneController.text.trim();
   final cardNum = cardNumberController.text.trim();
   final name = nameController.text.trim();
   final amountText = amountController.text.trim();
@@ -172,17 +101,6 @@ bool _validateFields() {
   if (amount < 5000) {
     _showSnackBar(tr('minimum_amount_error')); 
     return false;
-  }
-
-  if (useMoMoNumber) {
-    if (phone.isEmpty) {
-      _showSnackBar(tr('phone_required'));
-      return false;
-    }
-    if (carrier != 'MTN') {
-      _showSnackBar(tr('only_mtn_supported'));
-      return false;
-    }
   }
 
   if (_kycStatus != 'approved' && amount > 10000) {
@@ -216,102 +134,8 @@ bool _validateFields() {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _sectionTitle(tr('payment_method')),
-
-
-Container(
-  height: 50,
-  decoration: BoxDecoration(
-    borderRadius: BorderRadius.circular(12),
-    color: Colors.grey[900],
-    border: Border.all(color: Colors.orange, width: 1.5),
-  ),
-  child: Row(
-    children: [
-      Expanded(
-        child: GestureDetector(
-          onTap: null, // 🔒 Disabled
-        //  onTap: () => setState(() => useMoMoNumber = true),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color: useMoMoNumber ? Colors.orange : Colors.transparent,
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              tr('use_momo_orange_number'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: useMoMoNumber ? Colors.black : Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ),
-      ),
-      Expanded(
-        child: GestureDetector(
-          onTap: () => setState(() => useMoMoNumber = false),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color: !useMoMoNumber ? Colors.orange : Colors.transparent,
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              tr('use_fund_account'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: !useMoMoNumber ? Colors.black : Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ),
-      ),
-    ],
-  ),
-),
-
-
-            if (useMoMoNumber) ...[
-              _sectionTitle(tr('sender_phone_title')),
-              _buildInput(
-                phoneController,
-                tr('phone_number'),
-                keyboard: TextInputType.phone,
-                suffixIcon: carrierLogo != null
-                    ? Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Image.asset(carrierLogo!, width: 24, height: 24),
-                      )
-                    : null,
-              ),
-            ] else ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: StreamBuilder<DocumentSnapshot>(
-                  stream: FirebaseFirestore.instance
-                      .collection('users')
-                      .doc(user!.uid)
-                      .snapshots(),
-                  builder: (context, snapshot) {
-                    double balance = 0;
-                    if (snapshot.hasData && snapshot.data!.exists) {
-                      final data = snapshot.data!.data() as Map<String, dynamic>;
-                      balance = (data['account_balance'] ?? 0).toDouble();
-currentBalance = balance;
-                    }
-                    return Text(
-                      '${tr('available_balance')}: ${balance.toStringAsFixed(0)} XAF',
-                      style: const TextStyle(color: Colors.white, fontSize: 16),
-                    );
-                  },
-                ),
-              ),
-            ],
+            _walletSourceCard(),
+            _walletBalanceCard(),
             _sectionTitle(tr('choose_card')),
             _buildDropdown(cardTypes, selectedCard, (val) => setState(() => selectedCard = val)),
             _buildInput(
@@ -330,7 +154,7 @@ Column(
   children: [
     _buildInput(amountController, tr('amount_xaf'), keyboard: TextInputType.number),
 
-    if (!useMoMoNumber && total > currentBalance)
+    if (total > currentBalance)
       Padding(
         padding: const EdgeInsets.only(top: 4, left: 8),
         child: Text(
@@ -345,8 +169,8 @@ Column(
             _summaryCard(amount, fee, total),
             const SizedBox(height: 20),
            ElevatedButton.icon(
-  onPressed: (!useMoMoNumber && total > currentBalance)
-      ? null // disable if insufficient fund
+  onPressed: (_isSubmitting || total > currentBalance)
+      ? null
       : () {
           if (_validateFields()) {
             _sendPayment();
@@ -355,10 +179,10 @@ Column(
   icon: const Icon(Icons.send),
   label: Text(tr('send_to_card')),
   style: ElevatedButton.styleFrom(
-    backgroundColor: (!useMoMoNumber && total > currentBalance)
-        ? Colors.grey // disabled state _buildInput(amountController,
+    backgroundColor: (_isSubmitting || total > currentBalance)
+        ? Colors.grey
         : Colors.orange,
-    foregroundColor: (!useMoMoNumber && total > currentBalance)
+    foregroundColor: (_isSubmitting || total > currentBalance)
         ? Colors.white38
         : Colors.black,
     padding: const EdgeInsets.symmetric(horizontal: 94, vertical: 14),
@@ -367,6 +191,50 @@ Column(
 
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _walletSourceCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: const Color(0xFF1B1B1B), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.orange.withOpacity(0.55))),
+      child: Row(children: [
+        const CircleAvatar(backgroundColor: Color(0x33FFA500), child: Icon(Icons.account_balance_wallet_rounded, color: Colors.orange)),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr('wallet_payment_source'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          Text(tr('wallet_debit_only'), style: const TextStyle(color: Colors.white70, fontSize: 12)),
+        ])),
+        const Icon(Icons.verified_rounded, color: Colors.orange),
+      ]),
+    );
+  }
+
+  Widget _walletBalanceCard() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: StreamBuilder<DocumentSnapshot>(
+        stream: FirebaseFirestore.instance.collection('users').doc(user!.uid).snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.hasData && snapshot.data!.exists) {
+            final data = snapshot.data!.data() as Map<String, dynamic>;
+            currentBalance = (data['account_balance'] as num?)?.toDouble() ?? 0;
+          }
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(color: const Color(0xFF202020), borderRadius: BorderRadius.circular(14)),
+            child: Row(children: [
+              const Icon(Icons.account_balance_wallet_outlined, color: Colors.orange),
+              const SizedBox(width: 10),
+              Expanded(child: Text(tr('available_balance'), style: const TextStyle(color: Colors.white70))),
+              Text('${currentBalance.toStringAsFixed(0)} XAF', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ]),
+          );
+        },
       ),
     );
   }
@@ -481,280 +349,73 @@ Widget _summaryCard(double amount, double fee, double total) {
 
 
 Future<void> _sendPayment() async {
-  final rawNumber = phoneController.text.trim();
-  final normalizedNumber = _normalizePhoneNumber(rawNumber);
-
+  if (_isSubmitting || user == null) return;
   final amountValue = double.tryParse(amountController.text.trim()) ?? 0;
   final feeValue = fixedFee + (amountValue * (percentageFee / 100));
   final totalValue = amountValue + feeValue;
+  final transactionId = const Uuid().v4();
+  final userDoc = FirebaseFirestore.instance.collection('users').doc(user!.uid);
+  final paymentRef = FirebaseFirestore.instance.collection('mtn_payments').doc(transactionId);
 
-  if (!useMoMoNumber) {
-    // Using Fund Account
-    final userDoc = FirebaseFirestore.instance.collection('users').doc(user!.uid);
-    final docSnap = await userDoc.get();
-    final currentBalance = (docSnap.data()?['account_balance'] ?? 0).toDouble();
-
-    if (totalValue > currentBalance) {
-      _showSnackBar(tr('insufficient_funds'));
-      return;
-    }
-
-    _showfundLoadingDialog();
-
-    try {
-      await FirebaseFirestore.instance.runTransaction((tx) async {
-        final freshSnap = await tx.get(userDoc);
-        final freshBalance = (freshSnap.data()?['account_balance'] ?? 0).toDouble();
-
-        if (totalValue > freshBalance) {
-          throw Exception(tr('insufficient_funds'));
-        }
-
-        tx.update(userDoc, {'account_balance': freshBalance - totalValue});
-
-        final uuid = const Uuid().v4();
-       final userData = (await FirebaseFirestore.instance.collection('users').doc(user!.uid).get()).data();
-final userFullName = userData?['fullName'] ?? '';
-
-await tx.set(
-  FirebaseFirestore.instance.collection("mtn_payments").doc(uuid),
-  {
-    "transactionId": uuid,
-    "user_id": user!.uid,
-    "user_name": userFullName,
-    "sender_name": userFullName,
-    "receiver_name": nameController.text.trim(),
-    "phone": normalizedNumber,
-    "card": selectedCard,
-    "cardNumber": cardNumberController.text,
-    "cardHolder": nameController.text,
-    "amount": amountValue,
-    "fixed_fee": fixedFee,
-    "percentage_fee": percentageFee,
-    "fee": feeValue,
-    "total": totalValue,
-    "note": noteController.text,
-    "status": "pending",
-    "payment_method": "fund_account",
-    "timestamp": FieldValue.serverTimestamp(),
-  },
-);
-
-// ✅ Then trigger the email
-try { await sendMtnPaymentEmail(
-  userId: user!.uid,
-  userEmail: user?.email,
-  fullName: userFullName,
-  card: selectedCard,
-  cardNumber: cardNumberController.text,
-  amount: amountValue,
-  fee: feeValue,
-  total: totalValue,
-  transactionId: uuid,
-  paymentMethod: 'fund_account',
-  phone: normalizedNumber,
-  currency: 'XAF',
-  timestamp: DateTime.now(), // or use the timestamp saved earlier
-);
-} catch (e) {
-  print("Failed to send email: $e");
-}
-      });
-
-      Navigator.pop(context); // close loading
-
-      if (!mounted) return;
-      await showAnimatedFeedbackDialog(context: context, success: true, message: tr('transfer_success'), onAction: () { if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WaitingPage())); });
-    } catch (e) {
-      Navigator.pop(context);
-      _showResultDialog(success: false, message: e.toString());
-    }
-
-    return;
-  }
-
-  // Use MTN MoMo path
-  final uuid = const Uuid().v4();
- final userData = (await FirebaseFirestore.instance.collection('users').doc(user!.uid).get()).data();
-final userFullName = userData?['fullName'] ?? '';
-  const String apiUser = "be72b69c-537e-48aa-a9ec-7a628a507ed8";
-  const String apiKey = "f10c3f09e38944d5bcf978cc634244bb";
-  const String subscriptionKey = "ace3604e499848009c3bbe52ad16e50d";
-  final String basicAuth = base64Encode(utf8.encode('$apiUser:$apiKey'));
-
-  final payload = {
-    "amount": totalValue.toStringAsFixed(0),
-    "currency": "XAF",
-    "externalId": uuid,
-    "payer": {
-      "partyIdType": "MSISDN",
-      "partyId": normalizedNumber,
-    },
-    "payerMessage": "Payment to MY AFRIQUE",
-    "payeeNote": "Payment to MY AFRIQUE"
-  };
-
-  _showLoadingDialog();
-
+  setState(() => _isSubmitting = true);
+  _showfundLoadingDialog();
   try {
-    final tokenRes = await http.post(
-      Uri.parse("https://proxy.momoapi.mtn.com/collection/token/"),
-      headers: {
-        "Authorization": "Basic $basicAuth",
-        "Ocp-Apim-Subscription-Key": subscriptionKey,
-        "Content-Type": "application/json"
-      },
-    );
-
-    final token = jsonDecode(tokenRes.body)["access_token"];
-    if (token == null) throw Exception("Access token not received");
-
-    final payRes = await http.post(
-      Uri.parse("https://proxy.momoapi.mtn.com/collection/v1_0/requesttopay"),
-      headers: {
-        "Authorization": "Bearer $token",
-        "Ocp-Apim-Subscription-Key": subscriptionKey,
-        "X-Target-Environment": "mtncameroon",
-        "X-Reference-Id": uuid,
-        "Content-Type": "application/json"
-      },
-      body: jsonEncode(payload),
-    );
-
-    if (payRes.statusCode != 202) {
-      Navigator.pop(context);
-      _showResultDialog(success: false, message: '${tr('payment_request_failed')}: ${payRes.statusCode}');
-      return;
-    }
-
-    final statusUrl = Uri.parse("https://proxy.momoapi.mtn.com/collection/v1_0/requesttopay/$uuid");
-
-    bool success = false;
-    String? failReason;
-
-    for (int i = 0; i < 6; i++) {
-      await Future.delayed(const Duration(seconds: 5));
-      final statusRes = await http.get(
-        statusUrl,
-        headers: {
-          "Authorization": "Bearer $token",
-          "Ocp-Apim-Subscription-Key": subscriptionKey,
-          "X-Target-Environment": "mtncameroon",
-          "X-Reference-Id": uuid,
-        },
-      );
-
-      if (statusRes.statusCode == 200) {
-        final body = jsonDecode(statusRes.body);
-        final st = body['status'];
-        final rsn = body['reason'];
-
-        if (st == 'SUCCESSFUL') {
-          success = true;
-          break;
-        } else if (st == 'FAILED' || st == 'REJECTED' || st == 'TIMEOUT') {
-          failReason = rsn;
-          break;
-        }
-      }
-    }
-
-    Navigator.pop(context);
-    
-
-    if (success) {
-      await FirebaseFirestore.instance.collection("mtn_payments").doc(uuid).set({
-        "transactionId": uuid,
+    final userSnapshot = await userDoc.get();
+    final userFullName = userSnapshot.data()?['fullName']?.toString() ?? '';
+    await FirebaseFirestore.instance.runTransaction((tx) async {
+      final freshSnapshot = await tx.get(userDoc);
+      final freshBalance = (freshSnapshot.data()?['account_balance'] as num?)?.toDouble() ?? 0.0;
+      if (totalValue > freshBalance) throw StateError('insufficient_wallet_balance');
+      tx.update(userDoc, {'account_balance': freshBalance - totalValue});
+      tx.set(paymentRef, {
+        "transactionId": transactionId,
         "user_id": user!.uid,
         "user_name": userFullName,
         "sender_name": userFullName,
         "receiver_name": nameController.text.trim(),
-        "phone": normalizedNumber,
+        "phone": "",
         "card": selectedCard,
-        "bank": "access",
         "cardNumber": cardNumberController.text,
-        "cardHolder": nameController.text,
+        "cardHolder": nameController.text.trim(),
         "amount": amountValue,
         "fixed_fee": fixedFee,
         "percentage_fee": percentageFee,
         "fee": feeValue,
         "total": totalValue,
-        "note": noteController.text,
+        "note": noteController.text.trim(),
         "status": "pending",
-        "payment_method": "mtn_momo",
+        "payment_method": "fund_account",
         "timestamp": FieldValue.serverTimestamp(),
       });
-
-      // ✅ Then trigger the email
-try { await sendMtnPaymentEmail(
-  userId: user!.uid,
-  userEmail: user?.email,
-  fullName: userFullName,
-  card: selectedCard,
-  cardNumber: cardNumberController.text,
-  amount: amountValue,
-  fee: feeValue,
-  total: totalValue,
-  transactionId: uuid,
-  paymentMethod: 'fund_account',
-  phone: normalizedNumber,
-  currency: 'XAF',
-  timestamp: DateTime.now(), // or use the timestamp saved earlier
-);
-} catch (e) {
-  print("Failed to send email: $e");
-}
-
-      if (!mounted) return;
-      await showAnimatedFeedbackDialog(context: context, success: true, message: tr('transfer_success'), onAction: () { if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WaitingPage())); });
-    } else {
-      _showResultDialog(success: false, message: failReason ?? tr('payment_failed'));
+    });
+    try {
+      await sendMtnPaymentEmail(
+        userId: user!.uid, userEmail: user?.email, fullName: userFullName,
+        card: selectedCard, cardNumber: cardNumberController.text,
+        amount: amountValue, fee: feeValue, total: totalValue,
+        transactionId: transactionId, paymentMethod: 'MYA Switch Wallet',
+        phone: '', currency: 'XAF', timestamp: DateTime.now(),
+      );
+    } catch (emailError) {
+      debugPrint('Prepaid request email notification failed: $emailError');
     }
-  } catch (e) {
-    Navigator.pop(context);
-    _showResultDialog(success: false, message: e.toString());
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+    await showAnimatedFeedbackDialog(
+      context: context, success: true, message: tr('prepaid_request_submitted'),
+      onAction: () {
+        if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WaitingPage()));
+      },
+    );
+  } catch (error) {
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+    final message = error is StateError && error.message == 'insufficient_wallet_balance'
+        ? tr('insufficient_funds') : tr('prepaid_request_failed');
+    _showResultDialog(success: false, message: message);
+  } finally {
+    if (mounted) setState(() => _isSubmitting = false);
   }
-}
-
-
-// Helper function for normalizing phone numbers Fee) fund_transaction_processing
-String _normalizePhoneNumber(String raw) {
-  var cleaned = raw.replaceAll(RegExp(r'\D'), '');
-
-  if (cleaned.startsWith('237')) {
-    cleaned = cleaned.substring(3);
-  }
-
-  // Add back country code if missing (237)
-  if (!cleaned.startsWith('237')) {
-    cleaned = '237$cleaned';
-  }
-
-  return cleaned;
-}
-
-
-void _showLoadingDialog() {
-  showDialog(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => AlertDialog(
-      backgroundColor: Colors.black87,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const CircularProgressIndicator(color: Colors.orange),
-          const SizedBox(height: 20),
-          Text(
-            tr('transaction_processing'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white),
-          ),
-        ],
-      ),
-    ),
-  );
 }
 
 
