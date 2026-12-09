@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:country_picker/country_picker.dart';
 import 'otp_verification_page.dart';
 
@@ -67,7 +68,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
   }
 
   Future<void> _checkAndSendCode() async {
-    final rawPhone = _phoneController.text.trim();
+    final rawPhone = _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
     final fullPhone = '+${_selectedCountry.phoneCode}$rawPhone';
 
     if (rawPhone.isEmpty || rawPhone.length < 6) {
@@ -99,9 +100,21 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
         return;
       }
 
-      FirebaseAuth.instance.verifyPhoneNumber(
+      await FirebaseAuth.instance.verifyPhoneNumber(
         phoneNumber: fullPhone,
-        verificationCompleted: (credential) {},
+        verificationCompleted: (credential) async {
+          try {
+            final activeUser = _auth.currentUser;
+            if (activeUser == null) return;
+            await activeUser.updatePhoneNumber(credential);
+            final userDoc = _firestore.collection('users').doc(activeUser.uid);
+            await userDoc.set({'verifiedPhones': FieldValue.arrayUnion([fullPhone])}, SetOptions(merge: true));
+            if (verifiedNumbers.isEmpty) await userDoc.set({'phone': fullPhone}, SetOptions(merge: true));
+            if (mounted) await _loadUserPhones();
+          } on FirebaseAuthException catch (e) {
+            if (mounted) setState(() { _error = e.message ?? 'verification_failed'.tr(); _verifying = false; });
+          }
+        },
         verificationFailed: (e) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
