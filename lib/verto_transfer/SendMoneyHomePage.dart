@@ -123,7 +123,7 @@ Future<void> _loadAppData() async {
       return {
         "name": data["name"] ?? "",
         "code": data["code"] ?? "",
-        "currency": data["currency"] ?? "",
+        "currency": (data["currency"] ?? "").toString().toUpperCase(),
       };
     }).toList();
 
@@ -133,7 +133,7 @@ Future<void> _loadAppData() async {
         .get();
 
     for (var doc in rateSnapshot.docs) {
-      exchangeRates[doc.id] =
+      exchangeRates[doc.id.toUpperCase()] =
           (doc.data()['rate'] as num).toDouble();
     }
 
