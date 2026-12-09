@@ -773,5 +773,13 @@
   "could_not_open_support": "Unable to open WhatsApp. Please try again.",
   "profile_updated": "Profile name updated successfully.",
   "edit_profile_note": "Update the name shown on your MYA Switch profile. Email and phone details are managed through their verification flows.",
-  "saving": "Saving..."
+  "saving": "Saving...",
+  "password_change_unavailable": "This account does not use an email-and-password sign-in method. Sign in using your linked provider. To add a password, contact support.",
+  "remove": "Remove",
+  "remove_verified_number": "Remove verified number?",
+  "remove_verified_number_prompt": "Remove {0} from your verified phone numbers?",
+  "verified_phones_note": "You can keep up to three verified numbers for supported payment flows.",
+  "enter_phone_to_verify": "Enter a phone number to verify:",
+  "add_another_phone": "Add another verified number:",
+  "maximum_verified_phones": "You have reached the maximum of three verified phone numbers."
 }
