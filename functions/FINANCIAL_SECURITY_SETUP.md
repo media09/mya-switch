@@ -94,6 +94,7 @@ Then deploy the functions only after staging verification and explicit approval.
 1. Merge the `fund_transactions` owner-read/server-write-only rule from `functions/firestore-security-rules.addendum` into the actual deployed rules. Do not replace the deployed rules with the addendum.
 2. Confirm no broader recursive wildcard rule grants client writes to `fund_transactions`.
 3. Do not globally block client updates to `users.account_balance` yet. The existing prepaid-card wallet debit in `lib/screens/mtn_to_prepaid.dart` still updates that field from the client. That separate workflow must first be migrated and audited.
-4. Release the compatible app version and verify the top-up lifecycle in staging before production rules/functions are deployed.
+4. In staging, set the three secrets, deploy the callables, integrate the rules, and test with the compatible app.
+5. In production, deploy the callables first, release/require the compatible app version, then coordinate deployment of the restrictive `fund_transactions` rules so older app versions do not unexpectedly lose the top-up flow.
 
 The complete deployed Firestore rules file is not present in this repository. Therefore overlapping rules and the final production permission boundary cannot be certified from this branch alone.
