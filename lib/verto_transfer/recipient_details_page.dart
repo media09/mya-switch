@@ -70,7 +70,7 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
       if (doc.exists) {
         final data = doc.data()!;
         final methods = List<String>.from(data['methods'] ?? [])
-            .map((method) => method.trim().toLowerCase().replaceAll(RegExp(r'\\s+'), '_'))
+            .map((method) => method.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '_'))
             .where(methodFields.containsKey)
             .toSet()
             .toList();
