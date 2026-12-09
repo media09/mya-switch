@@ -9,6 +9,7 @@ class TransferSuccessPage extends StatefulWidget {
   final double receiveAmount;
   final double total;
   final String currency;
+  final String receiveCurrency;
   final String country;
   final String method;
   final Map<String, String> recipient;
@@ -21,6 +22,7 @@ class TransferSuccessPage extends StatefulWidget {
     required this.receiveAmount,
     required this.total,
     required this.currency,
+    required this.receiveCurrency,
     required this.country,
     required this.method,
     required this.recipient,
@@ -132,7 +134,7 @@ class _TransferSuccessPageState extends State<TransferSuccessPage>
                         const SizedBox(height: 12),
 
                         const Text(
-                          "Transfer Successful",
+                          "Transfer Request Submitted",
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 20,
@@ -143,8 +145,8 @@ class _TransferSuccessPageState extends State<TransferSuccessPage>
                         const SizedBox(height: 10),
 
 const Text(
-  "Your transfer request is being processed. "
-  "The recipient will receive the funds once the transaction has been approved by our admin team.",
+  "Your wallet has been debited and your request is now pending. "
+  "The Super Admin will handle the recipient payout manually.",
   textAlign: TextAlign.center,
   style: TextStyle(
     color: Colors.white70,
@@ -191,11 +193,12 @@ const Text(
 
 
                         _row("Recipient Gets",
-                            "${widget.receiveAmount}", highlight: true),
+                            "${widget.receiveAmount} ${widget.receiveCurrency}", highlight: true),
 
-                        _row("Total Paid",
+                        _row("Wallet Debited",
                             "${widget.total} ${widget.currency}",
                             highlight: true),
+                        _row("Status", "PENDING", highlight: true),
 
                         const Divider(
                             color: Colors.white24, height: 30),
