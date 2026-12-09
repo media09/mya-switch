@@ -23,10 +23,10 @@ class _MyCardTransactionsPageState extends State<MyCardTransactionsPage>
   }
 
   Widget _buildFilterChips(String card) {
-    final selected = card == 'Access Prepaid MasdterCard' ? sendFilter : receiveFilter;
+    final selected = card == 'Access Prepaid Mastercard' ? sendFilter : receiveFilter;
     final onSelect = (String val) {
       setState(() {
-        if (card == 'Access Prepaid MasdterCard') sendFilter = val;
+        if (card == 'Access Prepaid Mastercard') sendFilter = val;
         if (card == 'UBA Prepaid VISA Card') receiveFilter = val;
       });
     };
@@ -57,24 +57,26 @@ class _MyCardTransactionsPageState extends State<MyCardTransactionsPage>
     if (user == null) return const SizedBox(); // Or redirect to login
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: const Color(0xFF0B0B0B),
       appBar: AppBar(
-        backgroundColor: Colors.black,
+        backgroundColor: const Color(0xFF141414),
+        elevation: 0,
         title: Text('my_transactions'.tr(), style: const TextStyle(color: Colors.white)),
         bottom: TabBar(
           controller: _tabController,
+          onTap: (_) => setState(() {}),
           indicatorColor: Theme.of(context).colorScheme.primary,
           labelColor: Theme.of(context).colorScheme.primary,
           unselectedLabelColor: Colors.grey[500],
           tabs: [
-            Tab(text: 'Access Prepaid MasdterCard'.tr()),
+            Tab(text: 'Access Prepaid Mastercard'.tr()),
             Tab(text: 'UBA Prepaid VISA Card'.tr()),
           ],
         ),
       ),
       body: Column(
         children: [
-          const SizedBox(height: 8),
+          const SizedBox(height: 14),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: _tabController.index == 0
@@ -86,7 +88,7 @@ class _MyCardTransactionsPageState extends State<MyCardTransactionsPage>
             child: TabBarView(
               controller: _tabController,
               children: [
-                TransactionList(card: 'Access Prepaid MasdterCard', filter: sendFilter),
+                TransactionList(card: 'Access Prepaid Mastercard', filter: sendFilter),
                 TransactionList(card: 'UBA Prepaid VISA Card', filter: receiveFilter),
               ],
             ),
