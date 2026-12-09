@@ -159,12 +159,24 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage> {
     }
   }
 
-  Widget _infoRow(String key, String label) => ListTile(
-        title: Text('$label: ${data[key] ?? ''}',
-            style: const TextStyle(color: Colors.white)),
-        trailing: IconButton(
-          icon: const Icon(Icons.edit, color: Colors.white70),
-          onPressed: () => _editField(key, label),
+  Widget _infoRow(String key, String label) => Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFF171717),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white10),
+        ),
+        child: ListTile(
+          dense: true,
+          title: Text(label,
+              style: const TextStyle(color: Colors.white54, fontSize: 12)),
+          subtitle: Text(data[key] ?? '',
+              style: const TextStyle(color: Colors.white, fontSize: 15)),
+          trailing: IconButton(
+            tooltip: tr('edit'),
+            icon: const Icon(Icons.edit_outlined, color: Colors.orange),
+            onPressed: _isSubmitting ? null : () => _editField(key, label),
+          ),
         ),
       );
 
@@ -178,7 +190,7 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage> {
             children: [
               Text(tr(key),
                   style: const TextStyle(
-                      fontWeight: FontWeight.bold, color: Colors.white70)),
+                      fontWeight: FontWeight.bold, color: Colors.orange)),
               const SizedBox(height: 6),
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
@@ -239,8 +251,29 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage> {
           _infoRow('fullName', tr('full_name')),
           _infoRow('dob', tr('date_of_birth')),
           _infoRow('placeOfBirth', tr('place_of_birth')),
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF171717),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.orange.withOpacity(0.2)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.fact_check_outlined, color: Colors.orange, size: 28),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(tr('review_submit'),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
+                ),
+              ],
+            ),
+          ),
+          _infoRow('fullName', tr('full_name')),
+          _infoRow('dob', tr('date_of_birth')),
+          _infoRow('placeOfBirth', tr('place_of_birth')),
           _infoRow('idNumber', tr('id_card_number')),
-          const Divider(color: Colors.white24),
           _imageCard('front_image', frontImage, true),
           const SizedBox(height: 10),
           _imageCard('back_image', backImage, false),
