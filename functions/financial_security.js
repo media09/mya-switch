@@ -44,7 +44,8 @@ module.exports = (admin) => {
 
   function requireRecentAuthentication(context) {
     const authTime = Number(context.auth.token.auth_time || 0) * 1000;
-    if (!authTime || Date.now() - authTime > 10 * 60 * 1000) {
+    const age = Date.now() - authTime;
+    if (!authTime || age < 0 || age > 10 * 60 * 1000) {
       throw new HttpsError(
         "failed-precondition",
         "Please sign in again before changing your withdrawal PIN."
@@ -52,19 +53,31 @@ module.exports = (admin) => {
     }
   }
 
-  async function storePin(uid, pin) {
-    const userRef = db.collection("users").doc(uid);
-    const pinRef = userRef.collection("private_security").doc("withdrawal_pin");
-    const salt = crypto.randomBytes(16).toString("hex");
-    const hash = await pinDigest(salt, pin);
-    await pinRef.set({
+  function pinRecord(salt, hash) {
+    return {
       pin_salt: salt,
       pin_hash: hash,
       pin_version: 2,
       failed_attempts: 0,
       locked_until: 0,
       updated_at: admin.firestore.FieldValue.serverTimestamp(),
-    }, {merge: true});
+    };
+  }
+
+  async function storePin(uid, pin) {
+    const userRef = db.collection("users").doc(uid);
+    const pinRef = userRef.collection("private_security").doc("withdrawal_pin");
+    const salt = crypto.randomBytes(16).toString("hex");
+    const hash = await pinDigest(salt, pin);
+
+    // Save the new hash and remove any legacy PIN in one atomic operation.
+    await db.runTransaction(async (tx) => {
+      const user = await tx.get(userRef);
+      tx.set(pinRef, pinRecord(salt, hash), {merge: true});
+      if (user.exists && user.get("pin") != null) {
+        tx.update(userRef, {pin: admin.firestore.FieldValue.delete()});
+      }
+    });
   }
 
   async function migrateLegacyPin(uid) {
@@ -72,16 +85,44 @@ module.exports = (admin) => {
     const pinRef = userRef.collection("private_security").doc("withdrawal_pin");
     const [profile, pinState] = await Promise.all([userRef.get(), pinRef.get()]);
     const legacyPin = profile.exists ? profile.get("pin") : null;
-    if (pinState.exists && pinState.get("pin_hash") && pinState.get("pin_salt")) {
-      if (legacyPin != null) await userRef.update({pin: admin.firestore.FieldValue.delete()});
-      return {hasPin: true, migrated: legacyPin != null};
+    const hasStoredPin = pinState.exists &&
+      typeof pinState.get("pin_hash") === "string" &&
+      typeof pinState.get("pin_salt") === "string";
+
+    if (hasStoredPin && legacyPin == null) {
+      return {hasPin: true, migrated: false};
     }
     if (typeof legacyPin !== "string" || !validatePin(legacyPin)) {
-      return {hasPin: false, migrated: false};
+      return {hasPin: hasStoredPin, migrated: false};
     }
-    await storePin(uid, legacyPin);
-    await userRef.update({pin: admin.firestore.FieldValue.delete()});
-    return {hasPin: true, migrated: true};
+
+    // Hash outside the transaction, then confirm the legacy value has not changed.
+    const salt = crypto.randomBytes(16).toString("hex");
+    const hash = await pinDigest(salt, legacyPin);
+    return db.runTransaction(async (tx) => {
+      const [currentUser, currentPin] = await Promise.all([
+        tx.get(userRef),
+        tx.get(pinRef),
+      ]);
+      const currentLegacyPin = currentUser.exists ? currentUser.get("pin") : null;
+      const currentHasPin = currentPin.exists &&
+        typeof currentPin.get("pin_hash") === "string" &&
+        typeof currentPin.get("pin_salt") === "string";
+
+      if (currentHasPin) {
+        if (currentLegacyPin != null) {
+          tx.update(userRef, {pin: admin.firestore.FieldValue.delete()});
+        }
+        return {hasPin: true, migrated: false};
+      }
+      if (currentLegacyPin !== legacyPin) {
+        return {hasPin: false, migrated: false};
+      }
+
+      tx.set(pinRef, pinRecord(salt, hash), {merge: true});
+      tx.update(userRef, {pin: admin.firestore.FieldValue.delete()});
+      return {hasPin: true, migrated: true};
+    });
   }
 
   async function verifyPinAndUpdateAttempts(uid, pin) {
@@ -99,7 +140,13 @@ module.exports = (admin) => {
     const now = Date.now();
     const attemptState = await db.runTransaction(async (tx) => {
       const state = await tx.get(pinRef);
-      const lockedUntil = Number(state.exists ? state.get("locked_until") || 0 : 0);
+      // Do not accept a PIN checked against a hash that has since been replaced.
+      if (!state.exists || state.get("pin_salt") !== salt ||
+          state.get("pin_hash") !== expected) {
+        throw new HttpsError("failed-precondition", "The withdrawal PIN changed. Please try again.");
+      }
+
+      const lockedUntil = Number(state.get("locked_until") || 0);
       if (lockedUntil > now) return {locked: true, remaining: 0};
       if (matched) {
         tx.set(pinRef, {
@@ -109,14 +156,15 @@ module.exports = (admin) => {
         }, {merge: true});
         return {locked: false, remaining: MAX_PIN_ATTEMPTS};
       }
-      const attempts = Number(state.exists ? state.get("failed_attempts") || 0 : 0) + 1;
-      const lock = attempts >= MAX_PIN_ATTEMPTS ? now + PIN_LOCK_MS : 0;
+
+      const attempts = Number(state.get("failed_attempts") || 0) + 1;
+      const locked = attempts >= MAX_PIN_ATTEMPTS;
       tx.set(pinRef, {
-        failed_attempts: attempts >= MAX_PIN_ATTEMPTS ? 0 : attempts,
-        locked_until: lock,
+        failed_attempts: locked ? 0 : attempts,
+        locked_until: locked ? now + PIN_LOCK_MS : 0,
         updated_at: admin.firestore.FieldValue.serverTimestamp(),
       }, {merge: true});
-      return {locked: lock > 0, remaining: Math.max(0, MAX_PIN_ATTEMPTS - attempts)};
+      return {locked, remaining: Math.max(0, MAX_PIN_ATTEMPTS - attempts)};
     });
     if (attemptState.locked) {
       throw new HttpsError("resource-exhausted", "PIN temporarily locked for 15 minutes.");
@@ -136,12 +184,7 @@ module.exports = (admin) => {
     const uid = requireUser(context);
     const pinRef = db.collection("users").doc(uid)
       .collection("private_security").doc("withdrawal_pin");
-    const pinState = await pinRef.get();
-    if (pinState.exists && pinState.get("pin_hash") && pinState.get("pin_salt")) {
-      return {hasPin: true};
-    }
-    const profile = await db.collection("users").doc(uid).get();
-    return {hasPin: profile.exists && validatePin(profile.get("pin"))};
+    return migrateLegacyPin(uid).then(({hasPin}) => ({hasPin}));
   });
 
   const setWithdrawalPin = callable(async (data, context) => {
@@ -152,11 +195,6 @@ module.exports = (admin) => {
       throw new HttpsError("invalid-argument", "PIN must contain exactly four digits.");
     }
     await storePin(uid, pin);
-    const userRef = db.collection("users").doc(uid);
-    const userSnap = await userRef.get();
-    if (userSnap.exists && userSnap.get("pin") != null) {
-      await userRef.update({pin: admin.firestore.FieldValue.delete()});
-    }
     return {success: true};
   });
 
