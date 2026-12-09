@@ -207,7 +207,7 @@ Column(
           }
         },
   icon: const Icon(Icons.send),
-  label: Text(tr('send_to_card')),
+  label: Text(tr('prepaid_recharge_button')),
   style: ElevatedButton.styleFrom(
     backgroundColor: (_isSubmitting || total > currentBalance)
         ? Colors.grey
@@ -381,59 +381,79 @@ Future<void> _sendPayment() async {
   setState(() => _isSubmitting = true);
   _showfundLoadingDialog();
   try {
-    final userSnapshot = await userDoc.get();
-    final userFullName = userSnapshot.data()?['fullName']?.toString() ?? '';
-    await FirebaseFirestore.instance.runTransaction((tx) async {
-      final freshSnapshot = await tx.get(userDoc);
-      final freshBalance = (freshSnapshot.data()?['account_balance'] as num?)?.toDouble() ?? 0.0;
-      if (totalValue > freshBalance) throw StateError('insufficient_wallet_balance');
-      tx.update(userDoc, {'account_balance': freshBalance - totalValue});
-      tx.set(paymentRef, {
-        "transactionId": transactionId,
-        "user_id": user!.uid,
-        "user_name": userFullName,
-        "sender_name": userFullName,
-        "receiver_name": nameController.text.trim(),
-        "phone": "",
-        "card": selectedCard,
-        "cardNumber": cardNumberController.text,
-        "cardHolder": nameController.text.trim(),
-        "amount": amountValue,
-        "fixed_fee": fixedFee,
-        "percentage_fee": percentageFee,
-        "fee": feeValue,
-        "total": totalValue,
-        "note": noteController.text.trim(),
-        "status": "pending",
-        "payment_method": "fund_account",
-        "timestamp": FieldValue.serverTimestamp(),
+    String userFullName;
+    try {
+      final userSnapshot = await userDoc.get();
+      userFullName = userSnapshot.data()?['fullName']?.toString() ?? '';
+      await FirebaseFirestore.instance.runTransaction((tx) async {
+        final freshSnapshot = await tx.get(userDoc);
+        final freshBalance = (freshSnapshot.data()?['account_balance'] as num?)?.toDouble() ?? 0.0;
+        if (totalValue > freshBalance) throw StateError('insufficient_wallet_balance');
+        tx.update(userDoc, {'account_balance': freshBalance - totalValue});
+        tx.set(paymentRef, {
+          "transactionId": transactionId,
+          "user_id": user!.uid,
+          "user_name": userFullName,
+          "sender_name": userFullName,
+          "receiver_name": nameController.text.trim(),
+          "phone": "",
+          "card": selectedCard,
+          "cardNumber": cardNumberController.text,
+          "cardHolder": nameController.text.trim(),
+          "amount": amountValue,
+          "fixed_fee": fixedFee,
+          "percentage_fee": percentageFee,
+          "fee": feeValue,
+          "total": totalValue,
+          "note": noteController.text.trim(),
+          "status": "pending",
+          "payment_method": "fund_account",
+          "timestamp": FieldValue.serverTimestamp(),
+        });
       });
-    });
+    } catch (error) {
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+      final message = error is StateError && error.message == 'insufficient_wallet_balance'
+          ? tr('insufficient_funds')
+          : tr('prepaid_request_failed');
+      _showResultDialog(success: false, message: message);
+      return;
+    }
+
     try {
       await sendMtnPaymentEmail(
-        userId: user!.uid, userEmail: user?.email, fullName: userFullName,
-        card: selectedCard, cardNumber: cardNumberController.text,
-        amount: amountValue, fee: feeValue, total: totalValue,
-        transactionId: transactionId, paymentMethod: 'MYA Switch Wallet',
-        phone: '', currency: 'XAF', timestamp: DateTime.now(),
+        userId: user!.uid,
+        userEmail: user?.email,
+        fullName: userFullName,
+        card: selectedCard,
+        cardNumber: cardNumberController.text,
+        amount: amountValue,
+        fee: feeValue,
+        total: totalValue,
+        transactionId: transactionId,
+        paymentMethod: 'MYA Switch Wallet',
+        phone: 'Not required (wallet debit)',
+        currency: 'XAF',
+        timestamp: DateTime.now(),
       );
     } catch (emailError) {
       debugPrint('Prepaid request email notification failed: $emailError');
     }
+
     if (!mounted) return;
     Navigator.of(context, rootNavigator: true).pop();
     await showAnimatedFeedbackDialog(
-      context: context, success: true, title: tr('prepaid_request_title'), message: tr('prepaid_request_submitted'),
+      context: context,
+      success: true,
+      title: tr('prepaid_request_title'),
+      message: tr('prepaid_request_submitted'),
       onAction: () {
-        if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WaitingPage()));
+        if (mounted) {
+          Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WaitingPage()));
+        }
       },
     );
-  } catch (error) {
-    if (!mounted) return;
-    Navigator.of(context, rootNavigator: true).pop();
-    final message = error is StateError && error.message == 'insufficient_wallet_balance'
-        ? tr('insufficient_funds') : tr('prepaid_request_failed');
-    _showResultDialog(success: false, message: message);
   } finally {
     if (mounted) setState(() => _isSubmitting = false);
   }
@@ -453,7 +473,7 @@ void _showfundLoadingDialog() {
           const CircularProgressIndicator(color: Colors.orange),
           const SizedBox(height: 20),
           Text(
-            tr('fund_transaction_processing1'),
+            tr('wallet_debit_processing'),
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white),
           ),
