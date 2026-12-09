@@ -781,5 +781,10 @@
   "verified_phones_note": "You can keep up to three verified numbers for supported payment flows.",
   "enter_phone_to_verify": "Enter a phone number to verify:",
   "add_another_phone": "Add another verified number:",
-  "maximum_verified_phones": "You have reached the maximum of three verified phone numbers."
+  "maximum_verified_phones": "You have reached the maximum of three verified phone numbers.",
+  "your_verified_numbers": "Your verified numbers",
+  "no_verified_phone_numbers": "You do not have any verified phone numbers yet.",
+  "phone_number_invalid": "Please enter a valid phone number.",
+  "phone_number_already_verified": "This number is already verified on your account.",
+  "phone_number_used_other_account": "This phone number is already used by another account."
 }
