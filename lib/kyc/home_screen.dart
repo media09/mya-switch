@@ -46,13 +46,21 @@ class _HomeScreenState extends State<HomeScreen> {
       final snapshot = await FirebaseFirestore.instance
           .collection('kyc_submissions')
           .where('user_id', isEqualTo: _user!.uid)
+          .orderBy('timestamp', descending: true)
           .limit(1)
           .get();
 
       if (snapshot.docs.isNotEmpty) {
-        _alreadySubmitted = true;
-      } else {
-        await _prefillFromFirestore(); // Pre-fill if not yet submitted
+        final status = (snapshot.docs.first.data()['kycstatus'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
+        // A rejected application may be corrected and submitted again.
+        // Pending, approved, and unknown states remain protected from duplicates.
+        _alreadySubmitted = status != 'rejected';
+      }
+      if (!_alreadySubmitted) {
+        await _prefillFromFirestore();
       }
     } catch (e) {
       print('Error checking KYC submission: $e');
