@@ -757,5 +757,6 @@
   "wallet_topup_pending_title": "Confirmation du paiement en attente",
   "wallet_topup_pending": "MTN n’a pas encore confirmé ce paiement. Ne lancez pas une deuxième recharge pour le même paiement. Votre demande est enregistrée ; vérifiez de nouveau son statut dans quelques instants.",
   "wallet_topup_failed": "MTN n’a pas confirmé ce paiement. Votre portefeuille n’a pas été crédité.",
-  "wallet_topup_check_again": "Vérifier à nouveau"
+  "wallet_topup_check_again": "Vérifier à nouveau",
+  "wallet_credit_amount": "Montant crédité au portefeuille"
 }
