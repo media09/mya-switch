@@ -99,8 +99,10 @@ class _TransferSuccessPageState extends State<TransferSuccessPage>
   String _formatMethod(String method) {
     switch (method) {
       case 'bank':
+      case 'bank_transfer':
         return 'Bank Transfer';
       case 'momo':
+      case 'mobile_money':
       case 'mtn_momo':
         return 'Mobile Money';
       case 'om':
