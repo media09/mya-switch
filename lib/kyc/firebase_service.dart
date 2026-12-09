@@ -64,7 +64,7 @@ class FirebaseService {
       transferred[index] = bytes;
       if (totalBytes > 0) {
         final completed = transferred.fold<int>(0, (sum, value) => sum + value);
-        onProgress?.call((completed / totalBytes).clamp(0.0, 1.0));
+        onProgress?.call((completed / totalBytes).clamp(0.0, 1.0).toDouble());
       }
     }
 
