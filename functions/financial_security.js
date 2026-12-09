@@ -346,6 +346,7 @@ module.exports = (admin) => {
         exchangeRate: Number(previous.get("exchange_rate") || 0),
         receiveCurrency: String(previous.get("receive_currency") || ""),
         status: String(previous.get("status") || "pending"),
+        refunded: previous.get("refunded") === true,
       };
     }
 
@@ -387,6 +388,7 @@ module.exports = (admin) => {
           exchangeRate: Number(existing.get("exchange_rate") || 0),
           receiveCurrency: String(existing.get("receive_currency") || ""),
           status: String(existing.get("status") || "pending"),
+          refunded: existing.get("refunded") === true,
         };
       }
       if (!userSnap.exists) {
