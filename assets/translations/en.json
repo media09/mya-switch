@@ -307,7 +307,7 @@
   "update_pin": "Update Transaction PIN",
   "account_details": "📄 Account Details",
   "kyc_status": "KYC Status",
-  "dark_mode": "Dark Mode",
+  "dark_mode": "Dark mode",
   "dark_mode_on": "🌙 Appearance",
   "dark_mode_off": "☀️ Appearance",
   "my_activity": "🧾 My Activity",
@@ -741,5 +741,6 @@
   "verify_phone_title": "Verify {}",
   "verify_and_sign_in": "Verify and sign in",
   "receiver_name": "Receiver name",
-  "enter_receiver_name": "Enter the receiver's full name"
+  "enter_receiver_name": "Enter the receiver's full name",
+  "appearance": "Appearance"
 }
