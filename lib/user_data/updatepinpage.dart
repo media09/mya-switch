@@ -26,10 +26,12 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
   }
 
   Future<void> _checkIfPinExists() async {
-    if (_auth.currentUser == null) return;
+    if (_auth.currentUser == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
     try {
-      // Move legacy plaintext PINs into protected Firebase Auth custom claims.
-      await FirebaseFunctions.instance.httpsCallable('migrateLegacyWithdrawalPin').call();
+      // The status callable also performs the one-time legacy PIN migration.
       final result = await FirebaseFunctions.instance.httpsCallable('getWithdrawalPinStatus').call();
       if (!mounted) return;
       setState(() {
@@ -39,7 +41,7 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
             false;
         // Password accounts reauthenticate here. Phone/Google accounts must have
         // signed in recently; the callable enforces the same ten-minute window.
-        _showPasswordPrompt = _hasPin && hasPasswordProvider;
+        _showPasswordPrompt = hasPasswordProvider;
         _loading = false;
       });
     } catch (_) {
@@ -74,7 +76,7 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
     final password = _passwordController.text.trim();
     final user = _auth.currentUser;
 
-    if (user == null || password.isEmpty) {
+    if (user == null || user.email == null || password.isEmpty) {
       _showSnack('please_enter_password'.tr());
       return;
     }
