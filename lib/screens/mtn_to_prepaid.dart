@@ -402,7 +402,7 @@ Future<void> _sendPayment() async {
     if (!mounted) return;
     Navigator.of(context, rootNavigator: true).pop();
     await showAnimatedFeedbackDialog(
-      context: context, success: true, message: tr('prepaid_request_submitted'),
+      context: context, success: true, title: tr('prepaid_request_title'), message: tr('prepaid_request_submitted'),
       onAction: () {
         if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WaitingPage()));
       },
@@ -444,7 +444,12 @@ void _showfundLoadingDialog() {
 
 
   void _showResultDialog({required bool success, required String message}) {
-    showAnimatedFeedbackDialog(context: context, success: success, message: message);
+    showAnimatedFeedbackDialog(
+      context: context,
+      success: success,
+      title: tr('prepaid_request_failed_title'),
+      message: message,
+    );
   }
 
   Future<void> _fetchKycStatus() async {
