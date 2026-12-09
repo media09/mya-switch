@@ -27,6 +27,7 @@ String kycStatus = 'unknown';
 bool isCheckingKyc = true;
 double? moneyTransferFee;
 bool isFetchingFee = true;
+String? _loadError;
 
   String balanceCurrency = 'XAF';
   String liveRate = 'Select a destination to view its current rate';
@@ -161,12 +162,14 @@ Future<void> _loadAppData() async {
 
     moneyTransferFee = parsedFee;
     liveRate = 'Rates are calculated for each destination';
+    _loadError = null;
 
   } catch (e) {
     print("🔥 LOAD ERROR: $e");
 
-    // 🚫 BLOCK OPERATIONS
+    // Block new transfers until the configuration can be loaded.
     moneyTransferFee = null;
+    _loadError = 'Transfer configuration is temporarily unavailable. Please retry.';
   }
 
   if (!mounted) return;
@@ -260,14 +263,39 @@ Future<void> _loadRecentRecipients() async {
       ),
       body: Stack(
   children: [
-      (isLoadingData ||
-    isFetchingFee ||
-    countries.isEmpty ||
-    exchangeRates.isEmpty ||
-    moneyTransferFee == null)
+      (isLoadingData || isFetchingFee)
     ? const Center(
         child: CircularProgressIndicator(color: Colors.orange),
       )
+    : (_loadError != null || countries.isEmpty || exchangeRates.isEmpty || moneyTransferFee == null)
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.cloud_off, color: Colors.orange, size: 42),
+                  const SizedBox(height: 12),
+                  Text(
+                    _loadError ?? 'Transfer configuration is incomplete.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () {
+                      setState(() {
+                        isLoadingData = true;
+                        isFetchingFee = true;
+                      });
+                      _loadAppData();
+                    },
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          )
     : SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
