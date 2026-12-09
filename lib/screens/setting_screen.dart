@@ -72,7 +72,17 @@ class _SettingPageState extends State<SettingPage> {
   void _showDeleteAccountInfo() {
     showDialog<void>(context: context, builder: (ctx) => AlertDialog(
       title: Text('delete_account'.tr()), content: Text('delete_account_support_message'.tr()),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text('ok'.tr()))],
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text('cancel'.tr())),
+        ElevatedButton(
+          onPressed: () {
+            Navigator.pop(ctx);
+            _openSupport();
+          },
+          style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.black),
+          child: Text('contact_support'.tr()),
+        ),
+      ],
     ));
   }
 
