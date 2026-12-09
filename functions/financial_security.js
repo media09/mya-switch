@@ -501,7 +501,7 @@ module.exports = (admin) => {
     const [wuPending, withdrawals, vertoTransfers] = await Promise.all([
       db.collection("west_union").where("type", "==", "receive").limit(200).get(),
       db.collection("withdrawals").where("status", "in", ["pending", "approved", "processing", "rejected", "failed"]).limit(100).get(),
-      db.collection("transactions").where("transfer_type", "==", "verto").limit(200).get(),
+      db.collection("transactions").where("transfer_type", "==", "verto").get(),
     ]);
     const wu = {docs: wuPending.docs.filter((doc) => {
       const status = String(doc.get("status") || "").toLowerCase();
