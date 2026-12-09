@@ -8,6 +8,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'review_and_submit_screen.dart';
 import 'dart:typed_data';
+import 'dart:math' as math;
 
 
 enum LivenessAction { left, right, up, down }
@@ -41,6 +42,8 @@ class _SelfieVideoPageState extends State<SelfieVideoPage> {
   late Future<void> _initController;
 
   bool _isProcessingFrame = false;
+  DateTime _lastFrameProcessed = DateTime.fromMillisecondsSinceEpoch(0);
+  static const Duration _frameInterval = Duration(milliseconds: 120);
   bool _faceDetected = false;
   bool _baselineCaptured = false;
   bool _actionLocked = false;
@@ -92,8 +95,8 @@ bool _timedOut = false;
     } else {
       _faceDetector = FaceDetector(
         options: FaceDetectorOptions(
-          enableTracking: true,
-          enableLandmarks: true,
+          enableTracking: false,
+          enableLandmarks: false,
           performanceMode: FaceDetectorMode.fast,
         ),
       );
@@ -103,22 +106,30 @@ bool _timedOut = false;
 
 
 Future<void> _setupCamera() async {
-  final cameras = await availableCameras();
-  final frontCamera = cameras.firstWhere(
-    (cam) => cam.lensDirection == CameraLensDirection.front,
-  );
-
-  _controller = CameraController(frontCamera, ResolutionPreset.medium);
-  _initController = _controller!.initialize();
-  await _initController;
+  try {
+    final cameras = await availableCameras();
+    final frontCamera = cameras.firstWhere(
+      (cam) => cam.lensDirection == CameraLensDirection.front,
+    );
+    _controller = CameraController(frontCamera, ResolutionPreset.medium, enableAudio: false);
+    _initController = _controller!.initialize();
+    await _initController;
+    if (!mounted) return;
 
   // ✅ Start timeout countdown
   _startLivenessTimer();
 
   // ✅ Start image stream
-  await _controller!.startImageStream(_processCameraImage);
-
-  setState(() {});
+    await _controller!.startImageStream(_processCameraImage);
+    if (mounted) setState(() {});
+  } catch (e) {
+    debugPrint('KYC camera initialization failed: $e');
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('initializing_camera'))),
+      );
+    }
+  }
 }
 
 void _startLivenessTimer() {
@@ -179,30 +190,77 @@ Future<void> _handleTimeout() async {
 
 
 
-Future<void> _processCameraImage(CameraImage image) async {
-  if (_isProcessingFrame ||
-      _timedOut ||
-      _currentActionIndex >= _actions.length ||
-      !_controller!.value.isInitialized) return;
+Uint8List? _convertCameraImage(CameraImage image) {
+  if (Platform.isAndroid) {
+    if (image.format.group != ImageFormatGroup.yuv420 || image.planes.length < 3) {
+      return null;
+    }
+    final yPlane = image.planes[0];
+    final uPlane = image.planes[1];
+    final vPlane = image.planes[2];
+    final width = image.width;
+    final height = image.height;
+    final ySize = width * height;
+    final output = Uint8List(ySize + (width * height ~/ 2));
+    var outputIndex = 0;
 
+    for (var row = 0; row < height; row++) {
+      final rowStart = row * yPlane.bytesPerRow;
+      for (var col = 0; col < width; col++) {
+        output[outputIndex++] = yPlane.bytes[rowStart + col];
+      }
+    }
+
+    final chromaWidth = (width + 1) ~/ 2;
+    final chromaHeight = (height + 1) ~/ 2;
+    for (var row = 0; row < chromaHeight; row++) {
+      final uStart = row * uPlane.bytesPerRow;
+      final vStart = row * vPlane.bytesPerRow;
+      for (var col = 0; col < chromaWidth; col++) {
+        final uIndex = uStart + col * uPlane.bytesPerPixel!;
+        final vIndex = vStart + col * vPlane.bytesPerPixel!;
+        if (outputIndex + 1 < output.length &&
+            uIndex < uPlane.bytes.length && vIndex < vPlane.bytes.length) {
+          output[outputIndex++] = vPlane.bytes[vIndex];
+          output[outputIndex++] = uPlane.bytes[uIndex];
+        }
+      }
+    }
+    return output;
+  }
+
+  if (Platform.isIOS &&
+      image.format.group == ImageFormatGroup.bgra8888 &&
+      image.planes.isNotEmpty) {
+    return image.planes.first.bytes;
+  }
+  return null;
+}
+
+Future<void> _processCameraImage(CameraImage image) async {
+  final controller = _controller;
+  if (_isProcessingFrame || _timedOut || _livenessCompleted ||
+      _currentActionIndex >= _actions.length ||
+      controller == null || !controller.value.isInitialized) return;
+
+  final now = DateTime.now();
+  if (now.difference(_lastFrameProcessed) < _frameInterval) return;
+  _lastFrameProcessed = now;
   _isProcessingFrame = true;
 
   try {
-    final camera = _controller!.description;
+    final camera = controller.description;
+    final bytes = _convertCameraImage(image);
+    if (bytes == null) return;
 
-    final bytesBuilder = BytesBuilder(copy: false);
-    for (final Plane plane in image.planes) {
-      bytesBuilder.add(plane.bytes);
-    }
-    final Uint8List bytes = bytesBuilder.takeBytes();
-
-    final rotation =
-        InputImageRotationValue.fromRawValue(camera.sensorOrientation) ??
-            InputImageRotation.rotation0deg;
-
+    final rotation = InputImageRotationValue.fromRawValue(camera.sensorOrientation);
+    if (rotation == null) return;
     final format = Platform.isAndroid
         ? InputImageFormat.nv21
         : InputImageFormat.bgra8888;
+    final bytesPerRow = Platform.isAndroid
+        ? image.width
+        : image.planes.first.bytesPerRow;
 
     final inputImage = InputImage.fromBytes(
       bytes: bytes,
@@ -210,32 +268,31 @@ Future<void> _processCameraImage(CameraImage image) async {
         size: Size(image.width.toDouble(), image.height.toDouble()),
         rotation: rotation,
         format: format,
-        bytesPerRow: image.width, // safe value
+        bytesPerRow: bytesPerRow,
       ),
     );
 
     final faces = await _faceDetector.processImage(inputImage);
-    if (!mounted) return;
+    if (!mounted || _timedOut || _livenessCompleted) return;
 
     final hasFace = faces.isNotEmpty;
     if (hasFace != _faceDetected) {
       setState(() => _faceDetected = hasFace);
     }
-
     if (!hasFace) return;
 
     final face = faces.first;
+    final x = face.headEulerAngleX;
+    final y = face.headEulerAngleY;
+    if (x == null || y == null) return;
 
-if (!_baselineCaptured && _isHeadNeutral(face)) {
-  _baseRotX = face.headEulerAngleX!;
-  _baseRotY = face.headEulerAngleY!;
-  _baselineCaptured = true;
-  _mustReturnToCenter = false;
-  return;
-}
-
-
-
+    if (!_baselineCaptured && _isHeadNeutral(face)) {
+      _baseRotX = x;
+      _baseRotY = y;
+      _baselineCaptured = true;
+      _mustReturnToCenter = false;
+      return;
+    }
     _checkLiveness(face);
   } catch (e) {
     debugPrint('Camera frame error: $e');
@@ -243,7 +300,6 @@ if (!_baselineCaptured && _isHeadNeutral(face)) {
     _isProcessingFrame = false;
   }
 }
-
 
 bool _isHeadNeutral(Face face) {
   final x = face.headEulerAngleX;
@@ -256,21 +312,26 @@ bool _isHeadNeutral(Face face) {
   void _checkLiveness(Face face) async {
     if (_actionLocked || !_baselineCaptured || _mustReturnToCenter) return;
 
-    bool detected = false;
+    final x = face.headEulerAngleX;
+    final y = face.headEulerAngleY;
+    final baseX = _baseRotX;
+    final baseY = _baseRotY;
+    if (x == null || y == null || baseX == null || baseY == null) return;
 
+    bool detected = false;
     switch (_actions[_currentActionIndex]) {
       case LivenessAction.left:
-        detected = (face.headEulerAngleY! - _baseRotY!) > 8;
+        detected = (y - baseY) > 8;
         break;
       case LivenessAction.right:
-        detected = (_baseRotY! - face.headEulerAngleY!) > 8;
+        detected = (baseY - y) > 8;
         break;
      case LivenessAction.up:
-  detected = (face.headEulerAngleX! - _baseRotX!) > 5;   // ✅ FIXED
+  detected = (x - baseX) > 5;
   break;
 
 case LivenessAction.down:
-  detected = (_baseRotX! - face.headEulerAngleX!) > 5;  // ✅ FIXED
+  detected = (baseX - x) > 5;
   break;
 
     }
@@ -296,53 +357,39 @@ _baseRotY = null;
   }
 
 Future<void> _completeLiveness() async {
-  if (_livenessCompleted || !_controller!.value.isInitialized) return;
+  final controller = _controller;
+  if (_livenessCompleted || controller == null || !controller.value.isInitialized) return;
   _livenessTimer?.cancel();
   _livenessCompleted = true;
+  if (mounted) setState(() => _showCameraPreview = false);
 
-  setState(() {
-    _showCameraPreview = false; // ✅ STOP preview immediately
-  });
+  try {
+    if (controller.value.isStreamingImages) {
+      await controller.stopImageStream();
+    }
+    await controller.startVideoRecording();
+    await Future.delayed(const Duration(seconds: 3));
+    final recordedFile = await controller.stopVideoRecording();
+    if (!mounted) return;
 
-  await _controller!.stopImageStream();
-  await _controller!.dispose();
-  _controller = null;
-
-  final cameras = await availableCameras();
-  final frontCamera = cameras.firstWhere(
-    (cam) => cam.lensDirection == CameraLensDirection.front,
-  );
-
-  final newController = CameraController(
-    frontCamera,
-    ResolutionPreset.medium,
-    enableAudio: false,
-  );
-
-  await newController.initialize();
-  await newController.startVideoRecording();
-  await Future.delayed(const Duration(seconds: 3));
-  final recordedFile = await newController.stopVideoRecording();
-
-  await newController.dispose();
-
-  if (!mounted) return;
-
-  setState(() {
-    _videoFile = File(recordedFile.path);
-  });
-
-  await FirebaseFirestore.instance
-      .collection('kyc')
-      .doc(_user!.uid)
-      .set({
-    'step': 4,
-    'selfieVideoReady': true,
-    'livenessPassed': true,
-    'updatedAt': FieldValue.serverTimestamp(),
-  }, SetOptions(merge: true));
+    setState(() => _videoFile = File(recordedFile.path));
+    await FirebaseFirestore.instance.collection('kyc').doc(_user!.uid).set({
+      'step': 4,
+      'selfieVideoReady': true,
+      'livenessPassed': true,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  } catch (e) {
+    _livenessCompleted = false;
+    debugPrint('KYC selfie recording failed: $e');
+    if (mounted) {
+      setState(() => _showCameraPreview = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('submission_failed'))),
+      );
+    }
+  }
 }
-
 
 
 
@@ -363,8 +410,16 @@ Future<void> _completeLiveness() async {
 @override
 void dispose() {
   _livenessTimer?.cancel();
-  _controller?.dispose();
-  _faceDetector.close();
+  final controller = _controller;
+  _controller = null;
+  if (controller != null) {
+    if (controller.value.isStreamingImages) {
+      controller.stopImageStream().whenComplete(controller.dispose);
+    } else {
+      controller.dispose();
+    }
+  }
+  if (_user != null) _faceDetector.close();
   super.dispose();
 }
 
