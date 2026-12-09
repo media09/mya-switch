@@ -8,7 +8,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'review_and_submit_screen.dart';
 import 'dart:typed_data';
-import 'dart:math' as math;
 
 
 enum LivenessAction { left, right, up, down }
@@ -159,8 +158,6 @@ Future<void> _handleTimeout() async {
     }
   } catch (_) {}
 
-  await _faceDetector.close();
-
   if (!mounted) return;
 
   // 🔔 Show clear message
@@ -217,8 +214,8 @@ Uint8List? _convertCameraImage(CameraImage image) {
       final uStart = row * uPlane.bytesPerRow;
       final vStart = row * vPlane.bytesPerRow;
       for (var col = 0; col < chromaWidth; col++) {
-        final uIndex = uStart + col * uPlane.bytesPerPixel!;
-        final vIndex = vStart + col * vPlane.bytesPerPixel!;
+        final uIndex = uStart + col * (uPlane.bytesPerPixel ?? 1);
+        final vIndex = vStart + col * (vPlane.bytesPerPixel ?? 1);
         if (outputIndex + 1 < output.length &&
             uIndex < uPlane.bytes.length && vIndex < vPlane.bytes.length) {
           output[outputIndex++] = vPlane.bytes[vIndex];
@@ -579,6 +576,22 @@ else
                   textAlign: TextAlign.center,
                 ),
               ),
+            if (_videoFile == null && _currentActionIndex >= _actions.length) ...[
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _completeLiveness,
+                  icon: const Icon(Icons.videocam),
+                  label: Text(tr('record_selfie_video')),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.orange,
+                    side: const BorderSide(color: Colors.orange),
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                ),
+              ),
+            ],
             if (_videoFile != null) ...[
               const SizedBox(height: 20),
               Text(
