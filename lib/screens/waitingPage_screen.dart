@@ -47,7 +47,7 @@ class _WaitingPageState extends State<WaitingPage>
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
+
       appBar: AppBar(
         backgroundColor: Colors.orange,
         title: Text(
