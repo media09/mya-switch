@@ -427,7 +427,7 @@
   "card_number": "Card ID",
   "cardholder_name": "Cardholder Name",
   "amount_xaf": "Amount (XAF)",
-  "send_to_card": "SEND TO CARD",
+  "send_to_card": "RECHARGE WITH WALLET",
   "processing_transaction": "Transaction Processing...\n\nPlease dial *126# and enter your PIN to validate.",
   "transfer_failed": "Transfer Failed ❌",
   "login_required": "You must be logged in to use this feature.",
@@ -639,7 +639,7 @@
   "confirm_same_number_msg": "Sender and receiver are the same. Do you want to continue?",
   "cancel_btn": "Cancel",
   "yes_proceed_btn": "Yes, proceed",
-  "fund_transaction_processing1": "Transaction Processing",
+  "fund_transaction_processing1": "Processing wallet debit...",
   "terms_and_conditions_title": "Terms and Conditions",
   "terms_and_conditions_heading": "Terms and Conditions of Use",
   "terms_last_updated": "Last updated: July 10, 2025",
@@ -742,5 +742,13 @@
   "verify_and_sign_in": "Verify and sign in",
   "receiver_name": "Receiver name",
   "enter_receiver_name": "Enter the receiver's full name",
-  "appearance": "Appearance"
+  "appearance": "Appearance",
+  "wallet_payment_source": "MYA Switch Wallet",
+  "wallet_debit_only": "This recharge will be debited only from your MYA Switch wallet.",
+  "prepaid_request_title": "Request submitted",
+  "prepaid_request_submitted": "Your wallet has been debited successfully. Your prepaid card recharge request is now pending review. You can follow its progress in your transaction history.",
+  "prepaid_request_failed_title": "Recharge not submitted",
+  "prepaid_request_failed": "We couldn't submit your prepaid card recharge request. Your wallet was not debited. Please try again.",
+  "wallet_debit_processing": "Debiting your MYA Switch wallet and submitting the recharge request...",
+  "prepaid_history_load_failed": "Your transaction history could not be loaded. Please try again."
 }
