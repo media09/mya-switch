@@ -295,7 +295,6 @@ module.exports = (admin) => {
     const requestId = data && data.requestId;
     const amount = Number(data && data.amount);
     const country = String(data && data.country || "").trim();
-    const countryCode = String(data && data.countryCode || "").trim().toUpperCase();
     const payoutMethod = String(data && data.payoutMethod || "").trim().toLowerCase();
     const recipientDetails = data && data.recipientDetails;
 
@@ -308,7 +307,7 @@ module.exports = (admin) => {
     if (!Number.isInteger(amount) || amount < 5000 || amount > 100000000) {
       throw new HttpsError("invalid-argument", "Transfer amount must be between 5,000 and 100,000,000 XAF.");
     }
-    if (!country || country.length > 100 || !/^[A-Z]{2}$/.test(countryCode) ||
+    if (!country || country.length > 100 ||
         !payoutMethod || payoutMethod.length > 40) {
       throw new HttpsError("invalid-argument", "Destination details are invalid.");
     }
@@ -350,20 +349,18 @@ module.exports = (admin) => {
     const userRef = db.collection("users").doc(uid);
     const feeRef = db.collection("fees").doc(FEE_DOC_ID);
     const rateRef = db.collection("exchange_rates");
-    const payoutRef = db.collection("payout_methods").doc(countryCode);
-    const countryQuery = db.collection("countries").where("code", "==", countryCode).limit(1);
+    const countryQuery = db.collection("countries").where("name", "==", country).limit(1);
     const kycQuery = db.collection("kyc_submissions")
       .where("user_id", "==", uid)
       .orderBy("timestamp", "desc")
       .limit(1);
 
     const result = await db.runTransaction(async (tx) => {
-      const [existing, userSnap, feeSnap, payoutSnap, countrySnap, kycSnap] =
+      const [existing, userSnap, feeSnap, countrySnap, kycSnap] =
         await Promise.all([
           tx.get(transferRef),
           tx.get(userRef),
           tx.get(feeRef),
-          tx.get(payoutRef),
           tx.get(countryQuery),
           tx.get(kycQuery),
         ]);
@@ -388,10 +385,14 @@ module.exports = (admin) => {
       if (!userSnap.exists) {
         throw new HttpsError("failed-precondition", "User profile is missing.");
       }
-      if (countrySnap.empty || countrySnap.docs[0].get("is_active") !== true ||
-          String(countrySnap.docs[0].get("name") || "").trim().toLowerCase() !== country.toLowerCase()) {
+      if (countrySnap.empty || countrySnap.docs[0].get("is_active") !== true) {
         throw new HttpsError("failed-precondition", "This destination country is not available.");
       }
+      const countryCode = String(countrySnap.docs[0].get("code") || "").trim().toUpperCase();
+      if (!/^[A-Z]{2}$/.test(countryCode)) {
+        throw new HttpsError("failed-precondition", "Destination country configuration is invalid.");
+      }
+      const payoutSnap = await tx.get(db.collection("payout_methods").doc(countryCode));
       if (!payoutSnap.exists || !Array.isArray(payoutSnap.get("methods")) ||
           !payoutSnap.get("methods").includes(payoutMethod)) {
         throw new HttpsError("failed-precondition", "This payout method is not available for the selected country.");
