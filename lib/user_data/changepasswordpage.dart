@@ -40,6 +40,8 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
       if (mounted) Navigator.pop(context);
     } on FirebaseAuthException catch (e) {
       if (mounted) _showError(e.message ?? 'something_went_wrong'.tr());
+    } catch (_) {
+      if (mounted) _showError('something_went_wrong'.tr());
     } finally { if (mounted) setState(() => isLoading = false); }
   }
 
