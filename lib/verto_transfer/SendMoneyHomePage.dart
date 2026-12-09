@@ -34,7 +34,7 @@ String? _loadError;
   String get rateSubtitle =>
     moneyTransferFee == null
         ? 'Loading transfer fee...'
-        : 'Transfer Fee: ${moneyTransferFee!.toStringAsFixed(0)}% • Recipient payout is handled manually';
+        : 'Transfer Fee: ${moneyTransferFee!.toStringAsFixed(2)}% • Recipient payout is handled manually';
 
 String? _getCurrencyFromFirestore(String countryName) {
   final match = countries.firstWhere(
@@ -54,6 +54,7 @@ double? _getRateFromFirestore(String currency) {
 bool isLoadingRecipients = true;
 
   StreamSubscription? _balanceSub;
+  StreamSubscription<User?>? _authSub;
   bool _isNavigating = false;
 
   @override
@@ -180,7 +181,7 @@ Future<void> _loadAppData() async {
 }
 
   void _checkAuth() {
-    FirebaseAuth.instance.authStateChanges().listen((user) {
+    _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
       if (user == null && mounted) {
         Navigator.of(context).pushReplacementNamed('/login');
       }
@@ -238,6 +239,7 @@ Future<void> _loadRecentRecipients() async {
   @override
   void dispose() {
     _balanceSub?.cancel();
+    _authSub?.cancel();
     super.dispose();
   }
 
