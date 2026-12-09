@@ -27,13 +27,12 @@ class FirebaseService {
 
     try {
       // Upload the three independent files concurrently to reduce waiting time.
-      final uploadResults = await Future.wait([
+      uploadedRefs.addAll([frontRef, backRef, videoRef]);
+      await Future.wait([
         frontRef.putFile(frontImage),
         backRef.putFile(backImage),
         videoRef.putFile(selfieVideo),
       ]);
-      uploadedRefs.addAll([frontRef, backRef, videoRef]);
-
       final urls = await Future.wait([
         frontRef.getDownloadURL(),
         backRef.getDownloadURL(),
