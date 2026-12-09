@@ -33,7 +33,7 @@ bool isFetchingFee = true;
   String get rateSubtitle =>
     moneyTransferFee == null
         ? 'Loading transfer fee...'
-        : 'Transfer Fee: ${moneyTransferFee!.toStringAsFixed(0)}% • ETA Fee: 0 • Delivery: <24h';
+        : 'Transfer Fee: ${moneyTransferFee!.toStringAsFixed(0)}% • Recipient payout is handled manually';
 
 String? _getCurrencyFromFirestore(String countryName) {
   final match = countries.firstWhere(
