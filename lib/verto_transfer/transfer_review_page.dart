@@ -239,6 +239,7 @@ Future<String?> _showPinDialog() async {
           (result['receiveAmount'] as num?)?.toDouble() ?? _dynamicReceiveAmount;
       final receiveCurrency =
           (result['receiveCurrency'] ?? widget.receiveCurrency).toString();
+      final transferStatus = (result['status'] ?? 'pending').toString().toLowerCase();
 
       if (loadingVisible && mounted) {
         Navigator.of(context, rootNavigator: true).pop();
@@ -260,6 +261,8 @@ Future<String?> _showPinDialog() async {
             transactionId: transactionId,
             sendAmount: sendAmount,
             fee: (result['fee'] as num?)?.toDouble() ?? _dynamicFee,
+            status: transferStatus,
+            refunded: result['refunded'] == true,
             convertedBeforeFee: fullConversion,
             receiveAmount: receiveAmount,
             total: total,
