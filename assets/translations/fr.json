@@ -428,7 +428,7 @@
   "card_number": "ID de la carte",
   "cardholder_name": "Nom du titulaire",
   "amount_xaf": "Montant (XAF)",
-  "send_to_card": "RECHARGER AVEC LE PORTEFEUILLE",
+  "send_to_card": "ENVOYER À LA CARTE",
   "processing_transaction": "Traitement de la transaction...\n\nVeuillez composer *126# et entrer votre code PIN pour valider.",
   "transfer_failed": "Échec du transfert ❌",
   "login_required": "Vous devez être connecté pour utiliser cette fonctionnalité.",
@@ -640,7 +640,7 @@
   "confirm_same_number_msg": "L'expéditeur et le destinataire sont identiques. Voulez-vous continuer ?",
   "cancel_btn": "Annuler",
   "yes_proceed_btn": "Oui, continuer",
-  "fund_transaction_processing1": "Traitement du débit du portefeuille...",
+  "fund_transaction_processing1": "Traitement du paiement depuis le portefeuille...",
   "terms_and_conditions_title": "Termes et Conditions",
   "terms_and_conditions_heading": "Termes et Conditions d’Utilisation",
   "terms_last_updated": "Dernière mise à jour : 10 juillet 2025",
@@ -751,5 +751,7 @@
   "prepaid_request_failed_title": "Recharge non enregistrée",
   "prepaid_request_failed": "Nous n'avons pas pu enregistrer votre demande de recharge. Votre portefeuille n'a pas été débité. Veuillez réessayer.",
   "wallet_debit_processing": "Débit de votre portefeuille MYA Switch et enregistrement de la demande...",
-  "prepaid_history_load_failed": "Impossible de charger votre historique. Veuillez réessayer."
+  "prepaid_history_load_failed": "Impossible de charger votre historique. Veuillez réessayer.",
+  "prepaid_recharge_button": "RECHARGER AVEC LE PORTEFEUILLE",
+  "mtn_momo_legacy": "MTN MoMo (ancien paiement)"
 }
