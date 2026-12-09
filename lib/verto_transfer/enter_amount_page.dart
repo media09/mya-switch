@@ -59,7 +59,7 @@ Future<void> _fetchRate() async {
       throw Exception("rate_not_found");
     }
     if (!feeDoc.exists || parsedFee == null ||
-        !parsedFee.isFinite || parsedFee < 0 || parsedFee > 100) {
+        !parsedFee.isFinite || parsedFee < 0 || parsedFee >= 100) {
       throw Exception("invalid_transfer_fee");
     }
 
@@ -85,7 +85,7 @@ Future<void> _fetchRate() async {
     final version = ++_calculationVersion;
     final amount = double.tryParse(value);
 
-    if (amount == null || !amount.isFinite || amount < 5000 ||
+    if (amount == null || !amount.isFinite || amount < 5000 || amount > 100000000 ||
         _liveRate == null || feePercent == null) {
       if (mounted) {
         setState(() {
