@@ -88,7 +88,7 @@ Future<void> _checkAuthAndFetchData() async {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBg, // ✅ Force pure black background
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -271,7 +271,7 @@ class TopBar extends StatelessWidget {
     return Container(
       height: 64,
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: const BoxDecoration(color: AppColors.topBar),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface),
       child: Row(
         children: [
           // Logo
@@ -298,8 +298,8 @@ class TopBar extends StatelessWidget {
               ),
               Text(
                 userName,
-                style: const TextStyle(
-                  color: AppColors.onBlackSoft,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w500,
                 ),
@@ -314,9 +314,9 @@ class TopBar extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: AppColors.cardBg,
+              color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.cardBorder),
+              border: Border.all(color: Theme.of(context).dividerColor),
             ),
             child: const Icon(
               Icons.chat_bubble_outline,
@@ -352,7 +352,7 @@ class WelcomeHeader extends StatelessWidget {
         Text(
           'welcome_subtitle'.tr(),
           style: TextStyle(
-            color: AppColors.muted,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
             fontSize: 14,
             height: 1.35,
           ),
@@ -452,12 +452,12 @@ Widget build(BuildContext context) {
                   )
                 : null,
 
-            color: isPrimary ? null : AppColors.cardBg,
+            color: isPrimary ? null : Theme.of(context).cardColor,
 
             border: Border.all(
               color: isPrimary
                   ? Colors.transparent
-                  : AppColors.cardBorder,
+                  : Theme.of(context).dividerColor,
             ),
 
             // 🔥 GLOW EFFECT
@@ -486,7 +486,7 @@ Widget build(BuildContext context) {
       Text(
         label,
         style: TextStyle(
-          color: isPrimary ? AppColors.orange : AppColors.onBlackSoft,
+          color: isPrimary ? AppColors.orange : Theme.of(context).colorScheme.onSurface,
           fontSize: 12.5,
           fontWeight: FontWeight.w700,
         ),
@@ -521,8 +521,8 @@ class ServicesSectionWrapper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.cardBgSoft, // ✅ Slight contrast area behind grid
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.all(Radius.circular(16)),
       ),
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
