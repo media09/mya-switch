@@ -33,7 +33,12 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
   Future<void> _loadUserPhones() async {
     final user = _auth.currentUser;
     if (user == null) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) Navigator.of(context).pushReplacementNamed('/login');
+        });
+      }
       return;
     }
     try {
@@ -68,7 +73,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
     final fullPhone = '+${_selectedCountry.phoneCode}$rawPhone';
 
     if (rawPhone.isEmpty || rawPhone.length < 6) {
-      setState(() => _error = 'Please enter a valid phone number');
+      setState(() => _error = 'phone_number_invalid'.tr());
       return;
     }
 
@@ -84,13 +89,13 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
           .get();
       if (!mounted) return;
       if (verifiedNumbers.contains(fullPhone)) {
-        setState(() { _error = 'This number is already verified on your account'; _verifying = false; });
+        setState(() { _error = 'phone_number_already_verified'.tr(); _verifying = false; });
         return;
       }
 
       if (query.docs.isNotEmpty) {
         setState(() {
-          _error = 'This phone number is already used by another account';
+          _error = 'phone_number_used_other_account'.tr();
           _verifying = false;
         });
         return;
@@ -103,7 +108,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
         verificationFailed: (e) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Verification failed: ${e.message}')),
+            SnackBar(content: Text('phone_verification_failed'.tr(args: [e.message ?? ''])),
           );
           setState(() => _verifying = false);
         },
@@ -144,7 +149,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
       if (!mounted) return;
       setState(() {
         _verifying = false;
-        _error = 'An error occurred, please try again';
+        _error = 'something_went_wrong'.tr();
       });
       print('Error: $e');
     }
@@ -173,17 +178,15 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
       backgroundColor: const Color(0xFF0A0A0A),
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.primary,
-        title: const Text('Phone Verification', style: TextStyle(color: Colors.black)),
+        title: Text('verified_phone_numbers'.tr(), style: const TextStyle(color: Colors.black)),
         iconTheme: const IconThemeData(color: Colors.black),
       ),
-      body: Padding(
+      body: ListView(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        children: [
             if (verifiedNumbers.isNotEmpty) ...[
-              const Text(
-                'Your Verified Numbers:',
+              Text(
+                'your_verified_numbers'.tr(),
                 style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 10),
@@ -215,7 +218,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
                   )),
               const SizedBox(height: 20),
             ] else ...[
-              const Text('You have no verified phone numbers yet.', style: TextStyle(color: Colors.white)),
+              Text('no_verified_phone_numbers'.tr(), style: const TextStyle(color: Colors.white)),
               const SizedBox(height: 20),
             ],
 
@@ -223,8 +226,8 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
               if (verifiedNumbers.length < 3)
                 Text(
                   verifiedNumbers.isEmpty
-                      ? 'Enter a phone number to verify:'
-                      : 'Add another phone number:',
+                      ? 'enter_phone_to_verify'.tr()
+                      : 'add_another_phone'.tr(),
                   style: TextStyle(color: Theme.of(context).colorScheme.primaryContainer),
                 ),
               if (verifiedNumbers.length < 3) const SizedBox(height: 10),
@@ -262,7 +265,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
                 style: const TextStyle(color: Colors.white),
                 enabled: !_verifying,
                 decoration: InputDecoration(
-                  hintText: 'Phone Number',
+                  hintText: 'phone_number'.tr(),
                   hintStyle: const TextStyle(color: Colors.white54),
                   errorText: _error,
                   border: const OutlineInputBorder(),
@@ -279,16 +282,15 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
                         width: 24, height: 24,
                         child: CircularProgressIndicator(
                             color: Colors.black, strokeWidth: 2))
-                    : const Text('Verify Number', style: TextStyle(color: Colors.black)),
+                    : Text('verify_phone'.tr(), style: const TextStyle(color: Colors.black)),
               ),
             ] else ...[
-              const Text(
-                'You have reached the maximum of 3 verified phone numbers.',
+              Text(
+                'maximum_verified_phones'.tr(),
                 style: TextStyle(color: Colors.white),
               ),
             ],
-          ],
-        ),
+        ],
       ),
     );
   }
