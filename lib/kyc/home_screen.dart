@@ -158,7 +158,7 @@ _idCardController.text     = (data['idNumber'] ?? '').toString();
   Widget build(BuildContext context) {
     if (_user == null || _loading) {
       return const Scaffold(
-        backgroundColor: Color(0xFF0A0A0A),
+
         body: Center(child: CircularProgressIndicator(color: Colors.orange)),
       );
     }
@@ -184,7 +184,7 @@ _idCardController.text     = (data['idNumber'] ?? '').toString();
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
+
       appBar: AppBar(
         backgroundColor: Colors.orange,
         title: Text(tr('kyc_step_1'), style: const TextStyle(color: Colors.black)),
