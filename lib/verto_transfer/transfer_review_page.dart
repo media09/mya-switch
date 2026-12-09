@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:uuid/uuid.dart';
 
 import 'transfer_success_page.dart';
-import 'transfer_failed_page.dart';
 import 'package:flutter/services.dart';
 import 'package:mya_switch/user_data/updatepinpage.dart';
 
@@ -42,6 +42,7 @@ class TransferReviewPage extends StatefulWidget {
 
 class _TransferReviewPageState extends State<TransferReviewPage> {
   bool _isProcessing = false;
+  String? _requestId;
 
   late TextEditingController _amountController;
 
@@ -83,55 +84,35 @@ String format2NoRound(double value) {
 
 void _recalculate() {
   final amount = double.tryParse(_amountController.text) ?? 0;
-
-  if (widget.isQuickSend) {
-    if (_feePercent == null) {
-  return;
-}
-
-_dynamicFee = amount * _feePercent!;
-
-    // 🔥 FULL conversion BEFORE fee (THIS WAS MISSING)
-    _dynamicConvertedBeforeFee = amount * widget.exchangeRate;
-
-    // what user pays
-    _dynamicTotal = amount;
-
-    // net after fee
-    final netAmount = amount - _dynamicFee;
-
-    // receiver gets AFTER fee
-    _dynamicReceiveAmount = netAmount * widget.exchangeRate;
+  if (_feePercent == null || !amount.isFinite || amount <= 0) {
+    _dynamicFee = 0;
+    _dynamicTotal = 0;
+    _dynamicConvertedBeforeFee = 0;
+    _dynamicReceiveAmount = 0;
   } else {
-    _dynamicFee = widget.fee;
+    final roundDown2 = (double value) => (value * 100).floor() / 100;
+    _dynamicFee = roundDown2(amount * _feePercent!);
     _dynamicTotal = amount;
-    _dynamicReceiveAmount = widget.receiveAmount;
-
-    // 🔥 keep original
-    _dynamicConvertedBeforeFee = widget.convertedBeforeFee;
+    _dynamicConvertedBeforeFee = roundDown2(amount * widget.exchangeRate);
+    _dynamicReceiveAmount =
+        roundDown2((amount - _dynamicFee) * widget.exchangeRate);
   }
-
-  setState(() {});
+  if (mounted) setState(() {});
 }
 
 Future<void> _checkIfUserHasPin() async {
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null) return;
-
   try {
-    final doc = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .get();
-
-    _hasPin = doc.data()?['pin'] != null;
+    final result = await FirebaseFunctions.instance
+        .httpsCallable('getWithdrawalPinStatus')
+        .call();
+    final data = Map<String, dynamic>.from(result.data as Map);
+    _hasPin = data['hasPin'] == true;
   } catch (e) {
     _hasPin = false;
+    debugPrint('Verto PIN status unavailable: $e');
   }
 
-  if (mounted) {
-    setState(() => _checkingPin = false);
-  }
+  if (mounted) setState(() => _checkingPin = false);
 }
 
 Future<void> _loadTransferFee() async {
@@ -140,320 +121,188 @@ Future<void> _loadTransferFee() async {
         .collection('fees')
         .doc('FiUJtTbIkhH9GFbMdssD')
         .get();
-
-    if (!feeDoc.exists) {
-      throw Exception("fee_doc_not_found");
+    final feeValue = feeDoc.data()?['money_transfer_fee'];
+    final parsedFee = feeValue == null ? null : double.tryParse(feeValue.toString());
+    if (!feeDoc.exists || parsedFee == null ||
+        !parsedFee.isFinite || parsedFee < 0 || parsedFee > 100) {
+      throw Exception("invalid_transfer_fee");
     }
-
-    final feeData = feeDoc.data()!;
-    final feeValue = feeData['money_transfer_fee'];
-
-    if (feeValue == null) {
-      throw Exception("fee_not_found");
-    }
-
-    final parsedFee =
-        double.tryParse(feeValue.toString());
-
-    if (parsedFee == null || parsedFee <= 0) {
-      throw Exception("invalid_fee");
-    }
-
-    // 🔥 Convert % to decimal
     _feePercent = parsedFee / 100;
-
     _recalculate();
   } catch (e) {
-    print("🔥 FEE ERROR: $e");
-
+    debugPrint("Verto fee unavailable: $e");
     _feePercent = null;
   }
 
-  if (mounted) {
-    setState(() => _isFetchingFee = false);
-  }
+  if (mounted) setState(() => _isFetchingFee = false);
 }
 
-Future<bool> _showPinDialog() async {
-  final TextEditingController pinController = TextEditingController();
-  final user = FirebaseAuth.instance.currentUser;
+Future<String?> _showPinDialog() async {
+  final pinController = TextEditingController();
+  String? enteredPin;
 
-  if (user == null) return false;
-
-  bool verified = false;
-
-  await showDialog(
+  await showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => AlertDialog(
-      backgroundColor: Colors.black,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-      title: const Text(
-        "Enter PIN",
-        style: TextStyle(color: Colors.white),
-        textAlign: TextAlign.center,
-      ),
+    builder: (dialogContext) => AlertDialog(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: const Text("Confirm transfer PIN", textAlign: TextAlign.center),
       content: TextField(
         controller: pinController,
         keyboardType: TextInputType.number,
         obscureText: true,
         maxLength: 4,
-        style: const TextStyle(color: Colors.white),
+        autofocus: true,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         decoration: const InputDecoration(
-          hintText: "****",
-          hintStyle: TextStyle(color: Colors.white38),
+          hintText: "••••",
           counterText: "",
         ),
       ),
       actions: [
         TextButton(
-          onPressed: () {
-            Navigator.pop(context);
-          },
-          child: const Text(
-            "Cancel",
-            style: TextStyle(color: Colors.white70),
-          ),
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text("Cancel"),
         ),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.orange,
-          ),
-          onPressed: () async {
-            final enteredPin = pinController.text.trim();
-
-            if (enteredPin.length != 4) {
+          onPressed: () {
+            final value = pinController.text.trim();
+            if (!RegExp(r'^\\d{4}$').hasMatch(value)) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text("Enter a valid 4-digit PIN"),
-                  backgroundColor: Colors.red,
-                ),
+                const SnackBar(content: Text("Enter your 4-digit PIN")),
               );
               return;
             }
-
-            final doc = await FirebaseFirestore.instance
-                .collection('users')
-                .doc(user.uid)
-                .get();
-
-            final savedPin = doc.data()?['pin'];
-
-            if (savedPin == enteredPin) {
-              verified = true;
-              Navigator.pop(context);
-            } else {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text("Incorrect PIN"),
-                  backgroundColor: Colors.red,
-                ),
-              );
-            }
+            enteredPin = value;
+            Navigator.pop(dialogContext);
           },
-          child: const Text(
-            "Confirm",
-            style: TextStyle(color: Colors.black),
-          ),
+          child: const Text("Confirm"),
         ),
       ],
     ),
   );
 
-  return verified;
+  pinController.dispose();
+  return enteredPin;
 }
 
-  Future<void> _processTransfer() async {
+  Future<void> _processTransfer(String pin) async {
     if (_isProcessing) return;
 
-    if (_feePercent == null) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(
-      content: Text("Transfer fee unavailable"),
-      backgroundColor: Colors.red,
-    ),
-  );
-  return;
-}
-
-    setState(() => _isProcessing = true);
-
-    final user = FirebaseAuth.instance.currentUser;
-
-if (user == null) {
-  setState(() => _isProcessing = false);
-  return;
-}
-
     final enteredAmount = widget.isQuickSend
-    ? double.tryParse(_amountController.text) ?? 0
-    : widget.sendAmount;
+        ? (double.tryParse(_amountController.text.trim()) ?? 0)
+        : widget.sendAmount;
+    if (!enteredAmount.isFinite || enteredAmount < 5000 ||
+        enteredAmount > 100000000 || enteredAmount != enteredAmount.roundToDouble()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Enter a valid amount of at least 5,000 XAF."),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+    if (_feePercent == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Transfer fee unavailable."), backgroundColor: Colors.red),
+      );
+      return;
+    }
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
 
-if (enteredAmount < 5000) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(
-      content: Text("Minimum amount is 5000"),
-      backgroundColor: Colors.red,
-    ),
-  );
-
-  setState(() => _isProcessing = false);
-  return;
-}
-
-    final total = widget.isQuickSend
-    ? _dynamicTotal
-    : widget.sendAmount;
-    final txId = const Uuid().v4();
-
-    final userRef =
-        FirebaseFirestore.instance.collection('users').doc(user.uid);
-
+    _requestId ??= const Uuid().v4();
+    final requestId = _requestId!;
+    setState(() => _isProcessing = true);
     _showLoading();
+    var loadingVisible = true;
 
     try {
-      await FirebaseFirestore.instance.runTransaction((tx) async {
-        final snap = await tx.get(userRef);
-
-        if (!snap.exists) {
-          throw Exception("user_not_found");
-        }
-
-        final balance =
-            (snap.data()?['account_balance'] ?? 0).toDouble();
-
-        if (balance < total) {
-          throw Exception("insufficient_balance");
-        }
-
-        // ✅ Deduct balance safely
-        tx.update(userRef, {
-          'account_balance': balance - total,
-        });
-
-        // ✅ Save SUCCESS transaction
-        tx.set(
-          FirebaseFirestore.instance.collection('transactions').doc(txId),
-          {
-            "transactionId": txId,
-            "user_id": user.uid,
-            "country": widget.country,
-            "payout_method": widget.payoutMethod, 
-            "send_amount": enteredAmount,
-            "full_conversion": widget.isQuickSend
-    ? _dynamicConvertedBeforeFee
-    : widget.convertedBeforeFee,
-            "receive_amount": widget.isQuickSend
-    ? _dynamicReceiveAmount
-    : widget.receiveAmount,
-
-"fee": widget.isQuickSend
-    ? _dynamicFee
-    : widget.fee,
-            "total": total,
-            "exchange_rate": widget.exchangeRate,
-            "send_currency": widget.sendCurrency,
-            "receive_currency": widget.receiveCurrency,
-            "recipient_details": widget.recipientDetails,
-            "status": "pending",
-            "failure_reason": null,
-            "timestamp": FieldValue.serverTimestamp(),
-          },
-        );
+      final response = await FirebaseFunctions.instance
+          .httpsCallable('createVertoTransfer')
+          .call({
+        'pin': pin,
+        'requestId': requestId,
+        'amount': enteredAmount.round(),
+        'country': widget.country,
+        'payoutMethod': widget.payoutMethod,
+        'recipientDetails': widget.recipientDetails,
       });
+      final result = Map<String, dynamic>.from(response.data as Map);
+      final transactionId = (result['transactionId'] ?? requestId).toString();
+      final sendAmount = (result['sendAmount'] as num?)?.toDouble() ?? enteredAmount;
+      final total = (result['total'] as num?)?.toDouble() ?? sendAmount;
+      final fullConversion =
+          (result['fullConversion'] as num?)?.toDouble() ?? _dynamicConvertedBeforeFee;
+      final receiveAmount =
+          (result['receiveAmount'] as num?)?.toDouble() ?? _dynamicReceiveAmount;
+      final receiveCurrency =
+          (result['receiveCurrency'] ?? widget.receiveCurrency).toString();
 
-      await _saveRecipient(user.uid);
+      if (loadingVisible && mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        loadingVisible = false;
+      }
 
-      Navigator.pop(context);
+      // A shortcut failure must never undo or misreport a transfer already committed by the server.
+      try {
+        await _saveRecipient(user.uid);
+      } catch (e) {
+        debugPrint('Verto recipient shortcut could not be saved: $e');
+      }
 
+      if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
           builder: (_) => TransferSuccessPage(
-              transactionId: txId,
-sendAmount: enteredAmount,
-convertedBeforeFee: widget.isQuickSend
-    ? _dynamicConvertedBeforeFee
-    : widget.convertedBeforeFee,
-receiveAmount: widget.isQuickSend
-    ? _dynamicReceiveAmount
-    : widget.receiveAmount,
-  total: total,
-  currency: widget.sendCurrency,
-  country: widget.country,
-  method: widget.payoutMethod,
-  recipient: widget.recipientDetails,
+            transactionId: transactionId,
+            sendAmount: sendAmount,
+            convertedBeforeFee: fullConversion,
+            receiveAmount: receiveAmount,
+            total: total,
+            currency: widget.sendCurrency,
+            receiveCurrency: receiveCurrency,
+            country: widget.country,
+            method: widget.payoutMethod,
+            recipient: widget.recipientDetails,
           ),
         ),
       );
-    } catch (e) {
-      Navigator.pop(context);
-
-      String reason = "unknown_error";
-
-      if (e.toString().contains("insufficient_balance")) {
-        reason = "insufficient_balance";
-      } else if (e.toString().contains("user_not_found")) {
-        reason = "user_not_found";
+    } on FirebaseFunctionsException catch (e) {
+      if (loadingVisible && mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        loadingVisible = false;
       }
-
-      // ✅ ALWAYS SAVE FAILURE
-      await FirebaseFirestore.instance
-          .collection('transactions')
-          .doc(txId)
-          .set({
-        "transactionId": txId,
-        "user_id": user.uid,
-        "country": widget.country,
-        "payout_method": widget.payoutMethod,
-        "send_amount": enteredAmount,
-        "full_conversion": widget.isQuickSend
-    ? _dynamicConvertedBeforeFee
-    : widget.convertedBeforeFee,
-        "receive_amount": widget.isQuickSend
-    ? _dynamicReceiveAmount
-    : widget.receiveAmount,
-
-"fee": widget.isQuickSend
-    ? _dynamicFee
-    : widget.fee,
-        "total": total,
-        "exchange_rate": widget.exchangeRate,
-        "send_currency": widget.sendCurrency,
-        "receive_currency": widget.receiveCurrency,
-        "recipient_details": widget.recipientDetails,
-        "status": "failed",
-        "failure_reason": reason,
-        "timestamp": FieldValue.serverTimestamp(),
-      });
-
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => TransferFailedPage(
-             transactionId: txId,
-  reason: reason,
-sendAmount: enteredAmount,
-convertedBeforeFee: widget.isQuickSend
-    ? _dynamicConvertedBeforeFee
-    : widget.convertedBeforeFee,
-receiveAmount: widget.isQuickSend
-    ? _dynamicReceiveAmount
-    : widget.receiveAmount,
-  total: total,
-  currency: widget.sendCurrency,
-  country: widget.country,
-  method: widget.payoutMethod,
-  recipient: widget.recipientDetails,
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.message ?? "Transfer could not be completed (${e.code})."),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 5),
           ),
-        ),
-      );
+        );
+      }
+    } catch (e) {
+      if (loadingVisible && mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        loadingVisible = false;
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Unable to confirm the transfer. Please retry without changing the amount."),
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 5),
+          ),
+        );
+      }
+      debugPrint('Verto transfer submission error: $e');
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
     }
-
-    setState(() => _isProcessing = false);
-  } 
+  }
 
   Future<void> _saveRecipient(String uid) async {
     final recipientsRef =
@@ -506,16 +355,9 @@ receiveAmount: widget.isQuickSend
   Widget build(BuildContext context) {
     final Color darkBg = const Color(0xFF0F0F10);
     final Color accentOrange = const Color(0xFFFF7A00);
-    final double total = widget.isQuickSend
-    ? _dynamicTotal
-    : widget.sendAmount;
-    final displaySend = widget.isQuickSend
-    ? (double.tryParse(_amountController.text) ?? 0)
-    : widget.sendAmount;
-
-final displayReceive = widget.isQuickSend
-    ? _dynamicReceiveAmount
-    : widget.receiveAmount;
+    final double total = _dynamicTotal;
+    final displaySend = double.tryParse(_amountController.text) ?? 0;
+    final displayReceive = _dynamicReceiveAmount;
 
     return Scaffold(
       backgroundColor: darkBg,
@@ -652,7 +494,7 @@ final displayReceive = widget.isQuickSend
       
     : _reviewRow(
         'Amount to send',
-        '${widget.sendAmount} ${widget.sendCurrency}',
+        '${displaySend} ${widget.sendCurrency}',
       ),
                   _reviewRow(
   'Exchange rate',
@@ -671,9 +513,7 @@ final displayReceive = widget.isQuickSend
                   _reviewRow(
   'Full conversion',
   '${format2NoRound(
-  widget.isQuickSend
-      ? _dynamicConvertedBeforeFee
-      : widget.convertedBeforeFee
+  _dynamicConvertedBeforeFee
 )} ${widget.receiveCurrency}',
   bold: true,
   highlight: true,
@@ -788,11 +628,11 @@ else if (!_hasPin)
         (widget.isQuickSend && displaySend < 5000))
     ? null
     : () async {
-    final verified = await _showPinDialog();
+    final pin = await _showPinDialog();
 
-    if (!verified) return;
+    if (pin == null) return;
 
-    await _processTransfer();
+    await _processTransfer(pin);
   },
                 style: ElevatedButton.styleFrom(
                   backgroundColor:
