@@ -80,7 +80,7 @@ class _MyCardTransactionsPageState extends State<MyCardTransactionsPage>
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: _tabController.index == 0
-                ? _buildFilterChips('Access Prepaid MasdterCard')
+                ? _buildFilterChips('Access Prepaid Mastercard')
                 : _buildFilterChips('UBA Prepaid VISA Card'),
           ),
           const SizedBox(height: 8),
