@@ -35,65 +35,92 @@ class TransCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final card = tx['card'];
+    final card = (tx['card'] ?? '').toString();
     final timestamp = tx['timestamp']?.toDate().toString().split('.')[0];
-    final status = tx['status'] ?? 'pending';
+    final status = (tx['status'] ?? 'pending').toString();
+    final amount = (tx['amount'] as num?)?.toDouble() ?? 0;
+    final fee = (tx['fee'] as num?)?.toDouble() ?? 0;
+    final total = (tx['total'] as num?)?.toDouble() ?? amount + fee;
+    final isMastercard = card == 'Access Prepaid Mastercard';
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Material(
-        elevation: 3,
-        borderRadius: BorderRadius.circular(15),
-        color: Colors.white,
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1B1B1B),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           leading: CircleAvatar(
-            backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+            backgroundColor: Colors.orange.withOpacity(0.14),
             child: Icon(
-              card == 'Access Prepaid Mastercard' ? Icons.send : Icons.call_received,
-              color: Theme.of(context).primaryColor,
+              isMastercard ? Icons.credit_card_rounded : Icons.payment_rounded,
+              color: Colors.orange,
             ),
           ),
-          title: Text("${'card_number'.tr()}: ${tx['cardNumber']}"),
-          subtitle: Text(timestamp ?? ''),
-          trailing: Chip(
-            label: Text(_localizedStatus(status)),
-            backgroundColor: _getStatusColor(status),
-            labelStyle: const TextStyle(color: Colors.white),
+          title: Text(
+            "${'card_number'.tr()}: ${tx['cardNumber'] ?? '-'}",
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+          ),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Text(timestamp ?? '', style: const TextStyle(color: Colors.white54, fontSize: 11)),
+          ),
+          trailing: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: _getStatusColor(status).withOpacity(0.16),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: _getStatusColor(status).withOpacity(0.55)),
+            ),
+            child: Text(
+              _localizedStatus(status),
+              style: TextStyle(color: _getStatusColor(status), fontWeight: FontWeight.bold, fontSize: 11),
+            ),
           ),
           children: [
-            ListTile(
-              title: Text("${'amount'.tr()}: ${tx['amount']} XAF"),
-            ),
-            if (card == 'Access Prepaid Mastercard') ...[
-              ListTile(
-                title: Text("${'card'.tr()}: ${tx['card']}"),
-                subtitle: Text("${'transaction_id'.tr()}: ${tx['transactionId']}"),
-              ),
-              ListTile(
-                title: Text("${'cardholder_name'.tr()}: ${tx['cardHolder']}"),
-                subtitle: Text("${'payment_method'.tr()}: ${tx['payment_method']}"),
-              ),
-              ListTile(
-                title: Text("${'total'.tr()}: ${tx['total']} XAF"),
-                subtitle: Text("${'fee'.tr()}: ${tx['fee']} XAF"),
-              ),
-            ] else ...[
-              ListTile(
-                title: Text("${'card'.tr()}: ${tx['card']}"),
-                subtitle: Text("${'transaction_id'.tr()}: ${tx['transactionId']}"),
-              ),
-              ListTile(
-                title: Text("${'cardholder_name'.tr()}: ${tx['cardHolder']}"),
-                subtitle: Text("${'payment_method'.tr()}: ${tx['payment_method']}"),
-              ),
-              ListTile(
-                title: Text("${'total'.tr()}: ${tx['total']} XAF"),
-                subtitle: Text("${'fee'.tr()}: ${tx['fee']} XAF"),
-              ),
-            ],
+            const Divider(color: Colors.white12),
+            _detailRow('card'.tr(), card),
+            _detailRow('transaction_id'.tr(), (tx['transactionId'] ?? '-').toString()),
+            _detailRow('cardholder_name'.tr(), (tx['cardHolder'] ?? '-').toString()),
+            _detailRow('payment_method'.tr(), tr('wallet_payment_source')),
+            _detailRow('amount'.tr(), '${amount.toStringAsFixed(0)} XAF'),
+            _detailRow('fee'.tr(), '${fee.toStringAsFixed(0)} XAF'),
+            const Divider(color: Colors.white12),
+            _detailRow('total'.tr(), '${total.toStringAsFixed(0)} XAF', highlight: true),
+            if ((tx['note'] ?? '').toString().trim().isNotEmpty)
+              _detailRow('note_optional'.tr(), tx['note'].toString()),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _detailRow(String label, String value, {bool highlight = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Text(label, style: const TextStyle(color: Colors.white60, fontSize: 12))),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                color: highlight ? Colors.orange : Colors.white,
+                fontWeight: highlight ? FontWeight.bold : FontWeight.w500,
+                fontSize: highlight ? 14 : 12,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
