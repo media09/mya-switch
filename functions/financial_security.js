@@ -8,7 +8,6 @@ const FEE_DOC_ID = "FiUJtTbIkhH9GFbMdssD";
 module.exports = (admin) => {
   const db = admin.firestore();
   const callable = (handler) => onCall((request) => handler(request.data || {}, request));
-  const callable = (handler) => onCall((request) => handler(request.data || {}, request));
   const scryptAsync = (password, salt) => new Promise((resolve, reject) => {
     crypto.scrypt(password, salt, 64, {N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024},
       (error, derivedKey) => error ? reject(error) : resolve(derivedKey.toString("hex")));
