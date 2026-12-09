@@ -1,0 +1,335 @@
+const {defineSecret} = require("firebase-functions/params");
+const {onCall, HttpsError} = require("firebase-functions/v2/https");
+
+const mtnApiUser = defineSecret("MTN_MOMO_API_USER");
+const mtnApiKey = defineSecret("MTN_MOMO_API_KEY");
+const mtnSubscriptionKey = defineSecret("MTN_MOMO_SUBSCRIPTION_KEY");
+const FEE_DOC_ID = "FiUJtTbIkhH9GFbMdssD";
+const MTN_BASE_URL = "https://proxy.momoapi.mtn.com";
+const TARGET_ENVIRONMENT = "mtncameroon";
+
+module.exports = (admin) => {
+  const db = admin.firestore();
+  const callable = (handler) => onCall({
+    secrets: [mtnApiUser, mtnApiKey, mtnSubscriptionKey],
+  }, (request) => handler(request.data || {}, request));
+
+  function requireUser(request) {
+    if (!request.auth) {
+      throw new HttpsError("unauthenticated", "Sign in is required.");
+    }
+    return request.auth.uid;
+  }
+
+  function normalizeMtnPhone(value) {
+    let digits = String(value || "").replace(/\D/g, "");
+    if (digits.startsWith("237")) digits = digits.substring(3);
+    const prefixes = [
+      "670", "671", "672", "673", "674", "675", "676", "677", "678", "679",
+      "650", "651", "652", "653", "654", "680", "681", "682", "683", "684",
+    ];
+    if (!/^6\d{8}$/.test(digits) ||
+        !prefixes.some((prefix) => digits.startsWith(prefix))) {
+      throw new HttpsError("invalid-argument", "A valid Cameroon MTN number is required.");
+    }
+    return "237" + digits;
+  }
+
+  async function getMtnToken() {
+    const credentials = Buffer.from(
+      mtnApiUser.value() + ":" + mtnApiKey.value()
+    ).toString("base64");
+    const response = await fetch(MTN_BASE_URL + "/collection/token/", {
+      method: "POST",
+      headers: {
+        Authorization: "Basic " + credentials,
+        "Ocp-Apim-Subscription-Key": mtnSubscriptionKey.value(),
+        "Content-Type": "application/json",
+      },
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok || !body.access_token) {
+      throw new Error("MTN authentication is temporarily unavailable.");
+    }
+    return body.access_token;
+  }
+
+  async function queryMtnStatus(referenceId) {
+    const token = await getMtnToken();
+    const response = await fetch(
+      MTN_BASE_URL + "/collection/v1_0/requesttopay/" + encodeURIComponent(referenceId),
+      {
+        method: "GET",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Ocp-Apim-Subscription-Key": mtnSubscriptionKey.value(),
+          "X-Target-Environment": TARGET_ENVIRONMENT,
+          "X-Reference-Id": referenceId,
+        },
+      }
+    );
+    if (response.status === 404) return {status: "PENDING"};
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error("MTN payment status is temporarily unavailable.");
+    }
+    return {
+      status: String(body.status || "PENDING").toUpperCase(),
+      reason: String(body.reason || ""),
+    };
+  }
+
+  async function recordFailedTopUp(transactionRef, transaction, reason, rawStatus) {
+    const failedRef = db.collection("failed_transactions").doc(transactionRef.id);
+    await db.runTransaction(async (tx) => {
+      const current = await tx.get(transactionRef);
+      if (!current.exists || current.get("credited") === true) return;
+      const status = String(current.get("status") || "").toUpperCase();
+      if (status === "FAILED") return;
+      const now = admin.firestore.FieldValue.serverTimestamp();
+      tx.set(failedRef, {
+        transactionId: transactionRef.id,
+        user_id: transaction.user_id,
+        sender_name: transaction.sender_name,
+        receiver_name: "MY AFRIQUE",
+        sender: transaction.sender,
+        receiver: "MY AFRIQUE",
+        amount: transaction.amount,
+        fee: transaction.fee,
+        total: transaction.total,
+        status: "FAILED",
+        reason: reason || "Payment failed",
+        timestamp: now,
+        raw_response: {status: rawStatus || "FAILED"},
+      }, {merge: true});
+      tx.set(transactionRef, {
+        status: "FAILED",
+        payment_status: "FAILED",
+        failure_reason: reason || "Payment failed",
+        updated_at: now,
+      }, {merge: true});
+    });
+  }
+
+  async function applyConfirmedCredit(transactionRef, providerStatus) {
+    return db.runTransaction(async (tx) => {
+      const transactionSnap = await tx.get(transactionRef);
+      if (!transactionSnap.exists) {
+        throw new HttpsError("not-found", "Top-up transaction was not found.");
+      }
+      if (transactionSnap.get("credited") === true) {
+        return {status: "SUCCESSFUL", credited: true, alreadyCredited: true};
+      }
+      const uid = String(transactionSnap.get("user_id") || "");
+      const amount = Number(transactionSnap.get("amount"));
+      if (!uid || !Number.isFinite(amount) || amount <= 0) {
+        throw new HttpsError("failed-precondition", "Top-up transaction data is invalid.");
+      }
+      const userRef = db.collection("users").doc(uid);
+      const userSnap = await tx.get(userRef);
+      if (!userSnap.exists) {
+        throw new HttpsError("failed-precondition", "Wallet account was not found.");
+      }
+      const balance = Number(userSnap.get("account_balance") || 0);
+      if (!Number.isFinite(balance)) {
+        throw new HttpsError("failed-precondition", "Wallet balance is invalid.");
+      }
+      const now = admin.firestore.FieldValue.serverTimestamp();
+      tx.update(userRef, {account_balance: balance + amount});
+      tx.update(transactionRef, {
+        status: "SUCCESSFUL",
+        payment_status: "SUCCESSFUL",
+        provider_status: providerStatus,
+        credited: true,
+        credited_at: now,
+        updated_at: now,
+      });
+      return {status: "SUCCESSFUL", credited: true, alreadyCredited: false};
+    });
+  }
+
+  const startWalletTopUp = callable(async (data, request) => {
+    const uid = requireUser(request);
+    const requestId = String(data.requestId || "");
+    const amount = Number(data.amount);
+    const phone = String(data.phone || "").trim();
+    const phoneForApi = normalizeMtnPhone(phone);
+    if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(requestId)) {
+      throw new HttpsError("invalid-argument", "Invalid top-up request reference.");
+    }
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
+      throw new HttpsError("invalid-argument", "Top-up amount is invalid.");
+    }
+
+    const transactionRef = db.collection("fund_transactions").doc(requestId);
+    const userRef = db.collection("users").doc(uid);
+    const feeRef = db.collection("fees").doc(FEE_DOC_ID);
+    const profileAndFee = await db.runTransaction(async (tx) => {
+      const [existing, userSnap, feeSnap] = await Promise.all([
+        tx.get(transactionRef), tx.get(userRef), tx.get(feeRef),
+      ]);
+      if (existing.exists) {
+        if (existing.get("user_id") !== uid ||
+            Number(existing.get("amount")) !== amount ||
+            String(existing.get("sender") || "") !== phone) {
+          throw new HttpsError("already-exists", "This request reference is already in use.");
+        }
+        return {existing: true, status: String(existing.get("status") || "PENDING")};
+      }
+      if (!userSnap.exists) {
+        throw new HttpsError("failed-precondition", "User profile was not found.");
+      }
+      const rawFee = feeSnap.exists ? feeSnap.get("wallet") : null;
+      const feePercent = rawFee == null ? 2 : Number(rawFee);
+      if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent >= 100) {
+        throw new HttpsError("failed-precondition", "Wallet fee configuration is unavailable.");
+      }
+      const fee = amount * feePercent / 100;
+      const total = amount + fee;
+      const now = admin.firestore.FieldValue.serverTimestamp();
+      tx.create(transactionRef, {
+        user_id: uid,
+        sender_name: String(userSnap.get("fullName") || request.auth.token.name || "Unknown"),
+        receiver_name: "MY AFRIQUE",
+        sender: phone,
+        receiver: "MY AFRIQUE",
+        amount: amount,
+        fee: fee,
+        total: total,
+        timestamp: now,
+        transactionId: requestId,
+        status: "INITIATING",
+        payment_status: "INITIATING",
+        provider: "MTN_MOMO",
+        provider_reference: requestId,
+        credited: false,
+        created_at: now,
+        updated_at: now,
+      });
+      return {existing: false, fee: fee, total: total};
+    });
+
+    if (profileAndFee.existing) {
+      return {requestId: requestId, status: profileAndFee.status, duplicateRequest: true};
+    }
+
+    let token;
+    try {
+      token = await getMtnToken();
+    } catch (error) {
+      await transactionRef.set({
+        status: "FAILED",
+        payment_status: "FAILED",
+        failure_reason: "MTN authentication failed before payment request.",
+        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+      }, {merge: true});
+      await recordFailedTopUp(transactionRef, {
+        user_id: uid, sender_name: "", sender: phone,
+        amount: amount, fee: profileAndFee.fee, total: profileAndFee.total,
+      }, "MTN service unavailable.");
+      throw new HttpsError("unavailable", "MTN service is temporarily unavailable. No payment request was sent.");
+    }
+
+    const totalRounded = Math.round(profileAndFee.total).toString();
+    let response;
+    try {
+      response = await fetch(MTN_BASE_URL + "/collection/v1_0/requesttopay", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Ocp-Apim-Subscription-Key": mtnSubscriptionKey.value(),
+          "X-Target-Environment": TARGET_ENVIRONMENT,
+          "X-Reference-Id": requestId,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          amount: totalRounded,
+          currency: "XAF",
+          externalId: requestId,
+          payer: {partyIdType: "MSISDN", partyId: phoneForApi},
+          payerMessage: "Funding Account",
+          payeeNote: "Fund via MY AFRIQUE",
+        }),
+      });
+    } catch (error) {
+      await transactionRef.set({
+        status: "PENDING",
+        payment_status: "PENDING",
+        provider_status: "UNKNOWN",
+        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+      }, {merge: true});
+      return {requestId: requestId, status: "PENDING", message: "Payment confirmation is pending."};
+    }
+
+    if (response.status === 202) {
+      await transactionRef.set({
+        status: "PENDING",
+        payment_status: "PENDING",
+        provider_status: "PENDING",
+        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+      }, {merge: true});
+      return {requestId: requestId, status: "PENDING"};
+    }
+
+    const responseBody = await response.text().catch(() => "");
+    if (response.status >= 500 || response.status === 408) {
+      await transactionRef.set({
+        status: "PENDING",
+        payment_status: "PENDING",
+        provider_status: "UNKNOWN",
+        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+      }, {merge: true});
+      return {requestId: requestId, status: "PENDING"};
+    }
+
+    await recordFailedTopUp(transactionRef, {
+      user_id: uid,
+      sender_name: String(request.auth.token.name || "Unknown"),
+      sender: phone,
+      amount: amount,
+      fee: profileAndFee.fee,
+      total: profileAndFee.total,
+    }, "MTN rejected the payment request (HTTP " + response.status + ").", "REJECTED");
+    return {requestId: requestId, status: "FAILED"};
+  });
+
+  const checkWalletTopUp = callable(async (data, request) => {
+    const uid = requireUser(request);
+    const requestId = String(data.requestId || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(requestId)) {
+      throw new HttpsError("invalid-argument", "Invalid top-up reference.");
+    }
+    const transactionRef = db.collection("fund_transactions").doc(requestId);
+    const snap = await transactionRef.get();
+    if (!snap.exists || snap.get("user_id") !== uid) {
+      throw new HttpsError("not-found", "Top-up transaction was not found.");
+    }
+    if (snap.get("credited") === true) {
+      return {requestId: requestId, status: "SUCCESSFUL", credited: true};
+    }
+    const currentStatus = String(snap.get("status") || "PENDING").toUpperCase();
+    if (currentStatus === "FAILED") {
+      return {requestId: requestId, status: "FAILED", credited: false};
+    }
+
+    let provider;
+    try {
+      provider = await queryMtnStatus(requestId);
+    } catch (error) {
+      return {requestId: requestId, status: "PENDING", credited: false};
+    }
+
+    if (provider.status === "SUCCESSFUL") {
+      const result = await applyConfirmedCredit(transactionRef, provider.status);
+      return {requestId: requestId, ...result};
+    }
+    if (["FAILED", "REJECTED", "TIMEOUT"].includes(provider.status)) {
+      const transaction = snap.data();
+      await recordFailedTopUp(transactionRef, transaction, provider.reason || provider.status, provider.status);
+      return {requestId: requestId, status: "FAILED", credited: false};
+    }
+    return {requestId: requestId, status: "PENDING", credited: false};
+  });
+
+  return {startWalletTopUp, checkWalletTopUp};
+};
