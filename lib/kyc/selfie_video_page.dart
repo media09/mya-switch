@@ -377,10 +377,14 @@ Future<void> _completeLiveness() async {
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   } catch (e) {
-    _livenessCompleted = false;
-    debugPrint('KYC selfie recording failed: $e');
+    // If recording succeeded but only the progress write failed, keep the
+    // recorded video available instead of forcing the user through liveness again.
+    if (_videoFile == null) {
+      _livenessCompleted = false;
+      if (mounted) setState(() => _showCameraPreview = true);
+    }
+    debugPrint('KYC selfie recording/progress update failed: $e');
     if (mounted) {
-      setState(() => _showCameraPreview = true);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(tr('submission_failed'))),
       );
