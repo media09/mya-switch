@@ -61,3 +61,39 @@ I can commit and validate the source in GitHub, but I do not have access to the 
 - `migrateLegacyPin` now uses the same scrypt implementation as PIN creation; this fixes the previous undefined `pinDigest` reference that prevented legacy PIN migration.
 
 Before production deployment, merge the Verto transaction restrictions from `firestore-security-rules.addendum` into the actual deployed rules. The complete deployed rules file is not present in this repository snapshot, so overlapping wildcard permissions and direct client writes to `account_balance` still need review. Do not deploy the addendum as a replacement rules file.
+
+
+## MTN wallet top-up protection
+
+The wallet top-up flow now uses `startWalletTopUp` and `checkWalletTopUp` callable functions. The Flutter app no longer calls the MTN API directly and no longer writes wallet top-up records or credits the wallet itself.
+
+- MTN API credentials are read only by Cloud Functions through Firebase Secret Manager.
+- The existing `fees/FiUJtTbIkhH9GFbMdssD.wallet` setting and its current 2% fallback are preserved.
+- The amount credited remains the entered base amount; the fee remains added to the MTN collection amount.
+- The existing `fund_transactions`, `failed_transactions`, and `users.account_balance` data are retained. No new collection is introduced.
+- A confirmed provider payment is credited in the same Firestore transaction that marks the existing `fund_transactions` record as credited. The `credited` guard prevents a second credit if the same status is checked again.
+- A provider timeout or an inconclusive status remains pending; it is not written as a failed payment. The app can check again and checks recent pending requests when the wallet screen opens.
+- The functions currently reconcile when the app requests a status check. This repository does not include an MTN webhook receiver or a scheduled background reconciler, so a payment that remains pending will be rechecked when the user returns to the app or taps Check status again.
+
+### Required MTN credential rotation and Secret Manager setup
+
+**The previous MTN API credentials were embedded in the Flutter source and are present in Git history. Treat them as exposed. Revoke/rotate them in the MTN developer portal before production use.** Removing them from the latest source does not erase them from earlier commits.
+
+After obtaining the replacement credentials, set these three Firebase secrets for project `myapay-32b04` (Firebase CLI prompts for each value; do not paste secrets into source files or chat):
+
+```bash
+firebase functions:secrets:set MTN_MOMO_API_USER
+firebase functions:secrets:set MTN_MOMO_API_KEY
+firebase functions:secrets:set MTN_MOMO_SUBSCRIPTION_KEY
+```
+
+Then deploy the functions only after staging verification and explicit approval. The callable functions declare these secrets as dependencies.
+
+### Firestore rules and rollout order
+
+1. Merge the `fund_transactions` owner-read/server-write-only rule from `functions/firestore-security-rules.addendum` into the actual deployed rules. Do not replace the deployed rules with the addendum.
+2. Confirm no broader recursive wildcard rule grants client writes to `fund_transactions`.
+3. Do not globally block client updates to `users.account_balance` yet. The existing prepaid-card wallet debit in `lib/screens/mtn_to_prepaid.dart` still updates that field from the client. That separate workflow must first be migrated and audited.
+4. Release the compatible app version and verify the top-up lifecycle in staging before production rules/functions are deployed.
+
+The complete deployed Firestore rules file is not present in this repository. Therefore overlapping rules and the final production permission boundary cannot be certified from this branch alone.
