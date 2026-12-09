@@ -428,7 +428,7 @@
   "card_number": "ID de la carte",
   "cardholder_name": "Nom du titulaire",
   "amount_xaf": "Montant (XAF)",
-  "send_to_card": "ENVOYER À LA CARTE",
+  "send_to_card": "RECHARGER AVEC LE PORTEFEUILLE",
   "processing_transaction": "Traitement de la transaction...\n\nVeuillez composer *126# et entrer votre code PIN pour valider.",
   "transfer_failed": "Échec du transfert ❌",
   "login_required": "Vous devez être connecté pour utiliser cette fonctionnalité.",
@@ -640,7 +640,7 @@
   "confirm_same_number_msg": "L'expéditeur et le destinataire sont identiques. Voulez-vous continuer ?",
   "cancel_btn": "Annuler",
   "yes_proceed_btn": "Oui, continuer",
-  "fund_transaction_processing1": "Traitement du paiement depuis le portefeuille...",
+  "fund_transaction_processing1": "Traitement du débit du portefeuille...",
   "terms_and_conditions_title": "Termes et Conditions",
   "terms_and_conditions_heading": "Termes et Conditions d’Utilisation",
   "terms_last_updated": "Dernière mise à jour : 10 juillet 2025",
@@ -743,5 +743,13 @@
   "verify_and_sign_in": "Vérifier et se connecter",
   "receiver_name": "Nom du destinataire",
   "enter_receiver_name": "Saisissez le nom complet du destinataire",
-  "appearance": "Apparence"
+  "appearance": "Apparence",
+  "wallet_payment_source": "Portefeuille MYA Switch",
+  "wallet_debit_only": "Cette recharge sera débitée uniquement de votre portefeuille MYA Switch.",
+  "prepaid_request_title": "Demande enregistrée",
+  "prepaid_request_submitted": "Le montant a été débité de votre portefeuille. Votre demande de recharge de carte prépayée est maintenant en attente de validation. Vous pouvez suivre son évolution dans votre historique.",
+  "prepaid_request_failed_title": "Recharge non enregistrée",
+  "prepaid_request_failed": "Nous n'avons pas pu enregistrer votre demande de recharge. Votre portefeuille n'a pas été débité. Veuillez réessayer.",
+  "wallet_debit_processing": "Débit de votre portefeuille MYA Switch et enregistrement de la demande...",
+  "prepaid_history_load_failed": "Impossible de charger votre historique. Veuillez réessayer."
 }
