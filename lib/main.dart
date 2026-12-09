@@ -6,7 +6,6 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:local_auth/local_auth.dart';
@@ -58,7 +57,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   bool _isAuthenticating = false;
   bool _hasAuthenticated = false;
   late Future<Widget> _initialPageFuture;
-  StreamSubscription<User?>? _authSubscription;
 
   @override
   void initState() {
@@ -69,24 +67,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (user != null) {
       _authenticateUser();
     }
-    _authSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
-      if (user != null) _migrateLegacyWithdrawalPin();
-    });
-
     _initialPageFuture = _checkForUpdate(); // Lazy evaluation
-  }
-
-  Future<void> _migrateLegacyWithdrawalPin() async {
-    try {
-      await FirebaseFunctions.instance.httpsCallable('migrateLegacyWithdrawalPin').call();
-    } catch (_) {
-      // The app remains usable; withdrawal/PIN screens display their own security readiness.
-    }
   }
 
   @override
   void dispose() {
-    _authSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
