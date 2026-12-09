@@ -153,7 +153,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
   Widget build(BuildContext context) {
     if (_loading) {
       return Scaffold(
-        backgroundColor: const Color(0xFF0A0A0A),
+
         body: Center(
           child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
         ),
@@ -163,7 +163,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
     final hasMaxPhones = verifiedNumbers.length >= 3;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
+
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.primary,
         title: const Text('Phone Verification', style: TextStyle(color: Colors.black)),
