@@ -74,7 +74,7 @@ _showError(e.message ?? "something_went_wrong".tr());
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: Colors.black,
+
         title: const Icon(Icons.check_circle, color: Colors.green, size: 60),
         content: Text(
   'password_updated_successfully'.tr(),
@@ -101,13 +101,13 @@ child: Text('ok'.tr()),
   Widget build(BuildContext context) {
     if (currentUser == null) {
       return const Scaffold(
-        backgroundColor: Color(0xFF0A0A0A),
+
         body: Center(child: CircularProgressIndicator(color: Colors.orange)),
       );
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
+
       appBar: AppBar(
         backgroundColor: Colors.orange,
         iconTheme: const IconThemeData(color: Colors.black),
