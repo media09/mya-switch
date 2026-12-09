@@ -8,6 +8,23 @@ class FirebaseService {
   final FirebaseStorage _storage = FirebaseStorage.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
+  Future<void> _uploadWithRetry(Reference reference, File file) async {
+    const retryableCodes = {
+      'unknown',
+      'retry-limit-exceeded',
+      'network-request-failed',
+    };
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        await reference.putFile(file);
+        return;
+      } on FirebaseException catch (error) {
+        if (!retryableCodes.contains(error.code) || attempt == 2) rethrow;
+        await Future.delayed(Duration(milliseconds: 500 * (1 << attempt)));
+      }
+    }
+  }
+
   Future<void> submitKYCData({
     required Map<String, String> userInfo,
     required File frontImage,
@@ -29,9 +46,9 @@ class FirebaseService {
       // Upload the three independent files concurrently to reduce waiting time.
       uploadedRefs.addAll([frontRef, backRef, videoRef]);
       await Future.wait([
-        frontRef.putFile(frontImage),
-        backRef.putFile(backImage),
-        videoRef.putFile(selfieVideo),
+        _uploadWithRetry(frontRef, frontImage),
+        _uploadWithRetry(backRef, backImage),
+        _uploadWithRetry(videoRef, selfieVideo),
       ]);
       final urls = await Future.wait([
         frontRef.getDownloadURL(),
