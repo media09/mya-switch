@@ -123,7 +123,9 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
                 verificationId: verificationId,
                 phoneNumber: fullPhone,
                 onVerified: () async {
-                  final userDoc = _firestore.collection('users').doc(_auth.currentUser!.uid);
+                  final activeUser = _auth.currentUser;
+                  if (activeUser == null) throw FirebaseAuthException(code: 'user-not-found');
+                  final userDoc = _firestore.collection('users').doc(activeUser.uid);
 
                   await userDoc.set({
                     'verifiedPhones': FieldValue.arrayUnion([fullPhone])
