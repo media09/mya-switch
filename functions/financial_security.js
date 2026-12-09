@@ -427,7 +427,7 @@ module.exports = (admin) => {
       }
 
       const roundDown2 = (value) => Math.floor((value + Number.EPSILON) * 100) / 100;
-      const fee = roundDown2(amount * feePercent / 100);
+      const fee = Math.floor(amount * feePercent / 100);
       const fullConversion = roundDown2(amount * rate);
       const receiveAmount = roundDown2((amount - fee) * rate);
       if (!Number.isFinite(receiveAmount) || receiveAmount <= 0) {
