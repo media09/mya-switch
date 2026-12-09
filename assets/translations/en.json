@@ -752,5 +752,9 @@
   "wallet_debit_processing": "Debiting your MYA Switch wallet and submitting the recharge request...",
   "prepaid_history_load_failed": "Your transaction history could not be loaded. Please try again.",
   "prepaid_recharge_button": "RECHARGE WITH WALLET",
-  "mtn_momo_legacy": "MTN MoMo (legacy payment)"
+  "mtn_momo_legacy": "MTN MoMo (legacy payment)",
+  "wallet_topup_pending_title": "Payment confirmation pending",
+  "wallet_topup_pending": "MTN has not confirmed this payment yet. Do not start another top-up for the same payment. Your request is saved; check its status again shortly.",
+  "wallet_topup_failed": "MTN did not confirm this payment. Your wallet has not been credited.",
+  "wallet_topup_check_again": "Check status again"
 }
