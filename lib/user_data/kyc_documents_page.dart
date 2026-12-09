@@ -70,12 +70,12 @@ final status = (data['kycstatus'] ?? 'not_submitted').toString().toLowerCase().r
                 _StatusChip(status: status),
                 const SizedBox(height: 20),
                 _ImageCard(
-                  title: 'Front of ID',
+                  title: 'front_of_id'.tr(),
                   url: data['frontDocumentUrl'],
                 ),
                 const SizedBox(height: 12),
                 _ImageCard(
-                  title: 'Back of ID',
+                  title: 'back_of_id'.tr(),
                   url: data['backDocumentUrl'],
                 ),
                 const SizedBox(height: 12),
@@ -127,13 +127,12 @@ final status = (data['kycstatus'] ?? 'not_submitted').toString().toLowerCase().r
       key.replaceAll('_', ' ').replaceFirstMapped(RegExp(r'^\w'),
           (m) => m.group(0)!.toUpperCase());
 
-  bool _isSystemField(String k) =>
-      k == 'userId' ||
-      k == 'frontDocumentUrl' ||
-      k == 'backDocumentUrl' ||
-      k == 'selfieVideoUrl' ||
-      k == 'submittedAt' ||
-      k == 'kycstatus';
+  bool _isSystemField(String k) => {
+        'userId', 'user_id', 'frontDocumentUrl', 'backDocumentUrl',
+        'selfieVideoUrl', 'submittedAt', 'timestamp', 'updatedAt',
+        'kycstatus', 'step', 'documentTypeKey', 'livenessPassed',
+        'selfieVideoReady',
+      }.contains(k);
 }
 
 /* ────────────────────────── sub‑widgets ───────────────────────── */
