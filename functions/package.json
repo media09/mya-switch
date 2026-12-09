@@ -11,7 +11,7 @@
     "manage-admin": "node scripts/manage-admin.js"
   },
   "engines": {
-    "node": "18"
+    "node": "22"
   },
   "main": "index.js",
   "dependencies": {
