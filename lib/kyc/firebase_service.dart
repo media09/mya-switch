@@ -1,69 +1,80 @@
 import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 
 class FirebaseService {
   final FirebaseStorage _storage = FirebaseStorage.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
- Future<void> submitKYCData({
-  required Map<String, String> userInfo,
-  required File frontImage,
-  required File backImage,
-  required File selfieVideo,
-}) async {
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null) {
-    throw Exception('User not authenticated');
-  }
+  Future<void> submitKYCData({
+    required Map<String, String> userInfo,
+    required File frontImage,
+    required File backImage,
+    required File selfieVideo,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw Exception('User not authenticated');
+    }
 
-  final timestamp = DateTime.now().millisecondsSinceEpoch;
-
-  try {
-    // Upload front image
+    final timestamp = DateTime.now().millisecondsSinceEpoch;
     final frontRef = _storage.ref().child('kyc_docs/${timestamp}_front.jpg');
-    final frontUploadTask = frontRef.putFile(frontImage);
-    await frontUploadTask; // wait for upload to complete
-    final frontImageUrl = await frontRef.getDownloadURL();
-
-    // Upload back image
     final backRef = _storage.ref().child('kyc_docs/${timestamp}_back.jpg');
-    final backUploadTask = backRef.putFile(backImage);
-    await backUploadTask; // wait for upload to complete
-    final backImageUrl = await backRef.getDownloadURL();
-
-    // Upload selfie video
     final videoRef = _storage.ref().child('kyc_videos/${timestamp}_video.mp4');
-    final videoUploadTask = videoRef.putFile(selfieVideo);
-    await videoUploadTask; // wait for upload to complete
-    final videoUrl = await videoRef.getDownloadURL();
+    final uploadedRefs = <Reference>[];
 
-    // Save all data to Firestore
-await _firestore.collection('kyc_submissions').add({
-  'user_id': user.uid,
-  ...userInfo,
-  'frontDocumentUrl': frontImageUrl,
-  'backDocumentUrl': backImageUrl,
-  'selfieVideoUrl': videoUrl,
-  'timestamp': FieldValue.serverTimestamp(),
-  'kycstatus': 'pending',
-});
+    try {
+      // Upload the three independent files concurrently to reduce waiting time.
+      final uploadResults = await Future.wait([
+        frontRef.putFile(frontImage),
+        backRef.putFile(backImage),
+        videoRef.putFile(selfieVideo),
+      ]);
+      uploadedRefs.addAll([frontRef, backRef, videoRef]);
 
-// ✅ Also update user's main profile
-await _firestore.collection('users').doc(user.uid).set({
-  'kycstatus': 'pending',
-}, SetOptions(merge: true));
+      final urls = await Future.wait([
+        frontRef.getDownloadURL(),
+        backRef.getDownloadURL(),
+        videoRef.getDownloadURL(),
+      ]);
 
-
-    print('KYC submission successful for userId: ${user.uid}');
-  } on FirebaseException catch (e) {
-    print('FirebaseException during KYC submission: ${e.code} - ${e.message}');
-    rethrow;
-  } catch (e) {
-    print('Unexpected error during KYC submission: $e');
-    rethrow;
+      // Keep the existing collections and fields; write both status records atomically.
+      final submissionRef = _firestore.collection('kyc_submissions').doc();
+      final batch = _firestore.batch();
+      batch.set(submissionRef, {
+        'user_id': user.uid,
+        ...userInfo,
+        'frontDocumentUrl': urls[0],
+        'backDocumentUrl': urls[1],
+        'selfieVideoUrl': urls[2],
+        'timestamp': FieldValue.serverTimestamp(),
+        'kycstatus': 'pending',
+      });
+      batch.set(
+        _firestore.collection('users').doc(user.uid),
+        {'kycstatus': 'pending'},
+        SetOptions(merge: true),
+      );
+      await batch.commit();
+    } on FirebaseException {
+      // Remove only files created by this failed attempt; never touch older KYC files.
+      await Future.wait(uploadedRefs.map((ref) async {
+        try {
+          await ref.delete();
+        } catch (_) {
+          // Best-effort cleanup; preserve the original upload/Firestore error.
+        }
+      }));
+      rethrow;
+    } catch (_) {
+      await Future.wait(uploadedRefs.map((ref) async {
+        try {
+          await ref.delete();
+        } catch (_) {}
+      }));
+      rethrow;
+    }
   }
-}
-
 }
