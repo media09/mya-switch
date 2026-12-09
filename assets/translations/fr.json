@@ -742,5 +742,6 @@
   "verify_phone_title": "Vérifier {}",
   "verify_and_sign_in": "Vérifier et se connecter",
   "receiver_name": "Nom du destinataire",
-  "enter_receiver_name": "Saisissez le nom complet du destinataire"
+  "enter_receiver_name": "Saisissez le nom complet du destinataire",
+  "appearance": "Apparence"
 }
