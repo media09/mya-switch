@@ -51,3 +51,13 @@ Do not manually copy or log PIN values. The PIN callables do not require a Secre
 ## Important deployment boundary
 
 I can commit and validate the source in GitHub, but I do not have access to the Firebase project credentials, deployed Firestore rules, Secret Manager, or the production provider dashboard in this session. Therefore the code is not live until the project owner completes the one-time setup above and the staging checks pass. The source does not claim that MTCN verification is automatic: a trusted admin must check the provider record before approving.
+
+## Verto in-app transfers and manual payout
+
+- `createVertoTransfer` is the only app path for a Verto wallet debit. It verifies the existing withdrawal PIN hash on the server, enforces approved KYC, validates the active destination and configured payout method, reads the authoritative `money_transfer_fee` and destination exchange rate, then atomically debits `users/{uid}.account_balance` and creates the request in the existing `transactions` collection.
+- The transfer request keeps the existing history fields (`transactionId`, `user_id`, `country`, `payout_method`, `send_amount`, `full_conversion`, `receive_amount`, `fee`, `total`, `exchange_rate`, currencies, recipient details, `status`, and `timestamp`). Additional Verto metadata identifies the manual-payout workflow and supports idempotency/refund reconciliation.
+- The Super Admin performs the actual recipient payout outside MYA Switch. In the existing Financial Operations screen, the admin marks a request as processing, marks it paid after the recipient has received the funds, or rejects it. A rejection refunds the original wallet debit atomically and only once.
+- The user history distinguishes pending, processing, completed, and failed requests. A successful submission means the request was recorded and the wallet debited; it does not claim the recipient has already been paid.
+- `migrateLegacyPin` now uses the same scrypt implementation as PIN creation; this fixes the previous undefined `pinDigest` reference that prevented legacy PIN migration.
+
+Before production deployment, merge the Verto transaction restrictions from `firestore-security-rules.addendum` into the actual deployed rules. The complete deployed rules file is not present in this repository snapshot, so overlapping wildcard permissions and direct client writes to `account_balance` still need review. Do not deploy the addendum as a replacement rules file.
