@@ -164,8 +164,6 @@ class _ProfilePageState extends State<ProfilePage> {
             _tile('transaction_history'.tr(), Icons.receipt_long, () => _open(const TransactionHistoryPage())),
             _tile('pending_transactions'.tr(), Icons.hourglass_top, () => _open(const WaitingPage())),
             const SizedBox(height: 18),
-            _section('settings'.tr()),
-            _tile('settings'.tr(), Icons.tune, () => _open(const SettingPage())),
             if (_isAdmin) ...[
               const SizedBox(height: 18), _section('admin_tools'.tr()),
               _tile('financial_operations'.tr(), Icons.admin_panel_settings_outlined, () => _open(const AdminFinancialOperationsPage())),
