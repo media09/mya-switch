@@ -28,10 +28,6 @@ module.exports = (admin) => {
     return uid;
   }
 
-  async function pinDigest(salt, pin) {
-    return scryptAsync(pin, salt);
-  }
-
   function safeEqualHex(a, b) {
     if (typeof a !== "string" || typeof b !== "string" ||
         !/^[a-f0-9]{128}$/i.test(a) || !/^[a-f0-9]{128}$/i.test(b)) return false;
@@ -68,7 +64,7 @@ module.exports = (admin) => {
     const userRef = db.collection("users").doc(uid);
     const pinRef = userRef.collection("private_security").doc("withdrawal_pin");
     const salt = crypto.randomBytes(16).toString("hex");
-    const hash = await pinDigest(salt, pin);
+    const hash = await scryptAsync(pin, salt);
 
     // Save the new hash and remove any legacy PIN in one atomic operation.
     await db.runTransaction(async (tx) => {
@@ -126,8 +122,8 @@ module.exports = (admin) => {
   }
 
   async function verifyPinAndUpdateAttempts(uid, pin) {
-    const userRef = db.collection("users").doc(uid);
-    const pinRef = userRef.collection("private_security").doc("withdrawal_pin");
+    const pinRef = db.collection("users").doc(uid)
+      .collection("private_security").doc("withdrawal_pin");
     await migrateLegacyPin(uid);
     const pinState = await pinRef.get();
     const salt = pinState.exists ? pinState.get("pin_salt") : null;
@@ -135,7 +131,7 @@ module.exports = (admin) => {
     if (!salt || !expected) {
       throw new HttpsError("failed-precondition", "No withdrawal PIN is configured.");
     }
-    const actual = await pinDigest(salt, pin);
+    const actual = await scryptAsync(pin, salt);
     const matched = safeEqualHex(expected, actual);
     const now = Date.now();
     const attemptState = await db.runTransaction(async (tx) => {
@@ -182,9 +178,8 @@ module.exports = (admin) => {
 
   const getWithdrawalPinStatus = callable(async (data, context) => {
     const uid = requireUser(context);
-    const pinRef = db.collection("users").doc(uid)
-      .collection("private_security").doc("withdrawal_pin");
-    return migrateLegacyPin(uid).then(({hasPin}) => ({hasPin}));
+    const {hasPin} = await migrateLegacyPin(uid);
+    return {hasPin};
   });
 
   const setWithdrawalPin = callable(async (data, context) => {
@@ -459,8 +454,10 @@ module.exports = (admin) => {
         updated_at: admin.firestore.FieldValue.serverTimestamp(),
         last_admin_action_by: adminUid,
       };
-      if (nextStatus === "approved") update.approved_by = adminUid;
-      if (nextStatus === "approved") update.approved_at = admin.firestore.FieldValue.serverTimestamp();
+      if (nextStatus === "approved") {
+        update.approved_by = adminUid;
+        update.approved_at = admin.firestore.FieldValue.serverTimestamp();
+      }
       if (nextStatus === "rejected") {
         update.rejected_by = adminUid;
         update.rejected_at = admin.firestore.FieldValue.serverTimestamp();
