@@ -5,6 +5,7 @@ import '../verto_transfer/SendMoneyHomePage.dart';
 class TransferSuccessPage extends StatefulWidget {
   final String transactionId;
   final double sendAmount;
+  final double fee;
   final double convertedBeforeFee;
   final double receiveAmount;
   final double total;
@@ -18,6 +19,7 @@ class TransferSuccessPage extends StatefulWidget {
     super.key,
     required this.transactionId,
     required this.sendAmount,
+    required this.fee,
     required this.convertedBeforeFee,
     required this.receiveAmount,
     required this.total,
@@ -128,8 +130,8 @@ class _TransferSuccessPageState extends State<TransferSuccessPage>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.check_circle,
-                            color: Colors.green, size: 80),
+                        const Icon(Icons.schedule,
+                            color: Colors.orange, size: 80),
 
                         const SizedBox(height: 12),
 
@@ -188,8 +190,10 @@ const Text(
                             "${widget.sendAmount} ${widget.currency}"),
 
 
-                             _row("Full conversion",
-                            "${widget.convertedBeforeFee} ${widget.currency}"),
+                             _row("Transfer fee",
+                            "${widget.fee.toStringAsFixed(0)} ${widget.currency}"),
+                        _row("Full conversion",
+                            "${widget.convertedBeforeFee} ${widget.receiveCurrency}"),
 
 
                         _row("Recipient Gets",
