@@ -94,7 +94,7 @@ module.exports = (admin) => {
 
     // Hash outside the transaction, then confirm the legacy value has not changed.
     const salt = crypto.randomBytes(16).toString("hex");
-    const hash = await pinDigest(salt, legacyPin);
+    const hash = await scryptAsync(legacyPin, salt);
     return db.runTransaction(async (tx) => {
       const [currentUser, currentPin] = await Promise.all([
         tx.get(userRef),
@@ -286,11 +286,207 @@ module.exports = (admin) => {
     return result;
   });
 
+
+  // Verto is an in-app transfer request. The Super Admin handles the recipient payout manually.
+  // The wallet debit and the existing transactions document are committed atomically.
+  const createVertoTransfer = callable(async (data, context) => {
+    const uid = requireUser(context);
+    const pin = data && data.pin;
+    const requestId = data && data.requestId;
+    const amount = Number(data && data.amount);
+    const country = String(data && data.country || "").trim();
+    const countryCode = String(data && data.countryCode || "").trim().toUpperCase();
+    const payoutMethod = String(data && data.payoutMethod || "").trim().toLowerCase();
+    const recipientDetails = data && data.recipientDetails;
+
+    if (!validatePin(pin)) {
+      throw new HttpsError("invalid-argument", "A valid four-digit PIN is required.");
+    }
+    if (typeof requestId !== "string" || !/^[A-Za-z0-9_-]{16,100}$/.test(requestId)) {
+      throw new HttpsError("invalid-argument", "Invalid transfer request reference.");
+    }
+    if (!Number.isInteger(amount) || amount < 5000 || amount > 100000000) {
+      throw new HttpsError("invalid-argument", "Transfer amount must be between 5,000 and 100,000,000 XAF.");
+    }
+    if (!country || country.length > 100 || !/^[A-Z]{2}$/.test(countryCode) ||
+        !payoutMethod || payoutMethod.length > 40) {
+      throw new HttpsError("invalid-argument", "Destination details are invalid.");
+    }
+    if (!recipientDetails || typeof recipientDetails !== "object" ||
+        Array.isArray(recipientDetails)) {
+      throw new HttpsError("invalid-argument", "Recipient details are required.");
+    }
+    const recipientEntries = Object.entries(recipientDetails);
+    if (recipientEntries.length < 1 || recipientEntries.length > 10 ||
+        recipientEntries.some(([key, value]) =>
+          !String(key).trim() || String(key).length > 80 ||
+          typeof value !== "string" || !value.trim() || value.length > 200)) {
+      throw new HttpsError("invalid-argument", "Recipient details are incomplete or too long.");
+    }
+
+    const transferRef = db.collection("transactions").doc(requestId);
+    const previous = await transferRef.get();
+    if (previous.exists) {
+      if (previous.get("user_id") !== uid || previous.get("transfer_type") !== "verto") {
+        throw new HttpsError("already-exists", "This request reference is already in use.");
+      }
+      return {
+        transactionId: transferRef.id,
+        duplicateRequest: true,
+        sendAmount: Number(previous.get("send_amount") || amount),
+        fee: Number(previous.get("fee") || 0),
+        total: Number(previous.get("total") || amount),
+        fullConversion: Number(previous.get("full_conversion") || 0),
+        receiveAmount: Number(previous.get("receive_amount") || 0),
+        exchangeRate: Number(previous.get("exchange_rate") || 0),
+        receiveCurrency: String(previous.get("receive_currency") || ""),
+        status: String(previous.get("status") || "pending"),
+      };
+    }
+
+    // PIN verification is server-side, hashed, rate-limited and shared with the protected wallet flows.
+    await verifyPinAndUpdateAttempts(uid, pin);
+
+    const userRef = db.collection("users").doc(uid);
+    const feeRef = db.collection("fees").doc(FEE_DOC_ID);
+    const rateRef = db.collection("exchange_rates");
+    const payoutRef = db.collection("payout_methods").doc(countryCode);
+    const countryQuery = db.collection("countries").where("code", "==", countryCode).limit(1);
+    const kycQuery = db.collection("kyc_submissions")
+      .where("user_id", "==", uid)
+      .orderBy("timestamp", "desc")
+      .limit(1);
+
+    const result = await db.runTransaction(async (tx) => {
+      const [existing, userSnap, feeSnap, payoutSnap, countrySnap, kycSnap] =
+        await Promise.all([
+          tx.get(transferRef),
+          tx.get(userRef),
+          tx.get(feeRef),
+          tx.get(payoutRef),
+          tx.get(countryQuery),
+          tx.get(kycQuery),
+        ]);
+
+      if (existing.exists) {
+        if (existing.get("user_id") !== uid || existing.get("transfer_type") !== "verto") {
+          throw new HttpsError("already-exists", "This request reference is already in use.");
+        }
+        return {
+          transactionId: transferRef.id,
+          duplicateRequest: true,
+          sendAmount: Number(existing.get("send_amount") || amount),
+          fee: Number(existing.get("fee") || 0),
+          total: Number(existing.get("total") || amount),
+          fullConversion: Number(existing.get("full_conversion") || 0),
+          receiveAmount: Number(existing.get("receive_amount") || 0),
+          exchangeRate: Number(existing.get("exchange_rate") || 0),
+          receiveCurrency: String(existing.get("receive_currency") || ""),
+          status: String(existing.get("status") || "pending"),
+        };
+      }
+      if (!userSnap.exists) {
+        throw new HttpsError("failed-precondition", "User profile is missing.");
+      }
+      if (countrySnap.empty || countrySnap.docs[0].get("is_active") !== true ||
+          String(countrySnap.docs[0].get("name") || "").trim().toLowerCase() !== country.toLowerCase()) {
+        throw new HttpsError("failed-precondition", "This destination country is not available.");
+      }
+      if (!payoutSnap.exists || !Array.isArray(payoutSnap.get("methods")) ||
+          !payoutSnap.get("methods").includes(payoutMethod)) {
+        throw new HttpsError("failed-precondition", "This payout method is not available for the selected country.");
+      }
+
+      const countryCurrency = String(countrySnap.docs[0].get("currency") || "").trim().toUpperCase();
+      if (!countryCurrency) {
+        throw new HttpsError("failed-precondition", "Destination currency is not configured.");
+      }
+      const rateSnap = await tx.get(rateRef.doc(countryCurrency));
+      const rate = rateSnap.exists ? Number(rateSnap.get("rate")) : NaN;
+      if (!Number.isFinite(rate) || rate <= 0 || rate > 1000000) {
+        throw new HttpsError("failed-precondition", "The exchange rate is unavailable.");
+      }
+
+      const rawFee = feeSnap.exists ? feeSnap.get("money_transfer_fee") : null;
+      const feePercent = rawFee == null ? NaN : Number(rawFee);
+      if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent > 100) {
+        throw new HttpsError("failed-precondition", "The transfer fee configuration is unavailable.");
+      }
+
+      const latestKyc = kycSnap.empty ? "" :
+        String(kycSnap.docs[0].get("kycstatus") || "").toLowerCase();
+      const profileKyc = String(userSnap.get("kycstatus") || "").toLowerCase();
+      if ((latestKyc || profileKyc) !== "approved") {
+        throw new HttpsError("failed-precondition", "Your KYC must be approved before sending money.");
+      }
+
+      const balance = Number(userSnap.get("account_balance"));
+      if (!Number.isFinite(balance) || balance < amount) {
+        throw new HttpsError("failed-precondition", "Insufficient wallet balance.");
+      }
+
+      const roundDown2 = (value) => Math.floor((value + Number.EPSILON) * 100) / 100;
+      const fee = roundDown2(amount * feePercent / 100);
+      const fullConversion = roundDown2(amount * rate);
+      const receiveAmount = roundDown2((amount - fee) * rate);
+      if (!Number.isFinite(receiveAmount) || receiveAmount <= 0) {
+        throw new HttpsError("failed-precondition", "The calculated receive amount is invalid.");
+      }
+
+      const now = admin.firestore.FieldValue.serverTimestamp();
+      tx.create(transferRef, {
+        transactionId: requestId,
+        request_id: requestId,
+        transfer_type: "verto",
+        user_id: uid,
+        country: country,
+        country_code: countryCode,
+        payout_method: payoutMethod,
+        send_amount: amount,
+        full_conversion: fullConversion,
+        receive_amount: receiveAmount,
+        fee: fee,
+        fee_percent: feePercent,
+        total: amount,
+        exchange_rate: rate,
+        send_currency: "XAF",
+        receive_currency: countryCurrency,
+        recipient_details: Object.fromEntries(recipientEntries.map(([key, value]) =>
+          [String(key).trim(), String(value).trim()])),
+        status: "pending",
+        payment_status: "awaiting_manual_payout",
+        wallet_debited: true,
+        refunded: false,
+        failure_reason: null,
+        admin_note: "",
+        timestamp: now,
+        created_at: now,
+        updated_at: now,
+      });
+      tx.update(userRef, {account_balance: balance - amount});
+
+      return {
+        transactionId: requestId,
+        duplicateRequest: false,
+        sendAmount: amount,
+        fee: fee,
+        total: amount,
+        fullConversion: fullConversion,
+        receiveAmount: receiveAmount,
+        exchangeRate: rate,
+        receiveCurrency: countryCurrency,
+        status: "pending",
+      };
+    });
+    return result;
+  });
+
   const listAdminFinancialQueue = callable(async (data, context) => {
     requireAdmin(context);
-    const [wuPending, withdrawals] = await Promise.all([
+    const [wuPending, withdrawals, vertoTransfers] = await Promise.all([
       db.collection("west_union").where("type", "==", "receive").limit(200).get(),
       db.collection("withdrawals").where("status", "in", ["pending", "approved", "processing", "rejected", "failed"]).limit(100).get(),
+      db.collection("transactions").where("transfer_type", "==", "verto").limit(200).get(),
     ]);
     const wu = {docs: wuPending.docs.filter((doc) => {
       const status = String(doc.get("status") || "").toLowerCase();
@@ -324,9 +520,38 @@ module.exports = (admin) => {
         refunded: value.refunded === true,
       };
     };
+    const vertoQueue = vertoTransfers.docs
+      .filter((doc) => ["pending", "processing"].includes(String(doc.get("status") || "").toLowerCase()) ||
+        (String(doc.get("status") || "").toLowerCase() === "failed" && doc.get("refunded") !== true))
+      .sort((a, b) => {
+        const at = a.get("timestamp") && typeof a.get("timestamp").toMillis === "function" ? a.get("timestamp").toMillis() : 0;
+        const bt = b.get("timestamp") && typeof b.get("timestamp").toMillis === "function" ? b.get("timestamp").toMillis() : 0;
+        return bt - at;
+      }).slice(0, 50).map((doc) => {
+        const value = doc.data();
+        const timestamp = value.timestamp && typeof value.timestamp.toMillis === "function" ?
+          value.timestamp.toMillis() : null;
+        return {
+          id: doc.id,
+          user_id: value.user_id || "",
+          country: value.country || "",
+          payout_method: value.payout_method || "",
+          send_amount: Number(value.send_amount || 0),
+          fee: Number(value.fee || 0),
+          total: Number(value.total || 0),
+          receive_amount: Number(value.receive_amount || 0),
+          receive_currency: value.receive_currency || "",
+          send_currency: value.send_currency || "XAF",
+          recipient_details: value.recipient_details || {},
+          status: String(value.status || "pending").toLowerCase(),
+          timestamp: timestamp,
+          refunded: value.refunded === true,
+        };
+      });
     return {
       westernUnion: wu.docs.map(queueItem),
       withdrawals: withdrawalQueue.docs.map(queueItem),
+      vertoTransfers: vertoQueue,
     };
   });
 
@@ -499,12 +724,81 @@ module.exports = (admin) => {
     return {success: true};
   });
 
+
+  const adminUpdateVertoTransfer = callable(async (data, context) => {
+    const adminUid = requireAdmin(context);
+    const transactionId = String(data && data.transactionId || "").trim();
+    const nextStatus = String(data && data.status || "").trim().toLowerCase();
+    const adminNote = String(data && data.adminNote || "").trim().slice(0, 500);
+    if (!transactionId || !["processing", "success", "failed"].includes(nextStatus)) {
+      throw new HttpsError("invalid-argument", "Invalid Verto transaction update.");
+    }
+
+    const transferRef = db.collection("transactions").doc(transactionId);
+    await db.runTransaction(async (tx) => {
+      const transferSnap = await tx.get(transferRef);
+      if (!transferSnap.exists || transferSnap.get("transfer_type") !== "verto" ||
+          transferSnap.get("wallet_debited") !== true) {
+        throw new HttpsError("not-found", "Verto transfer request not found.");
+      }
+      const current = String(transferSnap.get("status") || "pending").toLowerCase();
+      if (current === nextStatus && (nextStatus !== "failed" || transferSnap.get("refunded") === true)) return;
+      const transitions = {
+        pending: ["processing", "success", "failed"],
+        processing: ["success", "failed"],
+      };
+      if (!(transitions[current] || []).includes(nextStatus)) {
+        throw new HttpsError("failed-precondition", "This Verto transaction can no longer be updated.");
+      }
+
+      const update = {
+        status: nextStatus,
+        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        processed_by: adminUid,
+        admin_note: adminNote,
+      };
+      if (nextStatus === "processing") {
+        update.payment_status = "processing";
+        update.processing_at = admin.firestore.FieldValue.serverTimestamp();
+      } else if (nextStatus === "success") {
+        update.payment_status = "paid";
+        update.paid_at = admin.firestore.FieldValue.serverTimestamp();
+        update.completed_at = admin.firestore.FieldValue.serverTimestamp();
+      } else {
+        if (transferSnap.get("refunded") === true) {
+          throw new HttpsError("already-exists", "This Verto transfer has already been refunded.");
+        }
+        const uid = String(transferSnap.get("user_id") || "");
+        const refundAmount = Number(transferSnap.get("total") || transferSnap.get("send_amount"));
+        if (!uid || !Number.isFinite(refundAmount) || refundAmount <= 0) {
+          throw new HttpsError("failed-precondition", "The Verto refund details are invalid.");
+        }
+        const userRef = db.collection("users").doc(uid);
+        const userSnap = await tx.get(userRef);
+        if (!userSnap.exists) throw new HttpsError("not-found", "Wallet owner was not found.");
+        const balance = Number(userSnap.get("account_balance"));
+        if (!Number.isFinite(balance)) {
+          throw new HttpsError("failed-precondition", "Wallet balance is invalid.");
+        }
+        tx.update(userRef, {account_balance: balance + refundAmount});
+        update.payment_status = "refunded";
+        update.refunded = true;
+        update.refunded_at = admin.firestore.FieldValue.serverTimestamp();
+        update.failure_reason = adminNote || "Rejected by administrator";
+      }
+      tx.update(transferRef, update);
+    });
+    return {success: true};
+  });
+
   return {
     migrateLegacyWithdrawalPin,
     getWithdrawalPinStatus,
     setWithdrawalPin,
     createWithdrawal,
+    createVertoTransfer,
     listAdminFinancialQueue,
+    adminUpdateVertoTransfer,
     adminVerifyWesternUnionReceive,
     adminProcessWithdrawal,
   };
