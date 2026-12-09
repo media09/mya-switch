@@ -754,12 +754,14 @@ module.exports = (admin) => {
         throw new HttpsError("not-found", "Verto transfer request not found.");
       }
       const current = String(transferSnap.get("status") || "pending").toLowerCase();
-      if (current === nextStatus && (nextStatus !== "failed" || transferSnap.get("refunded") === true)) return;
+      const refundReconciliation = current === "failed" && nextStatus === "failed" &&
+        transferSnap.get("refunded") !== true;
+      if (current === nextStatus && !refundReconciliation) return;
       const transitions = {
         pending: ["processing", "success", "failed"],
         processing: ["success", "failed"],
       };
-      if (!(transitions[current] || []).includes(nextStatus)) {
+      if (!refundReconciliation && !(transitions[current] || []).includes(nextStatus)) {
         throw new HttpsError("failed-precondition", "This Verto transaction can no longer be updated.");
       }
 
