@@ -168,7 +168,7 @@ Future<String?> _showPinDialog() async {
         ElevatedButton(
           onPressed: () {
             final value = pinController.text.trim();
-            if (!RegExp(r'^\d{4}.hasMatch(value)) {
+            if (!RegExp(r'^\d{4}$').hasMatch(value)) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text("Enter your 4-digit PIN")),
               );
