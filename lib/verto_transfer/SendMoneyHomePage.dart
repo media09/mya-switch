@@ -157,7 +157,7 @@ Future<void> _loadAppData() async {
     final parsedFee =
         double.tryParse(feeValue.toString());
 
-    if (parsedFee == null || parsedFee < 0 || parsedFee > 100) {
+    if (parsedFee == null || parsedFee < 0 || parsedFee >= 100) {
       throw Exception("invalid_fee");
     }
 
