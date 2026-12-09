@@ -22,8 +22,6 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
   List<String> verifiedNumbers = [];
   bool _loading = true;
   bool _verifying = false;
-  bool _otpPageOpened = false;
-  bool _autoVerified = false;
   String? _error;
 
   @override
@@ -76,8 +74,6 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
 
     setState(() {
       _verifying = true;
-      _otpPageOpened = false;
-      _autoVerified = false;
       _error = null;
     });
 
@@ -102,22 +98,8 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
 
       await FirebaseAuth.instance.verifyPhoneNumber(
         phoneNumber: fullPhone,
-        verificationCompleted: (credential) async {
-          if (_otpPageOpened || _autoVerified) return;
-          _autoVerified = true;
-          try {
-            final activeUser = _auth.currentUser;
-            if (activeUser == null) return;
-            await activeUser.updatePhoneNumber(credential);
-            final userDoc = _firestore.collection('users').doc(activeUser.uid);
-            await userDoc.set({'verifiedPhones': FieldValue.arrayUnion([fullPhone])}, SetOptions(merge: true));
-            if (verifiedNumbers.isEmpty) await userDoc.set({'phone': fullPhone}, SetOptions(merge: true));
-            if (mounted) await _loadUserPhones();
-          } on FirebaseAuthException catch (e) {
-            _autoVerified = false;
-            if (mounted) setState(() { _error = e.message ?? 'verification_failed'.tr(); _verifying = false; });
-          }
-        },
+        verificationCompleted: (credential) {},
+
         verificationFailed: (e) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
@@ -126,8 +108,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
           setState(() => _verifying = false);
         },
         codeSent: (verificationId, resendToken) {
-          if (!mounted || _autoVerified) return;
-          _otpPageOpened = true;
+          if (!mounted) return;
           setState(() => _verifying = false);
 
           Navigator.push(
