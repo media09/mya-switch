@@ -33,6 +33,7 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage>
   late Map<String, String> data; // editable copy
   late File frontImage, backImage, selfieVideo;
   final _fs = FirebaseService();
+  bool _isSubmitting = false;
 
   @override
   void initState() {
@@ -105,9 +106,13 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage>
   }
 
   Future<void> _submit() async {
-    showDialog(
+    if (_isSubmitting) return;
+    setState(() => _isSubmitting = true);
+
+    showDialog<void>(
       context: context,
       barrierDismissible: false,
+      useRootNavigator: true,
       builder: (_) => const Center(child: CircularProgressIndicator()),
     );
 
@@ -119,35 +124,38 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage>
         selfieVideo: selfieVideo,
       );
 
-      if (mounted) {
-        Navigator.pop(context); // close loader
-        await showDialog(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(tr('success')),
-            content: Text(tr('kyc_success')),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const HomeController(initialIndex: 2),
-                  ),
-                  (_) => false,
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Text(tr('success')),
+          content: Text(tr('kyc_success')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const HomeController(initialIndex: 2),
                 ),
-                child: Text(tr('go_home')),
+                (_) => false,
               ),
-            ],
-          ),
-        );
-      }
+              child: Text(tr('go_home')),
+            ),
+          ],
+        ),
+      );
     } catch (e) {
       if (mounted) {
-        Navigator.pop(context);
+        Navigator.of(context, rootNavigator: true).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('${tr('submission_failed')}: $e')),
         );
       }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
@@ -244,11 +252,13 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage>
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: green,
+                foregroundColor: Colors.black,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),
               icon: const Icon(Icons.cloud_upload),
-              label: Text(tr('submit_all')),
-              onPressed: _submit,
+              label: Text(_isSubmitting ? tr('loading') : tr('submit_all')),
+              onPressed: _isSubmitting ? null : _submit,
             ),
           ),
         ],
