@@ -324,9 +324,15 @@ module.exports = (admin) => {
     }
 
     const transferRef = db.collection("transactions").doc(requestId);
+    const matchesRequest = (snapshot) =>
+      Number(snapshot.get("send_amount")) === amount &&
+      String(snapshot.get("country") || "") === country &&
+      String(snapshot.get("payout_method") || "").toLowerCase() === payoutMethod &&
+      JSON.stringify(snapshot.get("recipient_details") || {}) === JSON.stringify(recipientDetails);
     const previous = await transferRef.get();
     if (previous.exists) {
-      if (previous.get("user_id") !== uid || previous.get("transfer_type") !== "verto") {
+      if (previous.get("user_id") !== uid || previous.get("transfer_type") !== "verto" ||
+          !matchesRequest(previous)) {
         throw new HttpsError("already-exists", "This request reference is already in use.");
       }
       return {
@@ -366,7 +372,8 @@ module.exports = (admin) => {
         ]);
 
       if (existing.exists) {
-        if (existing.get("user_id") !== uid || existing.get("transfer_type") !== "verto") {
+        if (existing.get("user_id") !== uid || existing.get("transfer_type") !== "verto" ||
+            !matchesRequest(existing)) {
           throw new HttpsError("already-exists", "This request reference is already in use.");
         }
         return {
@@ -393,8 +400,10 @@ module.exports = (admin) => {
         throw new HttpsError("failed-precondition", "Destination country configuration is invalid.");
       }
       const payoutSnap = await tx.get(db.collection("payout_methods").doc(countryCode));
-      if (!payoutSnap.exists || !Array.isArray(payoutSnap.get("methods")) ||
-          !payoutSnap.get("methods").includes(payoutMethod)) {
+      const configuredMethods = payoutSnap.exists && Array.isArray(payoutSnap.get("methods"))
+        ? payoutSnap.get("methods").map((method) => String(method).toLowerCase())
+        : [];
+      if (!configuredMethods.includes(payoutMethod)) {
         throw new HttpsError("failed-precondition", "This payout method is not available for the selected country.");
       }
 
