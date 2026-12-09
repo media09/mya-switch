@@ -324,11 +324,14 @@ module.exports = (admin) => {
     }
 
     const transferRef = db.collection("transactions").doc(requestId);
+    const canonicalDetails = (details) => JSON.stringify(
+      Object.fromEntries(Object.entries(details || {}).sort(([a], [b]) => a.localeCompare(b)))
+    );
     const matchesRequest = (snapshot) =>
       Number(snapshot.get("send_amount")) === amount &&
       String(snapshot.get("country") || "") === country &&
       String(snapshot.get("payout_method") || "").toLowerCase() === payoutMethod &&
-      JSON.stringify(snapshot.get("recipient_details") || {}) === JSON.stringify(recipientDetails);
+      canonicalDetails(snapshot.get("recipient_details")) === canonicalDetails(recipientDetails);
     const previous = await transferRef.get();
     if (previous.exists) {
       if (previous.get("user_id") !== uid || previous.get("transfer_type") !== "verto" ||
