@@ -110,7 +110,7 @@ Future<void> _secureAccessCheck() async {
       return feeDouble / 100.0; // Convert percentage to decimal
     }
   }
-  return 0.02; // Fallback to 5% if not found
+  return 0.02; // Preserve the existing 2% fallback
 }
 
 
@@ -252,6 +252,10 @@ void _detectCarrier(String number) {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          Text(
+                            "${'wallet_credit_amount'.tr()}: ${double.tryParse(amountController.text)?.toStringAsFixed(0) ?? '0'} XAF",
+                            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                          ),
                           Text(
                             "${'fee'.tr()}: ${fee.toStringAsFixed(0)} XAF",
                             style: const TextStyle(color: Colors.orangeAccent, fontSize: 14),
