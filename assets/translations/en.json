@@ -427,7 +427,7 @@
   "card_number": "Card ID",
   "cardholder_name": "Cardholder Name",
   "amount_xaf": "Amount (XAF)",
-  "send_to_card": "RECHARGE WITH WALLET",
+  "send_to_card": "SEND TO CARD",
   "processing_transaction": "Transaction Processing...\n\nPlease dial *126# and enter your PIN to validate.",
   "transfer_failed": "Transfer Failed ❌",
   "login_required": "You must be logged in to use this feature.",
@@ -639,7 +639,7 @@
   "confirm_same_number_msg": "Sender and receiver are the same. Do you want to continue?",
   "cancel_btn": "Cancel",
   "yes_proceed_btn": "Yes, proceed",
-  "fund_transaction_processing1": "Processing wallet debit...",
+  "fund_transaction_processing1": "Transaction Processing",
   "terms_and_conditions_title": "Terms and Conditions",
   "terms_and_conditions_heading": "Terms and Conditions of Use",
   "terms_last_updated": "Last updated: July 10, 2025",
@@ -750,5 +750,7 @@
   "prepaid_request_failed_title": "Recharge not submitted",
   "prepaid_request_failed": "We couldn't submit your prepaid card recharge request. Your wallet was not debited. Please try again.",
   "wallet_debit_processing": "Debiting your MYA Switch wallet and submitting the recharge request...",
-  "prepaid_history_load_failed": "Your transaction history could not be loaded. Please try again."
+  "prepaid_history_load_failed": "Your transaction history could not be loaded. Please try again.",
+  "prepaid_recharge_button": "RECHARGE WITH WALLET",
+  "mtn_momo_legacy": "MTN MoMo (legacy payment)"
 }
