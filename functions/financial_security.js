@@ -295,7 +295,7 @@ module.exports = (admin) => {
     const requestId = data && data.requestId;
     const amount = Number(data && data.amount);
     const country = String(data && data.country || "").trim();
-    const payoutMethod = String(data && data.payoutMethod || "").trim().toLowerCase().replace(/\\s+/g, "_");
+    const payoutMethod = String(data && data.payoutMethod || "").trim().toLowerCase().replace(/\s+/g, "_");
     const recipientDetails = data && data.recipientDetails;
 
     if (!validatePin(pin)) {
@@ -401,7 +401,7 @@ module.exports = (admin) => {
       }
       const payoutSnap = await tx.get(db.collection("payout_methods").doc(countryCode));
       const configuredMethods = payoutSnap.exists && Array.isArray(payoutSnap.get("methods"))
-        ? payoutSnap.get("methods").map((method) => String(method).trim().toLowerCase().replace(/\\s+/g, "_"))
+        ? payoutSnap.get("methods").map((method) => String(method).trim().toLowerCase().replace(/\s+/g, "_"))
         : [];
       if (!configuredMethods.includes(payoutMethod)) {
         throw new HttpsError("failed-precondition", "This payout method is not available for the selected country.");
