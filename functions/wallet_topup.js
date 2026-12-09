@@ -265,7 +265,6 @@ module.exports = (admin) => {
       return {requestId: requestId, status: "PENDING"};
     }
 
-    const responseBody = await response.text().catch(() => "");
     if (response.status >= 500 || response.status === 408) {
       await transactionRef.set({
         status: "PENDING",
