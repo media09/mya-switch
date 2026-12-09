@@ -8,7 +8,11 @@ class FirebaseService {
   final FirebaseStorage _storage = FirebaseStorage.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  Future<void> _uploadWithRetry(Reference reference, File file) async {
+  Future<void> _uploadWithRetry(
+    Reference reference,
+    File file,
+    void Function(int bytesTransferred) onProgress,
+  ) async {
     const retryableCodes = {
       'unknown',
       'retry-limit-exceeded',
@@ -16,8 +20,17 @@ class FirebaseService {
     };
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
-        await reference.putFile(file);
-        return;
+        final task = reference.putFile(file);
+        final subscription = task.snapshotEvents.listen(
+          (snapshot) => onProgress(snapshot.bytesTransferred),
+          onError: (_) {},
+        );
+        try {
+          await task;
+          return;
+        } finally {
+          await subscription.cancel();
+        }
       } on FirebaseException catch (error) {
         if (!retryableCodes.contains(error.code) || attempt == 2) rethrow;
         await Future.delayed(Duration(milliseconds: 500 * (1 << attempt)));
@@ -30,6 +43,7 @@ class FirebaseService {
     required File frontImage,
     required File backImage,
     required File selfieVideo,
+    void Function(double progress)? onProgress,
   }) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
@@ -42,14 +56,26 @@ class FirebaseService {
     final videoRef = _storage.ref().child('kyc_videos/${timestamp}_video.mp4');
     final uploadedRefs = <Reference>[];
 
+    final files = [frontImage, backImage, selfieVideo];
+    final fileSizes = await Future.wait(files.map((file) => file.length()));
+    final totalBytes = fileSizes.fold<int>(0, (sum, size) => sum + size);
+    final transferred = List<int>.filled(files.length, 0);
+    void reportProgress(int index, int bytes) {
+      transferred[index] = bytes;
+      if (totalBytes > 0) {
+        final completed = transferred.fold<int>(0, (sum, value) => sum + value);
+        onProgress?.call((completed / totalBytes).clamp(0.0, 1.0));
+      }
+    }
+
     List<String> urls;
     try {
       // Upload the three independent files concurrently to reduce waiting time.
       uploadedRefs.addAll([frontRef, backRef, videoRef]);
       await Future.wait([
-        _uploadWithRetry(frontRef, frontImage),
-        _uploadWithRetry(backRef, backImage),
-        _uploadWithRetry(videoRef, selfieVideo),
+        _uploadWithRetry(frontRef, frontImage, (bytes) => reportProgress(0, bytes)),
+        _uploadWithRetry(backRef, backImage, (bytes) => reportProgress(1, bytes)),
+        _uploadWithRetry(videoRef, selfieVideo, (bytes) => reportProgress(2, bytes)),
       ]);
       urls = await Future.wait([
         frontRef.getDownloadURL(),
