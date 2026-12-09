@@ -32,28 +32,25 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
 
   Future<void> _loadUserPhones() async {
     final user = _auth.currentUser;
-    if (user == null) return;
-
-    final userDoc = await _firestore.collection('users').doc(user.uid).get();
-    if (!mounted) return;
-
-    if (userDoc.exists) {
-      final data = userDoc.data()!;
-      final phones = List<String>.from(data['verifiedPhones'] ?? []);
-      final unverifiedPhone = data['phone'] ?? '';
-
+    if (user == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    try {
+      final userDoc = await _firestore.collection('users').doc(user.uid).get();
+      final data = userDoc.data() ?? <String, dynamic>{};
+      final phones = List<String>.from(data['verifiedPhones'] ?? const []);
+      final unverifiedPhone = (data['phone'] ?? '').toString();
+      if (!mounted) return;
       setState(() {
         verifiedNumbers = phones;
         _loading = false;
-
-        // Pre-fill input if no verified phones
-        if (phones.isEmpty && unverifiedPhone.isNotEmpty) {
+        if (phones.isEmpty && unverifiedPhone.isNotEmpty && _phoneController.text.isEmpty) {
           if (unverifiedPhone.startsWith('+')) {
             final country = Country.tryParse(unverifiedPhone);
             if (country != null) {
               _selectedCountry = country;
-              final withoutCode = unverifiedPhone.replaceFirst('+${country.phoneCode}', '');
-              _phoneController.text = withoutCode;
+              _phoneController.text = unverifiedPhone.replaceFirst('+\${country.phoneCode}', '');
             } else {
               _phoneController.text = unverifiedPhone;
             }
@@ -62,11 +59,10 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
           }
         }
       });
-    } else {
-      setState(() => _loading = false);
+    } catch (_) {
+      if (mounted) setState(() { _loading = false; _error = 'something_went_wrong'.tr(); });
     }
   }
-
   Future<void> _checkAndSendCode() async {
     final rawPhone = _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
     final fullPhone = '+${_selectedCountry.phoneCode}$rawPhone';
