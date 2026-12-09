@@ -501,8 +501,10 @@ Widget _buildDirectionArrow() {
               height: 300,
               decoration: BoxDecoration(
                 color: Colors.black,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.orange.withOpacity(0.35)),
               ),
+              clipBehavior: Clip.antiAlias,
               child: _controller != null
                   ? FutureBuilder(
                       future: _initController,
@@ -528,11 +530,6 @@ else
 ),
 
 
-                                Container(
-                                  color: _faceDetected
-                                      ? Colors.black.withOpacity(0.25)
-                                      : Colors.black.withOpacity(0.55),
-                                ),
                                 SizedBox(
                                   width: 220,
                                   height: 220,
