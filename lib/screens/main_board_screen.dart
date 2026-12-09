@@ -42,6 +42,7 @@ void initState() {
   super.initState();
   _secureAccessCheck();
   _fetchAccountBalance();
+  unawaited(_reconcilePendingWalletTopUps());
   final uid = FirebaseAuth.instance.currentUser?.uid;
   if (uid != null) {
     _balanceSubscription = FirebaseFirestore.instance.collection('users').doc(uid).snapshots().listen((snapshot) {
@@ -325,6 +326,78 @@ void _detectCarrier(String number) {
 
 
   /* ─────────────────────────  PAYMENT CORE  ───────────────────────── */
+Future<void> _reconcilePendingWalletTopUps() async {
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  if (uid == null) return;
+  try {
+    final pending = await FirebaseFirestore.instance
+        .collection('fund_transactions')
+        .where('user_id', isEqualTo: uid)
+        .limit(20)
+        .get();
+    final functions = FirebaseFunctions.instance;
+    for (final transaction in pending.docs) {
+      final status = (transaction.data()['status'] ?? '')
+          .toString()
+          .toUpperCase();
+      if (status != 'PENDING' && status != 'INITIATING') continue;
+      try {
+        await functions
+            .httpsCallable('checkWalletTopUp')
+            .call({'requestId': transaction.id});
+      } catch (error) {
+        debugPrint('Pending wallet top-up reconciliation deferred: $error');
+      }
+    }
+  } catch (error) {
+    debugPrint('Could not load pending wallet top-ups: $error');
+  }
+}
+
+Future<void> _refreshWalletTopUp(String requestId) async {
+  _showLoadingDialog();
+  var loadingDialogOpen = true;
+  void closeLoadingDialog() {
+    if (loadingDialogOpen && mounted) {
+      loadingDialogOpen = false;
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+  }
+
+  try {
+    final result = await FirebaseFunctions.instance
+        .httpsCallable('checkWalletTopUp')
+        .call({'requestId': requestId});
+    final status = String((result.data as Map)['status'] ?? 'PENDING')
+        .toUpperCase();
+    closeLoadingDialog();
+    if (!mounted) return;
+    if (status == 'SUCCESSFUL') {
+      await _fetchAccountBalance();
+      _showResultDialog(success: true, message: 'funding_successful'.tr());
+    } else if (status == 'FAILED') {
+      _showResultDialog(success: false, message: 'wallet_topup_failed'.tr());
+    } else {
+      _showPendingTopUpDialog(requestId);
+    }
+  } catch (error) {
+    closeLoadingDialog();
+    if (!mounted) return;
+    _showPendingTopUpDialog(requestId);
+  }
+}
+
+void _showPendingTopUpDialog(String requestId) {
+  showAnimatedFeedbackDialog(
+    context: context,
+    success: false,
+    title: 'wallet_topup_pending_title'.tr(),
+    message: 'wallet_topup_pending'.tr(),
+    buttonLabel: 'wallet_topup_check_again'.tr(),
+    onAction: () => unawaited(_refreshWalletTopUp(requestId)),
+  );
+}
+
 Future<void> _processMoMoPayment(String number, double amount) async {
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) {
@@ -386,10 +459,7 @@ Future<void> _processMoMoPayment(String number, double amount) async {
         message: 'wallet_topup_failed'.tr(),
       );
     } else {
-      _showResultDialog(
-        success: false,
-        message: 'wallet_topup_pending'.tr(),
-      );
+      _showPendingTopUpDialog(requestId);
     }
   } on FirebaseFunctionsException catch (error) {
     closeLoadingDialog();
