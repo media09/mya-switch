@@ -42,6 +42,12 @@ class TransCard extends StatelessWidget {
     final fee = (tx['fee'] as num?)?.toDouble() ?? 0;
     final total = (tx['total'] as num?)?.toDouble() ?? amount + fee;
     final isMastercard = card == 'Access Prepaid Mastercard';
+    final rawPaymentMethod = (tx['payment_method'] ?? 'fund_account').toString();
+    final paymentMethod = rawPaymentMethod == 'fund_account'
+        ? tr('wallet_payment_source')
+        : rawPaymentMethod == 'mtn_momo'
+            ? tr('mtn_momo_legacy')
+            : rawPaymentMethod;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -88,7 +94,7 @@ class TransCard extends StatelessWidget {
             _detailRow('card'.tr(), card),
             _detailRow('transaction_id'.tr(), (tx['transactionId'] ?? '-').toString()),
             _detailRow('cardholder_name'.tr(), (tx['cardHolder'] ?? '-').toString()),
-            _detailRow('payment_method'.tr(), tr('wallet_payment_source')),
+            _detailRow('payment_method'.tr(), paymentMethod),
             _detailRow('amount'.tr(), '${amount.toStringAsFixed(0)} XAF'),
             _detailRow('fee'.tr(), '${fee.toStringAsFixed(0)} XAF'),
             const Divider(color: Colors.white12),
