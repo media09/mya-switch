@@ -15,6 +15,7 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
   String? _error;
   List<Map<String, dynamic>> _westernUnion = [];
   List<Map<String, dynamic>> _withdrawals = [];
+  List<Map<String, dynamic>> _vertoTransfers = [];
 
   @override
   void initState() {
@@ -32,6 +33,8 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
         _westernUnion = (data['westernUnion'] as List? ?? [])
             .map((item) => Map<String, dynamic>.from(item as Map)).toList();
         _withdrawals = (data['withdrawals'] as List? ?? [])
+            .map((item) => Map<String, dynamic>.from(item as Map)).toList();
+        _vertoTransfers = (data['vertoTransfers'] as List? ?? [])
             .map((item) => Map<String, dynamic>.from(item as Map)).toList();
         _loading = false;
       });
@@ -128,6 +131,78 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
         'adminNote': reason,
       });
     });
+  }
+
+  Future<void> _vertoAction(Map<String, dynamic> tx, String status) async {
+    String note = '';
+    if (status == 'failed') {
+      final value = await _askValue('Reject transfer', 'Enter the rejection reason');
+      if (value == null) return;
+      note = value;
+    } else {
+      final value = await _askValue(
+        status == 'success' ? 'Confirm manual payout' : 'Admin note (optional)',
+        status == 'success'
+            ? 'Confirm that the recipient has received the funds'
+            : 'Optional processing note',
+        required: false,
+      );
+      if (value == null) return;
+      note = value;
+    }
+    await _perform(() async {
+      await _functions.httpsCallable('adminUpdateVertoTransfer').call({
+        'transactionId': tx['id'],
+        'status': status,
+        'adminNote': note,
+      });
+    });
+  }
+
+  Widget _vertoCard(Map<String, dynamic> tx) {
+    final details = tx['recipient_details'] is Map
+        ? Map<String, dynamic>.from(tx['recipient_details'] as Map)
+        : <String, dynamic>{};
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Verto transfer · ${tx['id']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text('Recipient: ${details.values.isEmpty ? '-' : details.values.first}'),
+            Text('Destination: ${tx['country']} · ${tx['payout_method']}'),
+            Text('Sent: ${tx['send_amount']} ${tx['send_currency']} · Fee: ${tx['fee']} ${tx['send_currency']}'),
+            Text('Recipient gets: ${tx['receive_amount']} ${tx['receive_currency']}'),
+            Text('Wallet debit: ${tx['total']} ${tx['send_currency']}'),
+            Text('User: ${tx['user_id']} · Status: ${tx['status']}'),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 4, children: [
+              if (tx['status'] == 'pending')
+                OutlinedButton(
+                  onPressed: _busy ? null : () => _vertoAction(tx, 'processing'),
+                  child: const Text('Mark processing'),
+                ),
+              if (tx['status'] == 'pending' || tx['status'] == 'processing')
+                ElevatedButton(
+                  onPressed: _busy ? null : () => _vertoAction(tx, 'success'),
+                  child: const Text('Mark paid'),
+                ),
+              if (tx['status'] == 'pending' || tx['status'] == 'processing')
+                OutlinedButton(
+                  onPressed: _busy ? null : () => _vertoAction(tx, 'failed'),
+                  child: const Text('Reject & refund'),
+                ),
+            ]),
+            const Text(
+              'The Super Admin performs the payout outside the app, then records the result here. Rejection refunds the wallet once.',
+              style: TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _withdrawAction(Map<String, dynamic> tx, String status) async {
@@ -265,6 +340,11 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
                           const Padding(padding: EdgeInsets.all(16), child: Text('No pending receive requests.'))
                         else
                           ..._westernUnion.map(_westernUnionCard),
+                        _sectionTitle('Verto transfers · Manual payout', _vertoTransfers.length),
+                        if (_vertoTransfers.isEmpty)
+                          const Padding(padding: EdgeInsets.all(16), child: Text('No pending Verto transfers.'))
+                        else
+                          ..._vertoTransfers.map(_vertoCard),
                         _sectionTitle('Withdrawals', _withdrawals.length),
                         if (_withdrawals.isEmpty)
                           const Padding(padding: EdgeInsets.all(16), child: Text('No pending withdrawals.'))
