@@ -756,5 +756,6 @@
   "wallet_topup_pending_title": "Payment confirmation pending",
   "wallet_topup_pending": "MTN has not confirmed this payment yet. Do not start another top-up for the same payment. Your request is saved; check its status again shortly.",
   "wallet_topup_failed": "MTN did not confirm this payment. Your wallet has not been credited.",
-  "wallet_topup_check_again": "Check status again"
+  "wallet_topup_check_again": "Check status again",
+  "wallet_credit_amount": "Amount credited to wallet"
 }
