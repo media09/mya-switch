@@ -6,6 +6,8 @@ class TransferSuccessPage extends StatefulWidget {
   final String transactionId;
   final double sendAmount;
   final double fee;
+  final String status;
+  final bool refunded;
   final double convertedBeforeFee;
   final double receiveAmount;
   final double total;
@@ -20,6 +22,8 @@ class TransferSuccessPage extends StatefulWidget {
     required this.transactionId,
     required this.sendAmount,
     required this.fee,
+    this.status = 'pending',
+    this.refunded = false,
     required this.convertedBeforeFee,
     required this.receiveAmount,
     required this.total,
@@ -112,6 +116,16 @@ class _TransferSuccessPageState extends State<TransferSuccessPage>
   @override
   Widget build(BuildContext context) {
     final dark = const Color(0xFF0F0F10);
+    final completed = widget.status == 'success';
+    final failed = widget.status == 'failed';
+    final title = failed ? 'Transfer Rejected' : completed ? 'Transfer Completed' : widget.status == 'processing' ? 'Transfer Processing' : 'Transfer Request Submitted';
+    final message = failed
+        ? (widget.refunded ? 'This request was rejected and your wallet refund has been processed.' : 'This request was rejected. Please contact support about the wallet balance.')
+        : completed
+            ? 'The Super Admin has confirmed that the recipient payout is complete.'
+            : widget.status == 'processing'
+                ? 'The Super Admin is handling the recipient payout manually.'
+                : 'Your wallet has been debited and your request is pending. The Super Admin will handle the recipient payout manually.';
 
     return Scaffold(
       backgroundColor: dark,
@@ -134,14 +148,18 @@ class _TransferSuccessPageState extends State<TransferSuccessPage>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.schedule,
-                            color: Colors.orange, size: 80),
+                        Icon(
+                          failed ? Icons.error_outline : completed ? Icons.check_circle : Icons.schedule,
+                          color: failed ? Colors.redAccent : completed ? Colors.green : Colors.orange,
+                          size: 80,
+                        ),
 
                         const SizedBox(height: 12),
 
-                        const Text(
-                          "Transfer Request Submitted",
-                          style: TextStyle(
+                        Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
@@ -150,11 +168,10 @@ class _TransferSuccessPageState extends State<TransferSuccessPage>
 
                         const SizedBox(height: 10),
 
-const Text(
-  "Your wallet has been debited and your request is now pending. "
-  "The Super Admin will handle the recipient payout manually.",
+Text(
+  message,
   textAlign: TextAlign.center,
-  style: TextStyle(
+  style: const TextStyle(
     color: Colors.white70,
     fontSize: 14,
     height: 1.5,
@@ -203,10 +220,12 @@ const Text(
                         _row("Recipient Gets",
                             "${widget.receiveAmount} ${widget.receiveCurrency}", highlight: true),
 
-                        _row("Wallet Debited",
+                        _row(failed ? "Original wallet debit" : "Wallet Debited",
                             "${widget.total} ${widget.currency}",
                             highlight: true),
-                        _row("Status", "PENDING", highlight: true),
+                        _row("Status", widget.status.toUpperCase(), highlight: true),
+                        if (widget.refunded)
+                          _row("Wallet refund", "Processed", highlight: true),
 
                         const Divider(
                             color: Colors.white24, height: 30),
