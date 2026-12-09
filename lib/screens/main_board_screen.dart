@@ -1,11 +1,9 @@
-import 'dart:convert';
 import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'login.dart';
@@ -398,6 +396,30 @@ void _showPendingTopUpDialog(String requestId) {
   );
 }
 
+Future<void> _resolveWalletTopUpAfterStartError(
+    String requestId, String fallbackMessage) async {
+  try {
+    final result = await FirebaseFunctions.instance
+        .httpsCallable('checkWalletTopUp')
+        .call({'requestId': requestId});
+    final status = String((result.data as Map)['status'] ?? 'PENDING')
+        .toUpperCase();
+    if (!mounted) return;
+    if (status == 'SUCCESSFUL') {
+      await _fetchAccountBalance();
+      _showResultDialog(success: true, message: 'funding_successful'.tr());
+    } else if (status == 'FAILED') {
+      _showResultDialog(success: false, message: 'wallet_topup_failed'.tr());
+    } else {
+      _showPendingTopUpDialog(requestId);
+    }
+  } catch (_) {
+    if (mounted) {
+      _showResultDialog(success: false, message: fallbackMessage);
+    }
+  }
+}
+
 Future<void> _processMoMoPayment(String number, double amount) async {
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) {
@@ -467,14 +489,14 @@ Future<void> _processMoMoPayment(String number, double amount) async {
     final message = error.message?.trim().isNotEmpty == true
         ? error.message!
         : 'service_unavailable_msg'.tr();
-    _showResultDialog(success: false, message: message);
+    await _resolveWalletTopUpAfterStartError(requestId, message);
   } catch (error) {
     closeLoadingDialog();
     if (!mounted) return;
     debugPrint('Wallet top-up error: $error');
-    _showResultDialog(
-      success: false,
-      message: 'service_unavailable_msg'.tr(),
+    await _resolveWalletTopUpAfterStartError(
+      requestId,
+      'service_unavailable_msg'.tr(),
     );
   }
 }
