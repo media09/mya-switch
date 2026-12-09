@@ -29,7 +29,7 @@ double? moneyTransferFee;
 bool isFetchingFee = true;
 
   String balanceCurrency = 'XAF';
-  String liveRate = '1 XAF → 0.0016 USD';
+  String liveRate = 'Select a destination to view its current rate';
   String get rateSubtitle =>
     moneyTransferFee == null
         ? 'Loading transfer fee...'
@@ -66,7 +66,10 @@ bool isLoadingRecipients = true;
   }
 
   Future<void> _checkKycStatus() async {
-  if (user == null) return;
+  if (user == null) {
+    if (mounted) setState(() => isCheckingKyc = false);
+    return;
+  }
 
   try {
     final snapshot = await FirebaseFirestore.instance
@@ -152,11 +155,12 @@ Future<void> _loadAppData() async {
     final parsedFee =
         double.tryParse(feeValue.toString());
 
-    if (parsedFee == null || parsedFee <= 0) {
+    if (parsedFee == null || parsedFee < 0 || parsedFee > 100) {
       throw Exception("invalid_fee");
     }
 
     moneyTransferFee = parsedFee;
+    liveRate = 'Rates are calculated for each destination';
 
   } catch (e) {
     print("🔥 LOAD ERROR: $e");
@@ -165,6 +169,7 @@ Future<void> _loadAppData() async {
     moneyTransferFee = null;
   }
 
+  if (!mounted) return;
   setState(() {
     isLoadingData = false;
     isFetchingFee = false;
@@ -180,7 +185,10 @@ Future<void> _loadAppData() async {
   }
 
 Future<void> _loadRecentRecipients() async {
-  if (user == null) return;
+  if (user == null) {
+    if (mounted) setState(() => isLoadingRecipients = false);
+    return;
+  }
 
   try {
     final snapshot = await FirebaseFirestore.instance
