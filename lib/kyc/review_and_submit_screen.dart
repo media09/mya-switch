@@ -33,6 +33,7 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage> {
   late File frontImage, backImage, selfieVideo;
   final _fs = FirebaseService();
   bool _isSubmitting = false;
+  final ValueNotifier<double> _uploadProgress = ValueNotifier<double>(0);
 
   @override
   void initState() {
@@ -56,6 +57,7 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage> {
 
   @override
   void dispose() {
+    _uploadProgress.dispose();
     super.dispose();
   }
 
@@ -108,12 +110,35 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage> {
   Future<void> _submit() async {
     if (_isSubmitting) return;
     setState(() => _isSubmitting = true);
+    _uploadProgress.value = 0;
 
     showDialog<void>(
       context: context,
       barrierDismissible: false,
       useRootNavigator: true,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
+      builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        content: ValueListenableBuilder<double>(
+          valueListenable: _uploadProgress,
+          builder: (context, progress, child) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 8),
+              const CircularProgressIndicator(color: Colors.orange),
+              const SizedBox(height: 18),
+              LinearProgressIndicator(
+                value: progress == 0 ? null : progress,
+                minHeight: 6,
+                borderRadius: BorderRadius.circular(8),
+                backgroundColor: Colors.black12,
+                valueColor: const AlwaysStoppedAnimation<Color>(Colors.orange),
+              ),
+              const SizedBox(height: 10),
+              Text('${(progress * 100).round()}%'),
+            ],
+          ),
+        ),
+      ),
     );
 
     try {
@@ -122,6 +147,7 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage> {
         frontImage: frontImage,
         backImage: backImage,
         selfieVideo: selfieVideo,
+        onProgress: (progress) => _uploadProgress.value = progress,
       );
 
       if (!mounted) return;
