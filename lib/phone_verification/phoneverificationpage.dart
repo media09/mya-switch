@@ -22,6 +22,8 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
   List<String> verifiedNumbers = [];
   bool _loading = true;
   bool _verifying = false;
+  bool _otpPageOpened = false;
+  bool _autoVerified = false;
   String? _error;
 
   @override
@@ -74,6 +76,8 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
 
     setState(() {
       _verifying = true;
+      _otpPageOpened = false;
+      _autoVerified = false;
       _error = null;
     });
 
@@ -99,6 +103,8 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
       await FirebaseAuth.instance.verifyPhoneNumber(
         phoneNumber: fullPhone,
         verificationCompleted: (credential) async {
+          if (_otpPageOpened || _autoVerified) return;
+          _autoVerified = true;
           try {
             final activeUser = _auth.currentUser;
             if (activeUser == null) return;
@@ -119,7 +125,8 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
           setState(() => _verifying = false);
         },
         codeSent: (verificationId, resendToken) {
-          if (!mounted) return;
+          if (!mounted || _autoVerified) return;
+          _otpPageOpened = true;
           setState(() => _verifying = false);
 
           Navigator.push(
