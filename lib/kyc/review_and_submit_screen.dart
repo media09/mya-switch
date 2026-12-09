@@ -28,8 +28,7 @@ class ReviewAndSubmitPage extends StatefulWidget {
   State<ReviewAndSubmitPage> createState() => _ReviewAndSubmitPageState();
 }
 
-class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage>
-    with SingleTickerProviderStateMixin {
+class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage> {
   late Map<String, String> data; // editable copy
   late File frontImage, backImage, selfieVideo;
   final _fs = FirebaseService();
@@ -93,13 +92,14 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage>
         ],
       ),
     );
-    if (ok == true) setState(() => data[key] = ctrl.text.trim());
+    if (ok == true && mounted) setState(() => data[key] = ctrl.text.trim());
+    ctrl.dispose();
   }
 
   Future<void> _pickImage(bool isFront) async {
     final XFile? picked =
         await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() =>
           isFront ? frontImage = File(picked.path) : backImage = File(picked.path));
     }
@@ -256,8 +256,8 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage>
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),
-              icon: const Icon(Icons.cloud_upload),
-              label: Text(_isSubmitting ? tr('loading') : tr('submit_all')),
+              icon: Icon(_isSubmitting ? Icons.hourglass_top : Icons.cloud_upload),
+              label: Text(tr('submit_all')),
               onPressed: _isSubmitting ? null : _submit,
             ),
           ),
