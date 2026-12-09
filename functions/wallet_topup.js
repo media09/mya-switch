@@ -157,7 +157,7 @@ module.exports = (admin) => {
     if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(requestId)) {
       throw new HttpsError("invalid-argument", "Invalid top-up request reference.");
     }
-    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
+    if (!Number.isFinite(amount) || amount <= 0) {
       throw new HttpsError("invalid-argument", "Top-up amount is invalid.");
     }
 
@@ -206,7 +206,7 @@ module.exports = (admin) => {
         created_at: now,
         updated_at: now,
       });
-      return {existing: false, fee: fee, total: total};
+      return {existing: false, fee: fee, total: total, senderName: String(userSnap.get("fullName") || request.auth.token.name || "Unknown")};
     });
 
     if (profileAndFee.existing) {
@@ -217,14 +217,8 @@ module.exports = (admin) => {
     try {
       token = await getMtnToken();
     } catch (error) {
-      await transactionRef.set({
-        status: "FAILED",
-        payment_status: "FAILED",
-        failure_reason: "MTN authentication failed before payment request.",
-        updated_at: admin.firestore.FieldValue.serverTimestamp(),
-      }, {merge: true});
       await recordFailedTopUp(transactionRef, {
-        user_id: uid, sender_name: "", sender: phone,
+        user_id: uid, sender_name: profileAndFee.senderName, sender: phone,
         amount: amount, fee: profileAndFee.fee, total: profileAndFee.total,
       }, "MTN service unavailable.");
       throw new HttpsError("unavailable", "MTN service is temporarily unavailable. No payment request was sent.");
@@ -284,7 +278,7 @@ module.exports = (admin) => {
 
     await recordFailedTopUp(transactionRef, {
       user_id: uid,
-      sender_name: String(request.auth.token.name || "Unknown"),
+      sender_name: profileAndFee.senderName,
       sender: phone,
       amount: amount,
       fee: profileAndFee.fee,
