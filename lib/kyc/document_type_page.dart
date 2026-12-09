@@ -163,7 +163,7 @@ class _DocumentTypePageState extends State<DocumentTypePage> {
                 children: [
                   const Icon(Icons.description_outlined, color: Colors.orange, size: 28),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(tr('select_document_type'),
+                  Expanded(child: Text(tr('kyc_step_2'),
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
                   if (_choosing)
                     const SizedBox(width: 18, height: 18,
