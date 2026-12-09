@@ -753,5 +753,9 @@
   "wallet_debit_processing": "Débit de votre portefeuille MYA Switch et enregistrement de la demande...",
   "prepaid_history_load_failed": "Impossible de charger votre historique. Veuillez réessayer.",
   "prepaid_recharge_button": "RECHARGER AVEC LE PORTEFEUILLE",
-  "mtn_momo_legacy": "MTN MoMo (ancien paiement)"
+  "mtn_momo_legacy": "MTN MoMo (ancien paiement)",
+  "wallet_topup_pending_title": "Confirmation du paiement en attente",
+  "wallet_topup_pending": "MTN n’a pas encore confirmé ce paiement. Ne lancez pas une deuxième recharge pour le même paiement. Votre demande est enregistrée ; vérifiez de nouveau son statut dans quelques instants.",
+  "wallet_topup_failed": "MTN n’a pas confirmé ce paiement. Votre portefeuille n’a pas été crédité.",
+  "wallet_topup_check_again": "Vérifier à nouveau"
 }
