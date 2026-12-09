@@ -194,6 +194,11 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
                   onPressed: _busy ? null : () => _vertoAction(tx, 'failed'),
                   child: const Text('Reject & refund'),
                 ),
+              if (tx['status'] == 'failed' && tx['refunded'] != true)
+                ElevatedButton(
+                  onPressed: _busy ? null : () => _vertoAction(tx, 'failed'),
+                  child: const Text('Reconcile refund'),
+                ),
             ]),
             const Text(
               'The Super Admin performs the payout outside the app, then records the result here. Rejection refunds the wallet once.',
