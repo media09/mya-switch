@@ -226,7 +226,7 @@ _idCardController.text     = (data['idNumber'] ?? '').toString();
                             Text(tr('fill_personal_info'),
                               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                             const SizedBox(height: 5),
-                            const Text('1 / 4  •  Identity information',
+                            const Text('1 / 4',
                               style: TextStyle(color: Colors.white54, fontSize: 12)),
                           ],
                         ),
