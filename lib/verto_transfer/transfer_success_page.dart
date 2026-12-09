@@ -97,7 +97,11 @@ class _TransferSuccessPageState extends State<TransferSuccessPage>
       case 'bank':
         return 'Bank Transfer';
       case 'momo':
+      case 'mtn_momo':
         return 'Mobile Money';
+      case 'om':
+      case 'orange_money':
+        return 'Orange Money';
       case 'wallet':
         return 'Wallet / Crypto';
       default:
