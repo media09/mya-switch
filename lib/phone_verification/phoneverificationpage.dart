@@ -52,7 +52,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
             final country = Country.tryParse(unverifiedPhone);
             if (country != null) {
               _selectedCountry = country;
-              _phoneController.text = unverifiedPhone.replaceFirst('+\${country.phoneCode}', '');
+              _phoneController.text = unverifiedPhone.replaceFirst('+${country.phoneCode}', '');
             } else {
               _phoneController.text = unverifiedPhone;
             }
@@ -114,6 +114,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
             if (verifiedNumbers.isEmpty) await userDoc.set({'phone': fullPhone}, SetOptions(merge: true));
             if (mounted) await _loadUserPhones();
           } on FirebaseAuthException catch (e) {
+            _autoVerified = false;
             if (mounted) setState(() { _error = e.message ?? 'verification_failed'.tr(); _verifying = false; });
           }
         },
