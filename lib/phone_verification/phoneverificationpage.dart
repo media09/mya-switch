@@ -108,7 +108,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
         verificationFailed: (e) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('phone_verification_failed'.tr(args: [e.message ?? ''])),
+            SnackBar(content: Text('phone_verification_failed'.tr(args: [e.message ?? '']))),
           );
           setState(() => _verifying = false);
         },
