@@ -44,7 +44,10 @@ class _SettingPageState extends State<SettingPage> {
       final credential = GoogleAuthProvider.credential(accessToken: googleAuth.accessToken, idToken: googleAuth.idToken);
       await user.linkWithCredential(credential);
       await user.reload();
-      if (mounted) _message('google_linked_successfully'.tr());
+      if (mounted) {
+        setState(() {});
+        _message('google_linked_successfully'.tr());
+      }
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       if (e.code == 'credential-already-in-use') _message('google_account_used_elsewhere'.tr());
