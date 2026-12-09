@@ -104,7 +104,7 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
+
       appBar: AppBar(
         backgroundColor: Colors.orange,
         title: Text(_hasPin ? 'update_pin'.tr() : 'set_pin'.tr(),
