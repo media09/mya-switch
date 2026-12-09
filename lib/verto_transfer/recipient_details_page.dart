@@ -66,8 +66,13 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
 
       if (doc.exists) {
         final data = doc.data()!;
-        final methods = List<String>.from(data['methods'] ?? []);
+        final methods = List<String>.from(data['methods'] ?? [])
+            .map((method) => method.toLowerCase())
+            .where(methodFields.containsKey)
+            .toSet()
+            .toList();
 
+        if (!mounted) return;
         setState(() {
           availableMethods = methods;
           selectedMethod = methods.isNotEmpty ? methods.first : null;
@@ -79,6 +84,7 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
         throw Exception("Country not found");
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() => isLoading = false);
       _showSnack("Failed to load payout methods", isError: true);
     }
@@ -101,6 +107,7 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
   }
 
   void _showSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: isError ? Colors.redAccent : Colors.green,
@@ -180,6 +187,14 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
           Text(
             'Full conversion: ${widget.convertedBeforeFee.toStringAsFixed(2)} ${widget.receiveCurrency}',
             style: const TextStyle(color: Colors.white70),
+          ),
+          Text(
+            'Transfer fee: ${(widget.sendAmount * widget.feePercent).floor()} ${widget.sendCurrency}',
+            style: const TextStyle(color: Colors.white70),
+          ),
+          Text(
+            'Wallet debit: ${widget.sendAmount.toStringAsFixed(0)} ${widget.sendCurrency}',
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
           ),
           Text(
             'Recipient gets: ${widget.convertedAmount.toStringAsFixed(2)} ${widget.receiveCurrency}',
@@ -267,7 +282,7 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
                       ),
                     ),
                     validator: (v) =>
-                        v == null || v.isEmpty ? "Required" : null,
+                        v == null || v.trim().isEmpty ? "Required" : null,
                   ),
                 )),
 
@@ -284,7 +299,7 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
                   ),
                 ),
                 onPressed: () {
-                  if (!_formKey.currentState!.validate()) {
+                  if (selectedMethod == null || !_formKey.currentState!.validate()) {
                     _showSnack("Fill all required fields", isError: true);
                     return;
                   }
