@@ -66,6 +66,7 @@ class _ProfilePageState extends State<ProfilePage> {
       final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
       if (doc.exists) {
         final data = doc.data()!;
+        if (!mounted) return;
         setState(() {
           fullName = data['fullName'] ?? '—';
           phone = data['phone'] ?? '—';
@@ -89,6 +90,7 @@ class _ProfilePageState extends State<ProfilePage> {
           .limit(1)
           .get();
 
+      if (!mounted) return;
       if (snapshot.docs.isNotEmpty) {
         final data = snapshot.docs.first.data();
         setState(() {
@@ -103,6 +105,7 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     } catch (e) {
       print('Error fetching KYC status: $e');
+      if (!mounted) return;
       setState(() {
         kycStatus = 'unknown';
         _loading = false;
@@ -177,13 +180,11 @@ class _ProfilePageState extends State<ProfilePage> {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        iconTheme: const IconThemeData(color: Colors.black),
-        title: Text('profile'.tr(), style: const TextStyle(color: Colors.black)),
+        title: Text('profile'.tr()),
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.home, color: Colors.black),
+            icon: const Icon(Icons.home),
             onPressed: () {
               Navigator.push(
                 context,
@@ -267,7 +268,7 @@ class _ProfilePageState extends State<ProfilePage> {
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.primaryContainer,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
             const SizedBox(height: 4),
@@ -306,7 +307,7 @@ class _ProfilePageState extends State<ProfilePage> {
         onTap: onTap,
         leading: Icon(
           icon,
-          color: color ?? Theme.of(context).colorScheme.primaryContainer,
+          color: color ?? Theme.of(context).colorScheme.onSurface,
         ),
         title: Text(
           label,
@@ -317,7 +318,7 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         trailing: Icon(
           Icons.chevron_right,
-          color: Theme.of(context).colorScheme.onPrimaryFixedVariant,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       );
 
