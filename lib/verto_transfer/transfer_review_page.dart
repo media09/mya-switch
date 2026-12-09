@@ -91,7 +91,7 @@ void _recalculate() {
     _dynamicReceiveAmount = 0;
   } else {
     final roundDown2 = (double value) => (value * 100).floor() / 100;
-    _dynamicFee = roundDown2(amount * _feePercent!);
+    _dynamicFee = (amount * _feePercent!).floorToDouble();
     _dynamicTotal = amount;
     _dynamicConvertedBeforeFee = roundDown2(amount * widget.exchangeRate);
     _dynamicReceiveAmount =
@@ -259,6 +259,7 @@ Future<String?> _showPinDialog() async {
           builder: (_) => TransferSuccessPage(
             transactionId: transactionId,
             sendAmount: sendAmount,
+            fee: (result['fee'] as num?)?.toDouble() ?? _dynamicFee,
             convertedBeforeFee: fullConversion,
             receiveAmount: receiveAmount,
             total: total,
