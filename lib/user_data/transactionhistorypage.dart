@@ -146,7 +146,7 @@ Stream<List<Map<String, dynamic>>> getMergedTransactionsStream() {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
+
       appBar: AppBar(
         backgroundColor: Colors.orange,
 title: Text('transaction_history'.tr()),
@@ -403,7 +403,7 @@ class TransactionDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final dateFormatted = DateFormat.yMMMd().add_jm().format(transaction['_date']);
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
+
       appBar: AppBar(
         backgroundColor: Colors.orange,
 title: Text('transaction_details'.tr()),
