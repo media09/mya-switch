@@ -75,7 +75,7 @@ class _WithdrawPageState extends State<WithdrawPage> {
 
   Future<void> _initializeSecurityAndUserData() async {
     try {
-      await FirebaseFunctions.instance.httpsCallable('migrateLegacyWithdrawalPin').call();
+      await FirebaseFunctions.instance.httpsCallable('getWithdrawalPinStatus').call();
       if (!mounted) return;
       setState(() {
         _pinSecurityReady = true;
