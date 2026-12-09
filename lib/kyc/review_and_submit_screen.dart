@@ -67,7 +67,7 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage> {
         firstDate: DateTime(1900),
         lastDate: DateTime.now(),
       );
-      if (picked != null) {
+      if (picked != null && mounted) {
         setState(() => data[key] = DateFormat('yyyy-MM-dd').format(picked));
       }
       return;
@@ -248,9 +248,6 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage> {
   child: ListView(
     padding: const EdgeInsets.fromLTRB(20, 20, 20, 60),
     children: [
-          _infoRow('fullName', tr('full_name')),
-          _infoRow('dob', tr('date_of_birth')),
-          _infoRow('placeOfBirth', tr('place_of_birth')),
           Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(14),
