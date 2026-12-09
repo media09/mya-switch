@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -326,174 +327,85 @@ void _detectCarrier(String number) {
   /* ─────────────────────────  PAYMENT CORE  ───────────────────────── */
 Future<void> _processMoMoPayment(String number, double amount) async {
   final user = FirebaseAuth.instance.currentUser;
-  if (user == null) return;
-  final profile = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
-  final senderName = (profile.data()?['fullName'] ?? user.displayName ?? 'Unknown').toString();
+  if (user == null) {
+    _showResultDialog(success: false, message: 'user_not_logged_in'.tr());
+    return;
+  }
 
-  final uuid = const Uuid().v4();
-  final feePercentage = await _getMoMoFeePercentage();
-  final fee = amount * feePercentage;
-  final total = amount + fee;
-
-  const apiUser = 'be72b69c-537e-48aa-a9ec-7a628a507ed8';
-  const apiKey = 'f10c3f09e38944d5bcf978cc634244bb';
-  const subscriptionKey = 'ace3604e499848009c3bbe52ad16e50d';
-  final basicAuth = base64Encode(utf8.encode('$apiUser:$apiKey'));
-
+  final requestId = const Uuid().v4();
   _showLoadingDialog();
+  var loadingDialogOpen = true;
+
+  void closeLoadingDialog() {
+    if (loadingDialogOpen && mounted) {
+      loadingDialogOpen = false;
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+  }
 
   try {
-    /* 1. TOKEN */
-    final tokenRes = await http.post(
-      Uri.parse('https://proxy.momoapi.mtn.com/collection/token/'),
-      headers: {
-        'Authorization': 'Basic $basicAuth',
-        'Ocp-Apim-Subscription-Key': subscriptionKey,
-        'Content-Type': 'application/json',
-      },
-    );
+    final functions = FirebaseFunctions.instance;
+    final startTopUp = functions.httpsCallable('startWalletTopUp');
+    final startResult = await startTopUp.call({
+      'requestId': requestId,
+      'phone': number,
+      'amount': amount,
+    });
 
-    final token = jsonDecode(tokenRes.body)['access_token'];
-    if (token == null) throw Exception('access_token_not_received'.tr());
+    var status = String((startResult.data as Map)['status'] ?? 'PENDING')
+        .toUpperCase();
 
-    // Clean and ensure number starts with 237
-    var cleaned = number.replaceAll(RegExp(r'\D'), '');
-    if (cleaned.startsWith('237')) {
-      cleaned = cleaned.substring(3);
+    // A payment that is not confirmed within this screen's wait window remains
+    // pending. It must never be recorded as failed solely because polling ended.
+    for (var attempt = 0; attempt < 10 &&
+        status != 'SUCCESSFUL' && status != 'FAILED'; attempt++) {
+      await Future.delayed(const Duration(seconds: 5));
+      try {
+        final checkTopUp = functions.httpsCallable('checkWalletTopUp');
+        final checkResult = await checkTopUp.call({'requestId': requestId});
+        status = String((checkResult.data as Map)['status'] ?? 'PENDING')
+            .toUpperCase();
+      } catch (error) {
+        debugPrint('Wallet top-up status check is still pending: $error');
+        status = 'PENDING';
+      }
     }
-    final phoneForApi = '237$cleaned';
 
-    final payload = {
-      'amount': total.toStringAsFixed(0),
-      'currency': 'XAF',
-      'externalId': uuid,
-      'payer': {'partyIdType': 'MSISDN', 'partyId': phoneForApi},
-      'payerMessage': 'Funding Account',
-      'payeeNote': 'Fund via MY AFRIQUE',
-    };
+    closeLoadingDialog();
+    if (!mounted) return;
 
-    final payRes = await http.post(
-      Uri.parse('https://proxy.momoapi.mtn.com/collection/v1_0/requesttopay'),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Ocp-Apim-Subscription-Key': subscriptionKey,
-        'X-Target-Environment': 'mtncameroon',
-        'X-Reference-Id': uuid,
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode(payload),
-    );
-
-    if (payRes.statusCode != 202) {
-      Navigator.pop(context);
+    if (status == 'SUCCESSFUL') {
+      await _fetchAccountBalance();
+      _showResultDialog(
+        success: true,
+        message: 'funding_successful'.tr(),
+      );
+    } else if (status == 'FAILED') {
       _showResultDialog(
         success: false,
-        message: '${'payment_request_failed'.tr()}: ${payRes.statusCode}',
+        message: 'wallet_topup_failed'.tr(),
       );
-      return;
-    }
-
-    /* 3. POLL STATUS */
-    final statusUrl = Uri.parse(
-        'https://proxy.momoapi.mtn.com/collection/v1_0/requesttopay/$uuid');
-
-    bool success = false;
-    String? failReason;
-    http.Response? lastStatusRes; // <— store the last response
-
-    for (int i = 0; i < 10; i++) {
-      await Future.delayed(const Duration(seconds: 5));
-      final statusRes = await http.get(
-        statusUrl,
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Ocp-Apim-Subscription-Key': subscriptionKey,
-          'X-Target-Environment': 'mtncameroon',
-          'X-Reference-Id': uuid,
-        },
-      );
-
-      lastStatusRes = statusRes; // save the last response
-
-      if (statusRes.statusCode == 200) {
-        final body = jsonDecode(statusRes.body);
-        final st = body['status'];
-        final rsn = body['reason'];
-
-        if (st == 'SUCCESSFUL') {
-          success = true;
-          break;
-        } else if (st == 'FAILED' || st == 'REJECTED' || st == 'TIMEOUT') {
-          failReason = rsn;
-          break;
-        }
-      }
-    }
-
-    Navigator.pop(context);
-
-    if (success) {
-      // ✅ Save successful transaction
-      await FirebaseFirestore.instance
-          .collection('fund_transactions')
-          .doc(uuid)
-          .set({
-        'user_id': user.uid,
-        'sender_name': senderName,
-        'receiver_name': 'MY AFRIQUE',
-        'sender': number,
-        'receiver': 'MY AFRIQUE',
-        'amount': amount,
-        'fee': fee,
-        'total': total,
-        'timestamp': FieldValue.serverTimestamp(),
-        'transactionId': uuid,
-      });
-
-      // ✅ Update balance
-      final userDoc =
-          FirebaseFirestore.instance.collection('users').doc(user.uid);
-      await FirebaseFirestore.instance.runTransaction((tx) async {
-        final snap = await tx.get(userDoc);
-        final bal = (snap.data()?['account_balance'] ?? 0).toDouble();
-        tx.update(userDoc, {'account_balance': bal + amount});
-      });
-      _fetchAccountBalance();
-
-      _showResultDialog(success: true, message: 'funding_successful'.tr());
     } else {
-      // ❌ Save failed attempt for traceability
-      try {
-        await FirebaseFirestore.instance
-            .collection('failed_transactions')
-            .doc(uuid)
-            .set({
-          'transactionId': uuid,
-          'user_id': user.uid,
-          'sender_name': senderName,
-          'receiver_name': 'MY AFRIQUE',
-          'sender': number,
-          'receiver': 'MY AFRIQUE',
-          'amount': amount,
-          'fee': fee,
-          'total': total,
-          'status': 'FAILED',
-          'reason': failReason ?? 'Unknown reason',
-          'timestamp': FieldValue.serverTimestamp(),
-          'raw_response': {
-            'status_code': lastStatusRes?.statusCode,
-            'body': lastStatusRes?.body,
-          },
-        });
-      } catch (e) {
-        debugPrint('Failed to write failed_transactions: $e');
-      }
-
-      _showResultDialog(success: false, message: failReason ?? 'transaction_failed'.tr());
+      _showResultDialog(
+        success: false,
+        message: 'wallet_topup_pending'.tr(),
+      );
     }
-  } catch (e) {
-    Navigator.pop(context);
-    _showResultDialog(success: false, message: e.toString());
+  } on FirebaseFunctionsException catch (error) {
+    closeLoadingDialog();
+    if (!mounted) return;
+    final message = error.message?.trim().isNotEmpty == true
+        ? error.message!
+        : 'service_unavailable_msg'.tr();
+    _showResultDialog(success: false, message: message);
+  } catch (error) {
+    closeLoadingDialog();
+    if (!mounted) return;
+    debugPrint('Wallet top-up error: $error');
+    _showResultDialog(
+      success: false,
+      message: 'service_unavailable_msg'.tr(),
+    );
   }
 }
 
