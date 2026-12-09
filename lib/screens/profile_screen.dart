@@ -11,6 +11,7 @@ import 'package:mya_switch/user_data/kyc_documents_page.dart';
 import 'package:mya_switch/phone_verification/phoneverificationpage.dart';
 import 'package:mya_switch/screens/waitingPage_screen.dart';
 import 'package:mya_switch/admin/admin_financial_operations_page.dart';
+import 'package:mya_switch/theme.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -23,7 +24,6 @@ class _ProfilePageState extends State<ProfilePage> {
   final _auth = FirebaseAuth.instance;
   User? user;
 
-  bool isDarkMode = true;
   bool _loading = true;
   bool _isAdmin = false;
 
@@ -167,7 +167,6 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     if (user == null || _loading) {
       return Scaffold(
-        backgroundColor: const Color(0xFF0A0A0A),
         body: Center(
           child: CircularProgressIndicator(
             color: Theme.of(context).colorScheme.primary,
@@ -177,7 +176,6 @@ class _ProfilePageState extends State<ProfilePage> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.primary,
         iconTheme: const IconThemeData(color: Colors.black),
@@ -221,12 +219,14 @@ class _ProfilePageState extends State<ProfilePage> {
             }),
 
             const SizedBox(height: 20),
-            _section(isDarkMode ? 'dark_mode_on'.tr() : 'dark_mode_off'.tr()),
+            _section('appearance'.tr()),
             _switchTile(
-              'Dark Mode',
-              value: isDarkMode,
-              onChanged: (val) {
-                setState(() => isDarkMode = val);
+              'dark_mode'.tr(),
+              value: AppThemeController.instance.isDarkMode,
+              onChanged: (enabled) {
+                AppThemeController.instance.setThemeMode(
+                  enabled ? ThemeMode.dark : ThemeMode.light,
+                );
               },
             ),
 
