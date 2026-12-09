@@ -87,19 +87,20 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
     if (_saving) return;
     setState(() => _saving = true);
 
-    // pass files forward; upload & Firestore updates can happen there
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => SelfieVideoPage(
-          kycData: widget.kycData,
-          frontImage: _front!,
-          backImage: _back!,
+    try {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => SelfieVideoPage(
+            kycData: widget.kycData,
+            frontImage: _front!,
+            backImage: _back!,
+          ),
         ),
-      ),
-    );
-
-    setState(() => _saving = false);
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   /* ─────────────────────────── UI HELPERS ───────────────────────── */
