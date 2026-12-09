@@ -60,8 +60,9 @@ void initState() {
   super.initState();
   _checkIfUserHasPin();
 
-  _amountController =
-      TextEditingController(text: widget.sendAmount.toString());
+  _amountController = TextEditingController(
+    text: widget.isQuickSend ? '' : widget.sendAmount.toStringAsFixed(0),
+  );
 
   _loadTransferFee();
 }
