@@ -5,6 +5,7 @@ Future<void> showAnimatedFeedbackDialog({
   required bool success,
   required String message,
   String buttonLabel = 'OK',
+  String? title,
   VoidCallback? onAction,
 }) {
   return showGeneralDialog<void>(
@@ -22,16 +23,42 @@ Future<void> showAnimatedFeedbackDialog({
             borderRadius: BorderRadius.circular(22),
             side: BorderSide(color: success ? Colors.greenAccent.withOpacity(0.35) : Colors.redAccent.withOpacity(0.35)),
           ),
-          title: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.45, end: 1),
-            duration: const Duration(milliseconds: 520),
-            curve: Curves.elasticOut,
-            builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
-            child: Icon(success ? Icons.check_circle_rounded : Icons.error_rounded,
-              color: success ? Colors.greenAccent : Colors.redAccent, size: 72),
+          title: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.45, end: 1),
+                duration: const Duration(milliseconds: 520),
+                curve: Curves.elasticOut,
+                builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
+                child: Icon(
+                  success ? Icons.check_circle_rounded : Icons.error_rounded,
+                  color: success ? Colors.greenAccent : Colors.redAccent,
+                  size: 68,
+                ),
+              ),
+              if (title != null && title.trim().isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: success ? Colors.greenAccent : Colors.redAccent,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
+                ),
+              ],
+            ],
           ),
-          content: Text(message, textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16)),
+          content: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w500, fontSize: 15, height: 1.45),
+            ),
+          ),
           actionsAlignment: MainAxisAlignment.center,
           actions: [
             ElevatedButton(
