@@ -124,7 +124,7 @@ Future<void> _loadTransferFee() async {
     final feeValue = feeDoc.data()?['money_transfer_fee'];
     final parsedFee = feeValue == null ? null : double.tryParse(feeValue.toString());
     if (!feeDoc.exists || parsedFee == null ||
-        !parsedFee.isFinite || parsedFee < 0 || parsedFee > 100) {
+        !parsedFee.isFinite || parsedFee < 0 || parsedFee >= 100) {
       throw Exception("invalid_transfer_fee");
     }
     _feePercent = parsedFee / 100;
@@ -628,7 +628,7 @@ else if (!_hasPin)
                 onPressed: (_checkingPin ||
         !_hasPin ||
         _isProcessing ||
-        (widget.isQuickSend && displaySend < 5000))
+        (widget.isQuickSend && (displaySend < 5000 || displaySend > 100000000)))
     ? null
     : () async {
     final pin = await _showPinDialog();
