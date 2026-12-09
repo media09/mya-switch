@@ -42,6 +42,7 @@ class FirebaseService {
     final videoRef = _storage.ref().child('kyc_videos/${timestamp}_video.mp4');
     final uploadedRefs = <Reference>[];
 
+    List<String> urls;
     try {
       // Upload the three independent files concurrently to reduce waiting time.
       uploadedRefs.addAll([frontRef, backRef, videoRef]);
@@ -50,47 +51,42 @@ class FirebaseService {
         _uploadWithRetry(backRef, backImage),
         _uploadWithRetry(videoRef, selfieVideo),
       ]);
-      final urls = await Future.wait([
+      urls = await Future.wait([
         frontRef.getDownloadURL(),
         backRef.getDownloadURL(),
         videoRef.getDownloadURL(),
       ]);
-
-      // Keep the existing collections and fields; write both status records atomically.
-      final submissionRef = _firestore.collection('kyc_submissions').doc();
-      final batch = _firestore.batch();
-      batch.set(submissionRef, {
-        'user_id': user.uid,
-        ...userInfo,
-        'frontDocumentUrl': urls[0],
-        'backDocumentUrl': urls[1],
-        'selfieVideoUrl': urls[2],
-        'timestamp': FieldValue.serverTimestamp(),
-        'kycstatus': 'pending',
-      });
-      batch.set(
-        _firestore.collection('users').doc(user.uid),
-        {'kycstatus': 'pending'},
-        SetOptions(merge: true),
-      );
-      await batch.commit();
-    } on FirebaseException {
-      // Remove only files created by this failed attempt; never touch older KYC files.
+    } catch (_) {
+      // Clean up only when the upload/URL phase itself failed. A Firestore
+      // commit can have an ambiguous network result, so never delete files
+      // after attempting that commit.
       await Future.wait(uploadedRefs.map((ref) async {
         try {
           await ref.delete();
         } catch (_) {
-          // Best-effort cleanup; preserve the original upload/Firestore error.
+          // Best-effort cleanup; preserve the original failure.
         }
       }));
       rethrow;
-    } catch (_) {
-      await Future.wait(uploadedRefs.map((ref) async {
-        try {
-          await ref.delete();
-        } catch (_) {}
-      }));
-      rethrow;
     }
+
+    // Keep the existing collections and fields; write both status records atomically.
+    final submissionRef = _firestore.collection('kyc_submissions').doc();
+    final batch = _firestore.batch();
+    batch.set(submissionRef, {
+      'user_id': user.uid,
+      ...userInfo,
+      'frontDocumentUrl': urls[0],
+      'backDocumentUrl': urls[1],
+      'selfieVideoUrl': urls[2],
+      'timestamp': FieldValue.serverTimestamp(),
+      'kycstatus': 'pending',
+    });
+    batch.set(
+      _firestore.collection('users').doc(user.uid),
+      {'kycstatus': 'pending'},
+      SetOptions(merge: true),
+    );
+    await batch.commit();
   }
 }
