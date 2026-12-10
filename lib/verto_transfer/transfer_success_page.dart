@@ -5,10 +5,14 @@ import '../verto_transfer/SendMoneyHomePage.dart';
 class TransferSuccessPage extends StatefulWidget {
   final String transactionId;
   final double sendAmount;
+  final double fee;
+  final String status;
+  final bool refunded;
   final double convertedBeforeFee;
   final double receiveAmount;
   final double total;
   final String currency;
+  final String receiveCurrency;
   final String country;
   final String method;
   final Map<String, String> recipient;
@@ -17,10 +21,14 @@ class TransferSuccessPage extends StatefulWidget {
     super.key,
     required this.transactionId,
     required this.sendAmount,
+    required this.fee,
+    this.status = 'pending',
+    this.refunded = false,
     required this.convertedBeforeFee,
     required this.receiveAmount,
     required this.total,
     required this.currency,
+    required this.receiveCurrency,
     required this.country,
     required this.method,
     required this.recipient,
@@ -91,9 +99,15 @@ class _TransferSuccessPageState extends State<TransferSuccessPage>
   String _formatMethod(String method) {
     switch (method) {
       case 'bank':
+      case 'bank_transfer':
         return 'Bank Transfer';
       case 'momo':
+      case 'mobile_money':
+      case 'mtn_momo':
         return 'Mobile Money';
+      case 'om':
+      case 'orange_money':
+        return 'Orange Money';
       case 'wallet':
         return 'Wallet / Crypto';
       default:
@@ -104,6 +118,16 @@ class _TransferSuccessPageState extends State<TransferSuccessPage>
   @override
   Widget build(BuildContext context) {
     final dark = const Color(0xFF0F0F10);
+    final completed = widget.status == 'success';
+    final failed = widget.status == 'failed';
+    final title = failed ? 'Transfer Rejected' : completed ? 'Transfer Completed' : widget.status == 'processing' ? 'Transfer Processing' : 'Transfer Request Submitted';
+    final message = failed
+        ? (widget.refunded ? 'This request was rejected and your wallet refund has been processed.' : 'This request was rejected. Please contact support about the wallet balance.')
+        : completed
+            ? 'The Super Admin has confirmed that the recipient payout is complete.'
+            : widget.status == 'processing'
+                ? 'The Super Admin is handling the recipient payout manually.'
+                : 'Your wallet has been debited and your request is pending. The Super Admin will handle the recipient payout manually.';
 
     return Scaffold(
       backgroundColor: dark,
@@ -126,14 +150,18 @@ class _TransferSuccessPageState extends State<TransferSuccessPage>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.check_circle,
-                            color: Colors.green, size: 80),
+                        Icon(
+                          failed ? Icons.error_outline : completed ? Icons.check_circle : Icons.schedule,
+                          color: failed ? Colors.redAccent : completed ? Colors.green : Colors.orange,
+                          size: 80,
+                        ),
 
                         const SizedBox(height: 12),
 
-                        const Text(
-                          "Transfer Successful",
-                          style: TextStyle(
+                        Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
@@ -142,11 +170,10 @@ class _TransferSuccessPageState extends State<TransferSuccessPage>
 
                         const SizedBox(height: 10),
 
-const Text(
-  "Your transfer request is being processed. "
-  "The recipient will receive the funds once the transaction has been approved by our admin team.",
+Text(
+  message,
   textAlign: TextAlign.center,
-  style: TextStyle(
+  style: const TextStyle(
     color: Colors.white70,
     fontSize: 14,
     height: 1.5,
@@ -186,16 +213,21 @@ const Text(
                             "${widget.sendAmount} ${widget.currency}"),
 
 
-                             _row("Full conversion",
-                            "${widget.convertedBeforeFee} ${widget.currency}"),
+                             _row("Transfer fee",
+                            "${widget.fee.toStringAsFixed(0)} ${widget.currency}"),
+                        _row("Full conversion",
+                            "${widget.convertedBeforeFee} ${widget.receiveCurrency}"),
 
 
                         _row("Recipient Gets",
-                            "${widget.receiveAmount}", highlight: true),
+                            "${widget.receiveAmount} ${widget.receiveCurrency}", highlight: true),
 
-                        _row("Total Paid",
+                        _row(failed ? "Original wallet debit" : "Wallet Debited",
                             "${widget.total} ${widget.currency}",
                             highlight: true),
+                        _row("Status", widget.status.toUpperCase(), highlight: true),
+                        if (widget.refunded)
+                          _row("Wallet refund", "Processed", highlight: true),
 
                         const Divider(
                             color: Colors.white24, height: 30),

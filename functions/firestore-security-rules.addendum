@@ -1,0 +1,77 @@
+// SECURITY ADDENDUM — MERGE INTO THE EXISTING DEPLOYED RULES.
+// Put these matches inside match /databases/{database}/documents.
+// Do not replace the project's existing rules with this file.
+// Firestore allows access if ANY matching allow expression returns true. Narrow any
+// overlapping recursive wildcard grants; an explicit false here cannot override a broader true.
+
+
+// MTN wallet top-ups are created and settled only by the trusted wallet_topup
+// callable functions. Keep the existing transaction history readable by its owner.
+// Admin SDK writes bypass these client rules.
+match /fund_transactions/{transactionId} {
+  allow read: if request.auth != null &&
+    (resource.data.user_id == request.auth.uid || request.auth.token.admin == true);
+  allow create, update, delete: if false;
+}
+
+// IMPORTANT: Do not yet deny client changes to users.account_balance globally.
+// The prepaid-card wallet debit in lib/screens/mtn_to_prepaid.dart still performs
+// a client Firestore transaction that updates account_balance together with the
+// existing mtn_payments request. That separate workflow must be migrated and audited
+// before a strict account_balance field restriction can be deployed.
+
+// Private PIN attempt counter: callable functions use Admin SDK and bypass these client rules.
+match /users/{userId}/private_security/{securityDocument} {
+  allow read, write: if false;
+}
+
+// Withdrawals are created, debited, settled and refunded only by trusted callable functions.
+// Users may read their own history; administrators use custom claims.
+match /withdrawals/{withdrawalId} {
+  allow read: if request.auth != null &&
+    (resource.data.user_id == request.auth.uid || request.auth.token.admin == true);
+  allow create, update, delete: if false;
+}
+
+// Clients may submit pending Western Union requests, but cannot approve, reject, verify,
+// mark credited, or edit the financial state after submission. Server functions use Admin SDK.
+match /west_union/{transactionId} {
+  allow read: if request.auth != null &&
+    (resource.data.user_id == request.auth.uid || request.auth.token.admin == true);
+
+  allow create: if request.auth != null &&
+    request.resource.data.user_id == request.auth.uid &&
+    request.resource.data.status == 'pending' &&
+    request.resource.data.type in ['send', 'receive'] &&
+    (!('credited' in request.resource.data) || request.resource.data.credited == false);
+
+  allow update, delete: if false;
+}
+
+// In the EXISTING match /users/{userId} update rule, add this condition to its existing
+// owner/authentication checks so clients cannot write the legacy plaintext PIN:
+// !request.resource.data.diff(resource.data).affectedKeys().hasAny(['pin'])
+//
+// Do NOT yet deny client account_balance updates by blindly pasting a rule here. The repository
+// has other existing fund-account/payment paths that must be audited and migrated first, or
+// restricting that field could break legitimate top-ups. The new withdrawal callable itself
+// performs the withdrawal debit/refund atomically with Admin SDK.
+
+// Verto transfers are written only by createVertoTransfer using the Admin SDK.
+// Merge the following conditions into the EXISTING /transactions/{transactionId}
+// client rules; do not add a second overlapping allow block, because Firestore
+// combines matching allow expressions with OR semantics.
+//
+// For client CREATE rules, require that a client cannot create a Verto debit record:
+//   !('transfer_type' in request.resource.data) || request.resource.data.transfer_type != 'verto'
+// For client UPDATE rules, require that a client cannot change a server-created Verto record:
+//   !('transfer_type' in resource.data) || resource.data.transfer_type != 'verto'
+// For client DELETE rules, apply the same existing-resource condition as UPDATE.
+// Keep the existing owner/admin read permissions. Trusted callable functions use
+// the Admin SDK and bypass these client rules.
+//
+// The Verto callable is the only app path that debits account_balance for this
+// transfer type. Do not add a blanket client account_balance prohibition until
+// the other top-up/payment flows have been audited and migrated; the current
+// repository does not contain the deployed complete rules file, so this addendum
+// cannot safely replace or fully verify those overlapping permissions.

@@ -15,6 +15,7 @@ class _SelectCountryPageState extends State<SelectCountryPage> {
   List<Map<String, String>> countries = [];
   List<Map<String, String>> filteredCountries = [];
   bool isLoading = true;
+  String? _loadError;
   String? selectedCountry;
   Map<String, String>? selectedCountryData;
 
@@ -25,38 +26,49 @@ class _SelectCountryPageState extends State<SelectCountryPage> {
   }
 
 Future<void> _fetchCountries() async {
+  if (mounted) setState(() { isLoading = true; _loadError = null; });
   try {
     final snapshot = await FirebaseFirestore.instance
         .collection('countries')
         .where('is_active', isEqualTo: true)
-        .orderBy('name') // optional but nice UX
+        .orderBy('name')
         .get();
 
-   countries = snapshot.docs.map((doc) {
-  final data = doc.data();
+    final loaded = snapshot.docs.map((doc) {
+      final data = doc.data();
+      return {
+        "name": (data['name'] ?? '').toString().trim(),
+        "code": (data['code'] ?? '').toString().trim().toUpperCase(),
+        "currency": (data['currency'] ?? '').toString().trim().toUpperCase(),
+      };
+    }).where((country) =>
+        country["name"]!.isNotEmpty &&
+        RegExp(r'^[A-Z]{2}$').hasMatch(country["code"]!) &&
+        country["currency"]!.isNotEmpty).toList();
 
-  return {
-    "name": (data['name'] ?? '').toString(),
-    "code": (data['code'] ?? '').toString(),
-    "currency": (data['currency'] ?? '').toString(),
-  };
-}).toList();
-
-    filteredCountries = countries;
-
-    setState(() => isLoading = false);
+    if (!mounted) return;
+    setState(() {
+      countries = loaded;
+      filteredCountries = loaded;
+      isLoading = false;
+      _loadError = loaded.isEmpty ? "No destination countries are currently available." : null;
+    });
   } catch (e) {
-    print("🔥 Error fetching countries: $e");
-
-    setState(() => isLoading = false);
+    debugPrint("Verto country list load failed: $e");
+    if (!mounted) return;
+    setState(() {
+      isLoading = false;
+      _loadError = "Unable to load destination countries. Please retry.";
+    });
   }
 }
 
   void _filterCountries(String query) {
+    final normalized = query.trim().toLowerCase();
     setState(() {
       filteredCountries = countries
           .where((country) =>
-              country["name"]!.toLowerCase().contains(query.toLowerCase()))
+              country["name"]!.toLowerCase().contains(normalized))
           .toList();
     });
   }
@@ -103,7 +115,22 @@ Future<void> _fetchCountries() async {
             Expanded(
               child: isLoading
                   ? _buildShimmerList()
-                  : ListView.builder(
+                  : _loadError != null
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(_loadError!, textAlign: TextAlign.center,
+                                    style: const TextStyle(color: Colors.white70)),
+                                const SizedBox(height: 16),
+                                ElevatedButton(onPressed: _fetchCountries, child: const Text("Retry")),
+                              ],
+                            ),
+                          ),
+                        )
+                      : ListView.builder(
                       physics: const BouncingScrollPhysics(),
                       itemCount: filteredCountries.length,
                       itemBuilder: (context, index) {

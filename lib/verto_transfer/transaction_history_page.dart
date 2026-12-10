@@ -6,72 +6,90 @@ class TransactionHistoryPage extends StatefulWidget {
   const TransactionHistoryPage({super.key});
 
   @override
-  State<TransactionHistoryPage> createState() =>
-      _TransactionHistoryPageState();
+  State<TransactionHistoryPage> createState() => _TransactionHistoryPageState();
 }
 
-class _TransactionHistoryPageState
-    extends State<TransactionHistoryPage> {
+class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
   final user = FirebaseAuth.instance.currentUser;
-
   String selectedFilter = "all";
   String? expandedId;
 
+  static const _filters = <String, String>{
+    "all": "All",
+    "pending": "Pending",
+    "processing": "Processing",
+    "success": "Completed",
+    "failed": "Failed",
+  };
+
   @override
   Widget build(BuildContext context) {
-    final darkBg = const Color(0xFF0F0F10);
-    final accent = const Color(0xFFFF7A00);
+    const darkBg = Color(0xFF0F0F10);
+    if (user == null) {
+      return const Scaffold(
+        backgroundColor: darkBg,
+        body: Center(child: Text("Please sign in to view your transfers.")),
+      );
+    }
 
     return Scaffold(
       backgroundColor: darkBg,
       appBar: AppBar(
         backgroundColor: darkBg,
         elevation: 0,
-        title: const Text("Transaction History"),
+        title: const Text("Transfer History"),
       ),
       body: Column(
         children: [
-          /// 🔥 FILTER BAR
           Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                _filterButton("All", "all"),
-                _filterButton("Success", "success"),
-                _filterButton("Failed", "failed"),
-              ],
+            padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: _filters.entries.map((entry) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: _filterButton(entry.value, entry.key),
+                  );
+                }).toList(),
+              ),
             ),
           ),
-
-          /// 🔥 TRANSACTION LIST
           Expanded(
-            child: StreamBuilder<QuerySnapshot>(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: FirebaseFirestore.instance
                   .collection('transactions')
-                  .where('user_id', isEqualTo: user?.uid)
+                  .where('user_id', isEqualTo: user!.uid)
                   .orderBy('timestamp', descending: true)
                   .snapshots(),
               builder: (context, snapshot) {
-                if (!snapshot.hasData) {
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        "Unable to load transfer history. Please try again.",
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                    ),
+                  );
+                }
+                if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
-                    child: CircularProgressIndicator(
-                        color: Colors.orange),
+                    child: CircularProgressIndicator(color: Colors.orange),
                   );
                 }
 
-                final docs = snapshot.data!.docs;
-
+                final docs = snapshot.data?.docs ?? [];
                 final filtered = docs.where((doc) {
-                  if (selectedFilter == "all") return true;
-                  return doc['status'] == selectedFilter;
+                  final status = (doc.data()['status'] ?? 'pending').toString().toLowerCase();
+                  return selectedFilter == "all" || status == selectedFilter;
                 }).toList();
 
                 if (filtered.isEmpty) {
                   return const Center(
-                    child: Text(
-                      "No transactions",
-                      style: TextStyle(color: Colors.white54),
-                    ),
+                    child: Text("No transfers found.", style: TextStyle(color: Colors.white54)),
                   );
                 }
 
@@ -80,14 +98,8 @@ class _TransactionHistoryPageState
                   padding: const EdgeInsets.all(12),
                   itemBuilder: (context, index) {
                     final doc = filtered[index];
-                    final data =
-                        doc.data() as Map<String, dynamic>;
-
-                    final isExpanded =
-                        expandedId == doc.id;
-
-                    return _transactionCard(
-                        data, doc.id, isExpanded);
+                    final data = doc.data();
+                    return _transactionCard(data, doc.id, expandedId == doc.id);
                   },
                 );
               },
@@ -98,151 +110,97 @@ class _TransactionHistoryPageState
     );
   }
 
-  /// 🔥 FILTER BUTTON
   Widget _filterButton(String label, String value) {
-    final accent = const Color(0xFFFF7A00);
-
     final isActive = selectedFilter == value;
-
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          setState(() {
-            selectedFilter = value;
-          });
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
-          margin: const EdgeInsets.symmetric(horizontal: 4),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: isActive ? accent : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: accent),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: isActive
-                    ? Colors.black
-                    : Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+    return GestureDetector(
+      onTap: () => setState(() => selectedFilter = value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: isActive ? Colors.orange : const Color(0xFF1E1E1F),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.orange),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isActive ? Colors.black : Colors.white,
+            fontWeight: FontWeight.bold,
           ),
         ),
       ),
     );
   }
 
-  /// 🔥 TRANSACTION CARD
-  Widget _transactionCard(
-      Map<String, dynamic> data, String id, bool isExpanded) {
-    final accent = const Color(0xFFFF7A00);
-
-    Color statusColor;
-    switch (data['status']) {
-      case 'success':
-        statusColor = Colors.green;
-        break;
-      case 'failed':
-        statusColor = Colors.red;
-        break;
-      default:
-        statusColor = Colors.orange;
-    }
+  Widget _transactionCard(Map<String, dynamic> data, String id, bool isExpanded) {
+    final status = (data['status'] ?? 'pending').toString().toLowerCase();
+    final statusColor = switch (status) {
+      'success' => Colors.green,
+      'failed' => Colors.red,
+      'processing' => Colors.blueAccent,
+      _ => Colors.orange,
+    };
+    final sendAmount = _number(data['send_amount']);
+    final receiveAmount = _number(data['receive_amount']);
+    final sendCurrency = (data['send_currency'] ?? 'XAF').toString();
+    final receiveCurrency = (data['receive_currency'] ?? '').toString();
+    final recipient = data['recipient_details'];
+    final recipientMap = recipient is Map
+        ? Map<String, dynamic>.from(recipient)
+        : <String, dynamic>{};
+    final timestamp = data['timestamp'];
+    final dateLabel = timestamp is Timestamp
+        ? MaterialLocalizations.of(context).formatMediumDate(timestamp.toDate())
+        : "Date unavailable";
 
     return GestureDetector(
-      onTap: () {
-        setState(() {
-          expandedId =
-              expandedId == id ? null : id;
-        });
-      },
+      onTap: () => setState(() => expandedId = expandedId == id ? null : id),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
+        duration: const Duration(milliseconds: 250),
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: const Color(0xFF1E1E1F),
           borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: statusColor.withOpacity(0.25)),
         ),
         child: Column(
-          crossAxisAlignment:
-              CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            /// 🔥 TOP ROW
             Row(
-              mainAxisAlignment:
-                  MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  "${data['send_amount']} ${data['send_currency']}",
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Text(
+                    "${sendAmount.toStringAsFixed(0)} $sendCurrency",
+                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                 ),
-                Text(
-                  data['status'].toString().toUpperCase(),
-                  style: TextStyle(
-                    color: statusColor,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+                Text(status.toUpperCase(), style: TextStyle(color: statusColor, fontWeight: FontWeight.bold)),
               ],
             ),
-
             const SizedBox(height: 6),
-
-            Text(
-              "To ${data['country']}",
-              style:
-                  const TextStyle(color: Colors.white70),
-            ),
-
-            /// 🔥 EXPANDED PART
+            Text("To ${data['country'] ?? '-'}", style: const TextStyle(color: Colors.white70)),
+            Text(dateLabel, style: const TextStyle(color: Colors.white38, fontSize: 12)),
             AnimatedCrossFade(
-              duration:
-                  const Duration(milliseconds: 300),
-              crossFadeState: isExpanded
-                  ? CrossFadeState.showSecond
-                  : CrossFadeState.showFirst,
+              duration: const Duration(milliseconds: 250),
+              crossFadeState: isExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
               firstChild: const SizedBox(),
               secondChild: Column(
-                crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 12),
-
-                  _row("Recipient",
-                      data['recipient_details']
-                          ?.values
-                          ?.first ??
-                          "-"),
-                  _row("Method",
-                      data['payout_method']),
-                  _row("Fee",
-                      "${data['fee']} ${data['send_currency']}"),
-                  _row("Rate",
-                      data['exchange_rate'].toString()),
-                  _row("Received",
-                      "${data['receive_amount']} ${data['receive_currency']}"),
-
-                  if (data['status'] == 'failed')
-                    _row("Reason",
-                        data['failure_reason'] ?? "-"),
-
-                  const SizedBox(height: 8),
-
-                  Text(
-                    "ID: ${data['transactionId']}",
-                    style: const TextStyle(
-                        color: Colors.white38,
-                        fontSize: 12),
-                  ),
+                  const Divider(color: Colors.white24, height: 24),
+                  _row("Recipient", recipientMap.values.isEmpty ? "-" : recipientMap.values.first.toString()),
+                  _row("Method", (data['payout_method'] ?? "-").toString()),
+                  _row("Transfer fee", "${_number(data['fee']).toStringAsFixed(2)} $sendCurrency"),
+                  _row("Wallet debit", "${_number(data['total']).toStringAsFixed(2)} $sendCurrency"),
+                  _row("Exchange rate", _number(data['exchange_rate']).toString()),
+                  _row("Recipient gets", "${receiveAmount.toStringAsFixed(2)} $receiveCurrency"),
+                  if (data['payment_status'] != null)
+                    _row("Payout status", data['payment_status'].toString()),
+                  if (status == 'failed' && data['failure_reason'] != null)
+                    _row("Reason", data['failure_reason'].toString()),
+                  _row("Transaction ID", id),
                 ],
               ),
             ),
@@ -252,22 +210,24 @@ class _TransactionHistoryPageState
     );
   }
 
+  double _number(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
   Widget _row(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 7),
       child: Row(
-        mainAxisAlignment:
-            MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label,
-              style: const TextStyle(
-                  color: Colors.white54)),
+          Expanded(child: Text(label, style: const TextStyle(color: Colors.white54))),
+          const SizedBox(width: 12),
           Flexible(
             child: Text(
               value,
               textAlign: TextAlign.end,
-              style: const TextStyle(
-                  color: Colors.white),
+              style: const TextStyle(color: Colors.white),
             ),
           ),
         ],

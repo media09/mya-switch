@@ -1,13 +1,19 @@
-name: Flutter authentication checks
+name: Flutter and Functions checks
+
+permissions:
+  contents: write
 
 on:
-  push:
+  pull_request:
     branches:
-      - fix/authentication-refactor
+      - main
+      - fix/**
+      - feature/**
 
 jobs:
   analyze:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -15,7 +21,78 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.41.0'
-      - name: Resolve dependencies
+      - name: Check Firebase Functions JavaScript syntax
+        run: |
+          node --check functions/index.js
+          node --check functions/financial_security.js
+          node --check functions/wallet_topup.js
+          node --check functions/kyc_notifications.js
+          node --check functions/scripts/manage-admin.js
+      - name: Resolve Flutter dependencies
         run: flutter pub get
       - name: Analyze Flutter project
-        run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+        shell: bash
+        run: |
+          set +e
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.log
+          result=${PIPESTATUS[0]}
+          {
+            echo "### Flutter analyze output"
+            echo '~~~text'
+            cat analyze.log
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$result"
+
+  functions-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: functions
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - name: Install Functions dependencies
+        run: npm ci
+      - name: Summarize dependency advisories
+        shell: bash
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e 'const report = require("./npm-audit.json"); const entries = Object.entries(report.vulnerabilities || {}); const counts = {}; for (const [, item] of entries) counts[item.severity] = (counts[item.severity] || 0) + 1; console.log("Dependency advisories:", counts); for (const [name, item] of entries) console.log(item.severity.toUpperCase(), name, "range:", item.range, "fix:", JSON.stringify(item.fixAvailable));'
+      - name: Apply compatible dependency fixes
+        if: github.event.pull_request.head.ref == 'feature/wallet-financial-integrity'
+        run: npm audit fix --no-fund --no-progress || true
+      - name: Lint Firebase Functions
+        run: npm run lint
+      - name: Commit compatible dependency updates
+        if: github.event.pull_request.head.ref == 'feature/wallet-financial-integrity'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo "No compatible dependency changes to commit."
+            exit 0
+          fi
+          git commit -m "Apply compatible Functions dependency security updates"
+          git fetch origin "${{ github.event.pull_request.head.ref }}"
+          git rebase "origin/${{ github.event.pull_request.head.ref }}"
+          git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
+      - name: Upload compatible dependency updates
+        if: github.event.pull_request.head.ref == 'feature/wallet-financial-integrity'
+        uses: actions/upload-artifact@v4
+        with:
+          name: functions-dependency-updates
+          path: |
+            functions/package.json
+            functions/package-lock.json
+          if-no-files-found: error

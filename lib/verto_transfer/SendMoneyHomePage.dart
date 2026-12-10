@@ -27,13 +27,14 @@ String kycStatus = 'unknown';
 bool isCheckingKyc = true;
 double? moneyTransferFee;
 bool isFetchingFee = true;
+String? _loadError;
 
   String balanceCurrency = 'XAF';
-  String liveRate = '1 XAF → 0.0016 USD';
+  String liveRate = 'Select a destination to view its current rate';
   String get rateSubtitle =>
     moneyTransferFee == null
         ? 'Loading transfer fee...'
-        : 'Transfer Fee: ${moneyTransferFee!.toStringAsFixed(0)}% • ETA Fee: 0 • Delivery: <24h';
+        : 'Transfer Fee: ${moneyTransferFee!.toStringAsFixed(2)}% • Recipient payout is handled manually';
 
 String? _getCurrencyFromFirestore(String countryName) {
   final match = countries.firstWhere(
@@ -53,6 +54,7 @@ double? _getRateFromFirestore(String currency) {
 bool isLoadingRecipients = true;
 
   StreamSubscription? _balanceSub;
+  StreamSubscription<User?>? _authSub;
   bool _isNavigating = false;
 
   @override
@@ -66,7 +68,10 @@ bool isLoadingRecipients = true;
   }
 
   Future<void> _checkKycStatus() async {
-  if (user == null) return;
+  if (user == null) {
+    if (mounted) setState(() => isCheckingKyc = false);
+    return;
+  }
 
   try {
     final snapshot = await FirebaseFirestore.instance
@@ -118,7 +123,7 @@ Future<void> _loadAppData() async {
       return {
         "name": data["name"] ?? "",
         "code": data["code"] ?? "",
-        "currency": data["currency"] ?? "",
+        "currency": (data["currency"] ?? "").toString().toUpperCase(),
       };
     }).toList();
 
@@ -128,7 +133,7 @@ Future<void> _loadAppData() async {
         .get();
 
     for (var doc in rateSnapshot.docs) {
-      exchangeRates[doc.id] =
+      exchangeRates[doc.id.toUpperCase()] =
           (doc.data()['rate'] as num).toDouble();
     }
 
@@ -152,19 +157,23 @@ Future<void> _loadAppData() async {
     final parsedFee =
         double.tryParse(feeValue.toString());
 
-    if (parsedFee == null || parsedFee <= 0) {
+    if (parsedFee == null || parsedFee < 0 || parsedFee >= 100) {
       throw Exception("invalid_fee");
     }
 
     moneyTransferFee = parsedFee;
+    liveRate = 'Rates are calculated for each destination';
+    _loadError = null;
 
   } catch (e) {
     print("🔥 LOAD ERROR: $e");
 
-    // 🚫 BLOCK OPERATIONS
+    // Block new transfers until the configuration can be loaded.
     moneyTransferFee = null;
+    _loadError = 'Transfer configuration is temporarily unavailable. Please retry.';
   }
 
+  if (!mounted) return;
   setState(() {
     isLoadingData = false;
     isFetchingFee = false;
@@ -172,7 +181,7 @@ Future<void> _loadAppData() async {
 }
 
   void _checkAuth() {
-    FirebaseAuth.instance.authStateChanges().listen((user) {
+    _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
       if (user == null && mounted) {
         Navigator.of(context).pushReplacementNamed('/login');
       }
@@ -180,7 +189,10 @@ Future<void> _loadAppData() async {
   }
 
 Future<void> _loadRecentRecipients() async {
-  if (user == null) return;
+  if (user == null) {
+    if (mounted) setState(() => isLoadingRecipients = false);
+    return;
+  }
 
   try {
     final snapshot = await FirebaseFirestore.instance
@@ -227,6 +239,7 @@ Future<void> _loadRecentRecipients() async {
   @override
   void dispose() {
     _balanceSub?.cancel();
+    _authSub?.cancel();
     super.dispose();
   }
 
@@ -252,14 +265,39 @@ Future<void> _loadRecentRecipients() async {
       ),
       body: Stack(
   children: [
-      (isLoadingData ||
-    isFetchingFee ||
-    countries.isEmpty ||
-    exchangeRates.isEmpty ||
-    moneyTransferFee == null)
+      (isLoadingData || isFetchingFee)
     ? const Center(
         child: CircularProgressIndicator(color: Colors.orange),
       )
+    : (_loadError != null || countries.isEmpty || exchangeRates.isEmpty || moneyTransferFee == null)
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.cloud_off, color: Colors.orange, size: 42),
+                  const SizedBox(height: 12),
+                  Text(
+                    _loadError ?? 'Transfer configuration is incomplete.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () {
+                      setState(() {
+                        isLoadingData = true;
+                        isFetchingFee = true;
+                      });
+                      _loadAppData();
+                    },
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          )
     : SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),

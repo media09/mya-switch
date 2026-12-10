@@ -16,7 +16,8 @@ class DocumentTypePage extends StatefulWidget {
 class _DocumentTypePageState extends State<DocumentTypePage> {
   User?        _user;
   bool         _loading = true;
-  String?      _selected;               // id_card | passport | drivers_license
+  String?      _selected;
+  bool         _choosing = false;               // id_card | passport | drivers_license
 
   /* ─────────────────────────── LIFECYCLE ─────────────────────────── */
 
@@ -49,31 +50,43 @@ class _DocumentTypePageState extends State<DocumentTypePage> {
   /* ──────────────────────────  HELPERS  ──────────────────────────── */
 
   Future<void> _choose(String key) async {
-    setState(() => _selected = key);
+    if (_choosing || _user == null) return;
+    setState(() {
+      _selected = key;
+      _choosing = true;
+    });
 
-    // merge into Firestore now, so progress is never lost
-    await FirebaseFirestore.instance
-        .collection('kyc')
-        .doc(_user!.uid)
-        .set({
-          'documentTypeKey' : key,               // store logical key
-          'documentType'    : tr(key),           // store localized label
-          'step'            : 2,
-          'updatedAt'       : FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+    try {
+      await FirebaseFirestore.instance
+          .collection('kyc')
+          .doc(_user!.uid)
+          .set({
+        'documentTypeKey': key,
+        'documentType': tr(key),
+        'step': 2,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
 
-    // update local map before pushing next page
-    widget.kycData
-      ..['documentTypeKey'] = key
-      ..['documentType']    = tr(key);
+      widget.kycData
+        ..['documentTypeKey'] = key
+        ..['documentType'] = tr(key);
 
-    if (!mounted) return;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => UploadDocumentPage(kycData: widget.kycData),
-      ),
-    );
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => UploadDocumentPage(kycData: widget.kycData),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${tr('submission_failed')}: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _choosing = false);
+    }
   }
 
   /* ─────────────────────────────  UI  ────────────────────────────── */
@@ -81,7 +94,7 @@ class _DocumentTypePageState extends State<DocumentTypePage> {
   Widget _buildCard(String key) {
     final bool isSelected = key == _selected;
     return InkWell(
-      onTap: () => _choose(key),
+      onTap: _choosing ? null : () => _choose(key),
       borderRadius: BorderRadius.circular(14),
       child: Container(
         width: double.infinity,
@@ -137,6 +150,27 @@ class _DocumentTypePageState extends State<DocumentTypePage> {
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
         child: Column(
           children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              margin: const EdgeInsets.only(bottom: 22),
+              decoration: BoxDecoration(
+                color: const Color(0xFF171717),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.orange.withOpacity(0.22)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.description_outlined, color: Colors.orange, size: 28),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(tr('kyc_step_2'),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
+                  if (_choosing)
+                    const SizedBox(width: 18, height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.orange)),
+                ],
+              ),
+            ),
             Text(
               tr('select_document_type'),
               style: const TextStyle(

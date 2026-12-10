@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shimmer/shimmer.dart';
 import 'recipient_details_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -35,123 +36,88 @@ bool _isFetchingFee = true;
   bool isLoading = false;
   double? _liveRate;
 bool _isFetchingRate = true;
+String? _loadError;
+int _calculationVersion = 0;
 
 Future<void> _fetchRate() async {
   try {
-    // 🔥 FETCH EXCHANGE RATE
     final rateDoc = await FirebaseFirestore.instance
         .collection('exchange_rates')
         .doc(widget.currencyCode)
         .get();
+    final rateValue = rateDoc.data()?['rate'];
+    final rate = rateValue == null ? null : double.tryParse(rateValue.toString());
 
-    if (!rateDoc.exists) {
-      throw Exception("rate_not_found");
-    }
-
-    final rateData = rateDoc.data()!;
-    final rate = rateData['rate'];
-
-    if (rate == null || rate <= 0) {
-      throw Exception("invalid_rate");
-    }
-
-    // 🔥 FETCH MONEY TRANSFER FEE
     final feeDoc = await FirebaseFirestore.instance
         .collection('fees')
         .doc('FiUJtTbIkhH9GFbMdssD')
         .get();
+    final feeValue = feeDoc.data()?['money_transfer_fee'];
+    final parsedFee = feeValue == null ? null : double.tryParse(feeValue.toString());
 
-    if (!feeDoc.exists) {
-      throw Exception("fee_doc_not_found");
+    if (!rateDoc.exists || rate == null || !rate.isFinite || rate <= 0) {
+      throw Exception("rate_not_found");
+    }
+    if (!feeDoc.exists || parsedFee == null ||
+        !parsedFee.isFinite || parsedFee < 0 || parsedFee >= 100) {
+      throw Exception("invalid_transfer_fee");
     }
 
-    final feeData = feeDoc.data()!;
-    final feeValue = feeData['money_transfer_fee'];
-
-    if (feeValue == null) {
-      throw Exception("fee_not_found");
-    }
-
-    final parsedFee =
-        double.tryParse(feeValue.toString());
-
-    if (parsedFee == null || parsedFee <= 0) {
-      throw Exception("invalid_fee");
-    }
-
-    // 🔥 CONVERT % TO DECIMAL
-    // 3 => 0.03
+    _liveRate = rate;
     feePercent = parsedFee / 100;
-
-    _liveRate = (rate as num).toDouble();
+    _loadError = null;
   } catch (e) {
-    print("❌ FETCH ERROR: $e");
-
-    // 🚫 STOP EVERYTHING
+    debugPrint("Verto rate/fee fetch failed: $e");
     _liveRate = null;
     feePercent = null;
+    _loadError = "Exchange rate or transfer fee is temporarily unavailable.";
   }
 
-  setState(() {
-    _isFetchingRate = false;
-    _isFetchingFee = false;
-  });
+  if (mounted) {
+    setState(() {
+      _isFetchingRate = false;
+      _isFetchingFee = false;
+    });
+  }
 }
 
   void _onAmountChanged(String value) async {
-    if (isLoading) return;
+    final version = ++_calculationVersion;
     final amount = double.tryParse(value);
 
-    // ❌ Invalid input
-    if (amount == null || amount <= 0) {
-      setState(() {
-        convertedAmount = null;
-        isLoading = false;
-      });
+    if (amount == null || !amount.isFinite || amount < 5000 || amount > 100000000 ||
+        _liveRate == null || feePercent == null) {
+      if (mounted) {
+        setState(() {
+          convertedAmount = null;
+          convertedBeforeFee = null;
+          isLoading = false;
+        });
+      }
       return;
     }
 
-    // ⚠️ Minimum validation  _onAmountChanged
-    if (amount < 5000) {
-  setState(() {
-    convertedAmount = null;
-    isLoading = false;
-  });
-  return;
-}
-
     setState(() => isLoading = true);
+    await Future.delayed(const Duration(milliseconds: 250));
+    if (!mounted || version != _calculationVersion) return;
 
-    await Future.delayed(const Duration(milliseconds: 600));
+    // The transfer fee is deducted from the XAF amount before conversion.
+    final feeXaf = (amount * feePercent!).floorToDouble();
+    final gross = (amount * _liveRate! * 100).floor() / 100;
+    final net = ((amount - feeXaf) * _liveRate! * 100).floor() / 100;
 
-    // 🔥 Get rate based on currency
-    if (_liveRate == null) {
-  setState(() => isLoading = false);
-  return;
-}
+    setState(() {
+      convertedBeforeFee = gross;
+      convertedAmount = net;
+      isLoading = false;
+    });
+  }
 
-double rate = _liveRate!;
-
-    final converted = amount * rate;
-if (feePercent == null) {
-  setState(() => isLoading = false);
-  return;
-}
-
-final fee = converted * feePercent!;
-
-// 🔥 Store BEFORE fee
-double gross = (converted * 100).floor() / 100;
-
-// 🔥 AFTER fee
-double net = converted - fee;
-net = (net * 100).floor() / 100;
-
-setState(() {
-  convertedBeforeFee = gross;
-  convertedAmount = net;
-  isLoading = false;
-});
+  @override
+  void dispose() {
+    _calculationVersion++;
+    _amountController.dispose();
+    super.dispose();
   }
 
   @override
@@ -181,6 +147,7 @@ setState(() {
             TextField(
               controller: _amountController,
               keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               onChanged: _onAmountChanged,
               style:
                   const TextStyle(fontSize: 28, color: Colors.white),
@@ -275,7 +242,7 @@ setState(() {
 
     Text(
       "Transfer fee (${((feePercent ?? 0) * 100).toStringAsFixed(0)}%): "
-      "- ${(convertedBeforeFee! - convertedAmount!).toStringAsFixed(2)} ${widget.currencyCode}",
+      "${((double.tryParse(_amountController.text) ?? 0) * (feePercent ?? 0)).floor()} XAF",
       style: const TextStyle(
           color: Colors.redAccent,
           fontSize: 13),
@@ -359,10 +326,7 @@ amount = (amount * 100).floor() / 100;
        ),
 
     // 🔥 BLOCK SCREEN IF RATE NOT READY
-    if (_isFetchingRate ||
-    _isFetchingFee ||
-    _liveRate == null ||
-    feePercent == null)
+    if (_isFetchingRate || _isFetchingFee)
       Container(
         color: Colors.black.withOpacity(0.9),
         child: const Center(
@@ -371,11 +335,34 @@ amount = (amount * 100).floor() / 100;
             children: [
               CircularProgressIndicator(color: Colors.orange),
               SizedBox(height: 16),
-              Text(
-                "Fetching rates and transfer fee...",
-                style: TextStyle(color: Colors.white),
-              ),
+              Text("Fetching rates and transfer fee...", style: TextStyle(color: Colors.white)),
             ],
+          ),
+        ),
+      )
+    else if (_loadError != null)
+      Container(
+        color: Colors.black.withOpacity(0.92),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.info_outline, color: Colors.orange, size: 40),
+                const SizedBox(height: 12),
+                Text(_loadError!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
+                const SizedBox(height: 16),
+                ElevatedButton(onPressed: () {
+                  setState(() {
+                    _isFetchingRate = true;
+                    _isFetchingFee = true;
+                    _loadError = null;
+                  });
+                  _fetchRate();
+                }, child: const Text("Retry")),
+              ],
+            ),
           ),
         ),
       ),

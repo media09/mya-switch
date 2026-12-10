@@ -1,9 +1,9 @@
-import 'dart:convert';
+import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'login.dart';
@@ -27,6 +27,7 @@ class MainBoardScreen extends StatefulWidget {
 
 class _MainBoardScreenState extends State<MainBoardScreen> {
   double accountBalance = 0;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _balanceSubscription;
 
     String? carrier;
   String? carrierLogo;
@@ -39,10 +40,22 @@ void initState() {
   super.initState();
   _secureAccessCheck();
   _fetchAccountBalance();
-_listenToWithdrawalChanges();
-_listenToWesternUnionChanges();
+  unawaited(_reconcilePendingWalletTopUps());
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  if (uid != null) {
+    _balanceSubscription = FirebaseFirestore.instance.collection('users').doc(uid).snapshots().listen((snapshot) {
+      final value = snapshot.data()?['account_balance'];
+      if (mounted && value is num) setState(() => accountBalance = value.toDouble());
+    });
+  }
 
 }
+
+  @override
+  void dispose() {
+    _balanceSubscription?.cancel();
+    super.dispose();
+  }
 
   /* ───────────────────── AUTH / BALANCE HELPERS  ─────────────────── */
 
@@ -64,12 +77,9 @@ Future<void> _secureAccessCheck() async {
 
   void _redirectToLogin(String message) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const LoginPage()),
-      );
+      showAnimatedFeedbackDialog(context: context, success: false, message: message, onAction: () {
+        if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginPage()));
+      });
     });
   }
 
@@ -100,141 +110,8 @@ Future<void> _secureAccessCheck() async {
       return feeDouble / 100.0; // Convert percentage to decimal
     }
   }
-  return 0.02; // Fallback to 5% if not found
+  return 0.02; // Preserve the existing 2% fallback
 }
-
-
-void _listenToWithdrawalChanges() {
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null) return;
-
-  FirebaseFirestore.instance
-      .collection('withdrawals')
-      .where('user_id', isEqualTo: user.uid)
-      .where('status', isEqualTo: 'rejected')
-      .where('refunded', isEqualTo: false)
-      .snapshots()
-      .listen((snapshot) async {
-    for (final doc in snapshot.docs) {
-      final withdrawalRef = doc.reference;
-      final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
-
-      try {
-        await FirebaseFirestore.instance.runTransaction((tx) async {
-          final withdrawalSnap = await tx.get(withdrawalRef);
-          final userSnap = await tx.get(userRef);
-
-          final withdrawalData = withdrawalSnap.data();
-          final userData = userSnap.data();
-
-          if (withdrawalData == null || userData == null) return;
-
-          // Check inside transaction to avoid double-refund due to race conditions
-          final alreadyRefunded = withdrawalData['refunded'] as bool? ?? false;
-          final status = withdrawalData['status'] as String? ?? '';
-
-          if (alreadyRefunded || status.toLowerCase() != 'rejected') return;
-
-          final totalRefundAmount = (withdrawalData['total'] as num?)?.toDouble() ??
-              (((withdrawalData['base_amount'] ?? 0) as num).toDouble() +
-                  ((withdrawalData['fee'] ?? 0) as num).toDouble());
-
-          final currentBalance = (userData['account_balance'] ?? 0).toDouble();
-          final newBalance = currentBalance + totalRefundAmount;
-
-          tx.update(userRef, {'account_balance': newBalance});
-          tx.update(withdrawalRef, {
-            'refunded': true,
-            'refunded_at': FieldValue.serverTimestamp(),
-          });
-        });
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Withdrawal of ${doc['total'] ?? doc['base_amount']} XAF was rejected. Funds refunded.',
-                style: const TextStyle(color: Colors.white),
-              ),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-
-        await _fetchAccountBalance();
-      } catch (e) {
-        print('Refund transaction failed: $e');
-      }
-    }
-  });
-}
-
-
-
-
-void _listenToWesternUnionChanges() {
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null) return;
-
-  FirebaseFirestore.instance
-      .collection('west_union')
-      .where('user_id', isEqualTo: user.uid)
-      .where('status', whereIn: ['APPROVED', 'approved'])
-      .where('destination', isEqualTo: 'fund')
-      .where('credited', isEqualTo: false)
-      .snapshots()
-      .listen((snapshot) async {
-    for (final doc in snapshot.docs) {
-      try {
-        final docRef = doc.reference;
-        final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
-
-        await FirebaseFirestore.instance.runTransaction((tx) async {
-          final withdrawalSnap = await tx.get(docRef);
-          final userSnap = await tx.get(userRef);
-
-          // Safety check in case doc got updated or deleted
-          if (!withdrawalSnap.exists) return;
-
-          final withdrawalData = withdrawalSnap.data()!;
-          final alreadyCredited = (withdrawalData['credited'] ?? false) as bool;
-          if (alreadyCredited) {
-            // Already credited, skip
-            return;
-          }
-
-          final amount = (withdrawalData['amount'] as num).toDouble();
-
-          final currentBalance = (userSnap.data()?['account_balance'] ?? 0).toDouble();
-
-          // Update user balance
-          tx.update(userRef, {'account_balance': currentBalance + amount});
-
-          // Mark WU transaction as credited
-          tx.update(docRef, {
-            'credited': true,
-            'credited_at': FieldValue.serverTimestamp(),
-          });
-        });
-
-        // Notify user only if transaction succeeded
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-  content: Text('western_union_funds_credited'.tr()),
-            backgroundColor: Colors.green,
-          ),
-        );
-
-        // Refresh balance display Access token not received
-        await _fetchAccountBalance();
-      } catch (e, stack) {
-        // Log or handle errors gracefully, avoid app crash
-        debugPrint('Error processing Western Union credit: $e\n$stack');
-      }
-    }
-  });
-}
-
 
 
   /* ───────────────────────────final fee  FUND MODAL  ───────────────────────── */
@@ -285,9 +162,7 @@ void _detectCarrier(String number) {
 
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("user_not_logged_in".tr())),
-    );
+    showAnimatedFeedbackDialog(context: context, success: false, message: "user_not_logged_in".tr());;
     return;
   }
 
@@ -378,6 +253,10 @@ void _detectCarrier(String number) {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
+                            "${'wallet_credit_amount'.tr()}: ${double.tryParse(amountController.text)?.toStringAsFixed(0) ?? '0'} XAF",
+                            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                          ),
+                          Text(
                             "${'fee'.tr()}: ${fee.toStringAsFixed(0)} XAF",
                             style: const TextStyle(color: Colors.orangeAccent, fontSize: 14),
                           ),
@@ -418,18 +297,18 @@ void _detectCarrier(String number) {
                         final parsedAmount = double.tryParse(amountText);
 
                         if (phone.isEmpty || parsedAmount == null || parsedAmount <= 0) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text("please_fill_all_fields".tr())),
-                          );
+                          showAnimatedFeedbackDialog(context: context, success: false, message: "please_fill_all_fields".tr());
+                          return;
+                        }
+                        if (parsedAmount != parsedAmount.roundToDouble()) {
+                          showAnimatedFeedbackDialog(context: context, success: false, message: "enter_valid_amount".tr());
                           return;
                         }
 
                         _detectCarrier(phone);
 
                         if (carrier != 'MTN') {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text("only_mtn_supported".tr())),
-                          );
+                          showAnimatedFeedbackDialog(context: context, success: false, message: "only_mtn_supported".tr());;
                           return;
                         }
 
@@ -453,166 +332,180 @@ void _detectCarrier(String number) {
 
 
   /* ─────────────────────────  PAYMENT CORE  ───────────────────────── */
-Future<void> _processMoMoPayment(String number, double amount) async {
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null) return;
+Future<void> _reconcilePendingWalletTopUps() async {
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  if (uid == null) return;
+  try {
+    final pending = await FirebaseFirestore.instance
+        .collection('fund_transactions')
+        .where('user_id', isEqualTo: uid)
+        .limit(20)
+        .get();
+    final functions = FirebaseFunctions.instance;
+    for (final transaction in pending.docs) {
+      final status = (transaction.data()['status'] ?? '')
+          .toString()
+          .toUpperCase();
+      if (status != 'PENDING' && status != 'INITIATING') continue;
+      try {
+        await functions
+            .httpsCallable('checkWalletTopUp')
+            .call({'requestId': transaction.id});
+      } catch (error) {
+        debugPrint('Pending wallet top-up reconciliation deferred: $error');
+      }
+    }
+  } catch (error) {
+    debugPrint('Could not load pending wallet top-ups: $error');
+  }
+}
 
-  final uuid = const Uuid().v4();
-  final feePercentage = await _getMoMoFeePercentage();
-  final fee = amount * feePercentage;
-  final total = amount + fee;
-
-  const apiUser = 'be72b69c-537e-48aa-a9ec-7a628a507ed8';
-  const apiKey = 'f10c3f09e38944d5bcf978cc634244bb';
-  const subscriptionKey = 'ace3604e499848009c3bbe52ad16e50d';
-  final basicAuth = base64Encode(utf8.encode('$apiUser:$apiKey'));
-
+Future<void> _refreshWalletTopUp(String requestId) async {
   _showLoadingDialog();
+  var loadingDialogOpen = true;
+  void closeLoadingDialog() {
+    if (loadingDialogOpen && mounted) {
+      loadingDialogOpen = false;
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+  }
 
   try {
-    /* 1. TOKEN */
-    final tokenRes = await http.post(
-      Uri.parse('https://proxy.momoapi.mtn.com/collection/token/'),
-      headers: {
-        'Authorization': 'Basic $basicAuth',
-        'Ocp-Apim-Subscription-Key': subscriptionKey,
-        'Content-Type': 'application/json',
-      },
-    );
-
-    final token = jsonDecode(tokenRes.body)['access_token'];
-    if (token == null) throw Exception('access_token_not_received'.tr());
-
-    // Clean and ensure number starts with 237
-    var cleaned = number.replaceAll(RegExp(r'\D'), '');
-    if (cleaned.startsWith('237')) {
-      cleaned = cleaned.substring(3);
+    final result = await FirebaseFunctions.instance
+        .httpsCallable('checkWalletTopUp')
+        .call({'requestId': requestId});
+    final status = ((result.data as Map)['status'] ?? 'PENDING').toString()
+        .toUpperCase();
+    closeLoadingDialog();
+    if (!mounted) return;
+    if (status == 'SUCCESSFUL') {
+      await _fetchAccountBalance();
+      _showResultDialog(success: true, message: 'funding_successful'.tr());
+    } else if (status == 'FAILED') {
+      _showResultDialog(success: false, message: 'wallet_topup_failed'.tr());
+    } else {
+      _showPendingTopUpDialog(requestId);
     }
-    final phoneForApi = '237$cleaned';
+  } catch (error) {
+    closeLoadingDialog();
+    if (!mounted) return;
+    _showPendingTopUpDialog(requestId);
+  }
+}
 
-    final payload = {
-      'amount': total.toStringAsFixed(0),
-      'currency': 'XAF',
-      'externalId': uuid,
-      'payer': {'partyIdType': 'MSISDN', 'partyId': phoneForApi},
-      'payerMessage': 'Funding Account',
-      'payeeNote': 'Fund via MY AFRIQUE',
-    };
+void _showPendingTopUpDialog(String requestId) {
+  showAnimatedFeedbackDialog(
+    context: context,
+    success: false,
+    title: 'wallet_topup_pending_title'.tr(),
+    message: 'wallet_topup_pending'.tr(),
+    buttonLabel: 'wallet_topup_check_again'.tr(),
+    onAction: () => unawaited(_refreshWalletTopUp(requestId)),
+  );
+}
 
-    final payRes = await http.post(
-      Uri.parse('https://proxy.momoapi.mtn.com/collection/v1_0/requesttopay'),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Ocp-Apim-Subscription-Key': subscriptionKey,
-        'X-Target-Environment': 'mtncameroon',
-        'X-Reference-Id': uuid,
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode(payload),
-    );
+Future<void> _resolveWalletTopUpAfterStartError(
+    String requestId, String fallbackMessage) async {
+  try {
+    final result = await FirebaseFunctions.instance
+        .httpsCallable('checkWalletTopUp')
+        .call({'requestId': requestId});
+    final status = ((result.data as Map)['status'] ?? 'PENDING').toString()
+        .toUpperCase();
+    if (!mounted) return;
+    if (status == 'SUCCESSFUL') {
+      await _fetchAccountBalance();
+      _showResultDialog(success: true, message: 'funding_successful'.tr());
+    } else if (status == 'FAILED') {
+      _showResultDialog(success: false, message: 'wallet_topup_failed'.tr());
+    } else {
+      _showPendingTopUpDialog(requestId);
+    }
+  } catch (_) {
+    if (mounted) {
+      _showResultDialog(success: false, message: fallbackMessage);
+    }
+  }
+}
 
-    if (payRes.statusCode != 202) {
-      Navigator.pop(context);
+Future<void> _processMoMoPayment(String number, double amount) async {
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) {
+    _showResultDialog(success: false, message: 'user_not_logged_in'.tr());
+    return;
+  }
+
+  final requestId = const Uuid().v4();
+  _showLoadingDialog();
+  var loadingDialogOpen = true;
+
+  void closeLoadingDialog() {
+    if (loadingDialogOpen && mounted) {
+      loadingDialogOpen = false;
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+  }
+
+  try {
+    final functions = FirebaseFunctions.instance;
+    final startTopUp = functions.httpsCallable('startWalletTopUp');
+    final startResult = await startTopUp.call({
+      'requestId': requestId,
+      'phone': number,
+      'amount': amount,
+    });
+
+    var status = ((startResult.data as Map)['status'] ?? 'PENDING').toString()
+        .toUpperCase();
+
+    // A payment that is not confirmed within this screen's wait window remains
+    // pending. It must never be recorded as failed solely because polling ended.
+    for (var attempt = 0; attempt < 10 &&
+        status != 'SUCCESSFUL' && status != 'FAILED'; attempt++) {
+      await Future.delayed(const Duration(seconds: 5));
+      try {
+        final checkTopUp = functions.httpsCallable('checkWalletTopUp');
+        final checkResult = await checkTopUp.call({'requestId': requestId});
+        status = ((checkResult.data as Map)['status'] ?? 'PENDING').toString()
+            .toUpperCase();
+      } catch (error) {
+        debugPrint('Wallet top-up status check is still pending: $error');
+        status = 'PENDING';
+      }
+    }
+
+    closeLoadingDialog();
+    if (!mounted) return;
+
+    if (status == 'SUCCESSFUL') {
+      await _fetchAccountBalance();
+      _showResultDialog(
+        success: true,
+        message: 'funding_successful'.tr(),
+      );
+    } else if (status == 'FAILED') {
       _showResultDialog(
         success: false,
-        message: '${'payment_request_failed'.tr()}: ${payRes.statusCode}',
+        message: 'wallet_topup_failed'.tr(),
       );
-      return;
-    }
-
-    /* 3. POLL STATUS */
-    final statusUrl = Uri.parse(
-        'https://proxy.momoapi.mtn.com/collection/v1_0/requesttopay/$uuid');
-
-    bool success = false;
-    String? failReason;
-    http.Response? lastStatusRes; // <— store the last response
-
-    for (int i = 0; i < 10; i++) {
-      await Future.delayed(const Duration(seconds: 5));
-      final statusRes = await http.get(
-        statusUrl,
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Ocp-Apim-Subscription-Key': subscriptionKey,
-          'X-Target-Environment': 'mtncameroon',
-          'X-Reference-Id': uuid,
-        },
-      );
-
-      lastStatusRes = statusRes; // save the last response
-
-      if (statusRes.statusCode == 200) {
-        final body = jsonDecode(statusRes.body);
-        final st = body['status'];
-        final rsn = body['reason'];
-
-        if (st == 'SUCCESSFUL') {
-          success = true;
-          break;
-        } else if (st == 'FAILED' || st == 'REJECTED' || st == 'TIMEOUT') {
-          failReason = rsn;
-          break;
-        }
-      }
-    }
-
-    Navigator.pop(context);
-
-    if (success) {
-      // ✅ Save successful transaction
-      await FirebaseFirestore.instance
-          .collection('fund_transactions')
-          .doc(uuid)
-          .set({
-        'user_id': user.uid,
-        'amount': amount,
-        'fee': fee,
-        'total': total,
-        'timestamp': FieldValue.serverTimestamp(),
-        'transactionId': uuid,
-      });
-
-      // ✅ Update balance
-      final userDoc =
-          FirebaseFirestore.instance.collection('users').doc(user.uid);
-      await FirebaseFirestore.instance.runTransaction((tx) async {
-        final snap = await tx.get(userDoc);
-        final bal = (snap.data()?['account_balance'] ?? 0).toDouble();
-        tx.update(userDoc, {'account_balance': bal + amount});
-      });
-      _fetchAccountBalance();
-
-      _showResultDialog(success: true, message: 'funding_successful'.tr());
     } else {
-      // ❌ Save failed attempt for traceability
-      try {
-        await FirebaseFirestore.instance
-            .collection('failed_transactions')
-            .doc(uuid)
-            .set({
-          'transactionId': uuid,
-          'user_id': user.uid,
-          'amount': amount,
-          'fee': fee,
-          'total': total,
-          'status': 'FAILED',
-          'reason': failReason ?? 'Unknown reason',
-          'timestamp': FieldValue.serverTimestamp(),
-          'raw_response': {
-            'status_code': lastStatusRes?.statusCode,
-            'body': lastStatusRes?.body,
-          },
-        });
-      } catch (e) {
-        debugPrint('Failed to write failed_transactions: $e');
-      }
-
-      _showResultDialog(success: false, message: failReason ?? 'transaction_failed'.tr());
+      _showPendingTopUpDialog(requestId);
     }
-  } catch (e) {
-    Navigator.pop(context);
-    _showResultDialog(success: false, message: e.toString());
+  } on FirebaseFunctionsException catch (error) {
+    closeLoadingDialog();
+    if (!mounted) return;
+    final message = error.message?.trim().isNotEmpty == true
+        ? error.message!
+        : 'service_unavailable_msg'.tr();
+    await _resolveWalletTopUpAfterStartError(requestId, message);
+  } catch (error) {
+    closeLoadingDialog();
+    if (!mounted) return;
+    debugPrint('Wallet top-up error: $error');
+    await _resolveWalletTopUpAfterStartError(
+      requestId,
+      'service_unavailable_msg'.tr(),
+    );
   }
 }
 
@@ -641,37 +534,7 @@ Future<void> _processMoMoPayment(String number, double amount) async {
   }
 
   void _showResultDialog({required bool success, required String message}) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        backgroundColor: Colors.black,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Icon(
-          success ? Icons.check_circle : Icons.error,
-          color: success ? Colors.green : Colors.red,
-          size: 64,
-        ),
-        content: Text(
-          success ? '$message 🎉' : '${'funding_failed'.tr()} ❌\n\n$message',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-              color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        actions: [
-          Center(
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.orange,
-                foregroundColor: Colors.black,
-              ),
-              onPressed: () => Navigator.pop(context),
-child: Text('ok'.tr()),
-            ),
-          ),
-        ],
-      ),
-    );
+    showAnimatedFeedbackDialog(context: context, success: success, message: message);
   }
 
   /* ─────────────────────────  UI HELPERS  ────────────────────────── */

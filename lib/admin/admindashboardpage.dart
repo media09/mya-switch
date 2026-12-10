@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:intl/intl.dart';
+import 'admin_financial_operations_page.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   const AdminDashboardPage({super.key});
@@ -87,12 +89,18 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   Future<void> _updateStatus(
       String docId, String newStatus, int index) async {
     try {
-      await FirebaseFirestore.instance
+      await FirebaseFunctions.instance.httpsCallable('adminProcessWalletFundRequest').call({
+        'collection': 'mtn_payments',
+        'transactionId': docId,
+        'status': newStatus,
+      });
+      final refreshed = await FirebaseFirestore.instance
           .collection('mtn_payments')
           .doc(docId)
-          .update({'status': newStatus});
+          .get();
+      if (!mounted) return;
       setState(() {
-        _transactions[index] = _transactions[index]; // refresh
+        _transactions[index] = refreshed;
       });
     } catch (e) {
       _showSnackbar("Failed to update status: $e");
@@ -146,6 +154,15 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: 'Financial operations (admin only)',
+            icon: const Icon(Icons.account_balance_wallet, color: Colors.black),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AdminFinancialOperationsPage()),
+            ),
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(12.0),

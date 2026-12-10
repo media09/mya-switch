@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ class LocalTransferScreen2 extends StatefulWidget {
 
 class _LocalTransferScreen2State extends State<LocalTransferScreen2> {
   final TextEditingController _receiverController = TextEditingController();
+  final TextEditingController _receiverNameController = TextEditingController();
   final TextEditingController _senderController = TextEditingController();
   final TextEditingController _amountController = TextEditingController();
 
@@ -63,6 +65,7 @@ void _checkIfUserIsLoggedIn() {
   @override
   void dispose() {
     _receiverController.dispose();
+    _receiverNameController.dispose();
     _senderController.dispose();
     _amountController.dispose();
     super.dispose();
@@ -94,27 +97,27 @@ void _updateCarriersAndTitle() {
   final receiver = normalize(_receiverController.text);
   final sender = normalize(_senderController.text);
 
-  final List<String> mtnPrefixes = ['62', '651', '652', '653', '654', '680', '681', '682', '683', '684'];
+  final List<String> orangePrefixes = ['69', '655', '656', '657', '658', '659', '685', '686', '687', '688', '689'];
   final List<String> camtelPrefixes = ['62'];
 
   String? rCarrier;
   String? sCarrier;
   String? warning;
 
-  bool isMtnPrefix(String number) => mtnPrefixes.any((prefix) => number.startsWith(prefix));
+  bool isOrangePrefix(String number) => orangePrefixes.any((prefix) => number.startsWith(prefix));
   bool isCamtelPrefix(String number) => camtelPrefixes.any((prefix) => number.startsWith(prefix));
 
   if (receiver.length >= 2) {
-    if (isMtnPrefix(receiver)) {
-      rCarrier = 'mtn';
+    if (isOrangePrefix(receiver)) {
+      rCarrier = 'orange';
     } else if (isCamtelPrefix(receiver)) {
       rCarrier = 'camtel';
     }
   }
 
   if (sender.length >= 2) {
-    if (isMtnPrefix(sender)) {
-      sCarrier = 'mtn';
+    if (isOrangePrefix(sender)) {
+      sCarrier = 'orange';
     } else if (isCamtelPrefix(sender)) {
       sCarrier = 'camtel';
     }
@@ -122,12 +125,12 @@ void _updateCarriersAndTitle() {
 
   String dynamicTitle = tr('mya_pay');  // or 'MYA PAY' if you want hardcoded fallback
   if (rCarrier != null && sCarrier != null) {
-    if (sCarrier == 'mtn' && rCarrier == 'camtel') {
-      dynamicTitle = 'MoMo → CAMTEL';
-    } else if (sCarrier == 'camtel' && rCarrier == 'mtn') {
-      dynamicTitle = 'CAMTEL → MoMo';
-    } else if (sCarrier == rCarrier && rCarrier == 'mtn') {
-      dynamicTitle = 'MoMo → MoMo';
+    if (sCarrier == 'orange' && rCarrier == 'camtel') {
+      dynamicTitle = 'Orange Money → CAMTEL';
+    } else if (sCarrier == 'camtel' && rCarrier == 'orange') {
+      dynamicTitle = 'CAMTEL → Orange Money';
+    } else if (sCarrier == rCarrier && rCarrier == 'orange') {
+      dynamicTitle = 'Orange Money → Orange Money';
     } else if (sCarrier == rCarrier && rCarrier == 'camtel') {
       dynamicTitle = 'CAMTEL → CAMTEL';
     }
@@ -150,9 +153,7 @@ void _updateCarriersAndTitle() {
   Future<void> _pickContact(TextEditingController controller) async {
     final permission = await FlutterContacts.requestPermission();
     if (!permission) {
-      ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('contacts_permission_denied'))),
-      );
+      showAnimatedFeedbackDialog(context: context, success: false, message: tr('contacts_permission_denied'));
       return;
     }
 
@@ -160,9 +161,7 @@ SnackBar(content: Text(tr('contacts_permission_denied'))),
     final phoneContacts = contacts.where((c) => c.phones.isNotEmpty).toList();
 
     if (phoneContacts.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('no_contacts_found'))),
-      );
+      showAnimatedFeedbackDialog(context: context, success: false, message: tr('no_contacts_found'));
       return;
     }
 
@@ -189,6 +188,7 @@ title: Text(tr('select_contact')),
                       number = number.substring(3);
                     }
                     controller.text = number;
+                    if (controller == _receiverController) _receiverNameController.text = contact.displayName;
                   },
                 );
               },
@@ -223,12 +223,11 @@ Future<void> _initiatePayment() async {
 
   final senderRaw = _senderController.text.trim();
   final receiverRaw = _receiverController.text.trim();
+  final receiverName = _receiverNameController.text.trim();
   final amount = double.tryParse(_amountController.text.trim());
 
-  if (senderRaw.isEmpty || receiverRaw.isEmpty || amount == null || amount <= 0) {
-    ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('fill_all_fields'))),
-    );
+  if (senderRaw.isEmpty || receiverRaw.isEmpty || receiverName.isEmpty || amount == null || amount <= 0) {
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('fill_all_fields'));
     return;
   }
 
@@ -237,37 +236,30 @@ SnackBar(content: Text(tr('fill_all_fields'))),
   final receiver = normalizeNumber(receiverRaw);
 
   if (sender == receiver) {
-    ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('fill_all_fields'))),
-    );
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('fill_all_fields'));
     return;
   }
 
   final formattedSender = formatNumberWithCountryCode(sender);
   final formattedReceiver = formatNumberWithCountryCode(receiver);
 
-  final prefix = sender.substring(0, 2);
-  final isorange = ["62"].contains(prefix);
-  final iscamtel = prefix == "69";
+  final senderPrefix = sender.length >= 2 ? sender.substring(0, 2) : "";
+  final receiverPrefix = receiver.length >= 2 ? receiver.substring(0, 2) : "";
+  final isorange = ["69"].contains(senderPrefix);
+  final iscamtel = receiverPrefix == "62";
 
-  if (!isorange && !iscamtel) {
-    ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('orange_camtel_only'))),
-    );
+  if (!isorange) {
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('orange_camtel_only'));
     return;
   }
 
-  if (iscamtel) {
-    ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('camtel_not_supported'))),
-    );
+  if (!iscamtel) {
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('camtel_not_supported'));
     return;
   }
 
 if (momoOmFeePercentage == null) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text("Fee info not loaded. Please try again.")),
-  );
+  showAnimatedFeedbackDialog(context: context, success: false, message: "Fee info not loaded. Please try again.");
   return;
 }
 
@@ -277,11 +269,20 @@ final double total = amount + fee;
 
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) return;
+  final userSnapshot = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+  final senderName = (userSnapshot.data()?['fullName'] ?? user.displayName ?? 'Unknown').toString();
 
   final uuid = const Uuid().v4();
-  const String apiUser = "be72b69c-537e-48aa-a9ec-7a628a507ed8";
-  const String apiKey = "f10c3f09e38944d5bcf978cc634244bb";
-  const String subscriptionKey = "ace3604e499848009c3bbe52ad16e50d";
+  const String apiUser = '';
+  const String apiKey = '';
+  const String subscriptionKey = '';
+  if (apiUser.isEmpty || apiKey.isEmpty || subscriptionKey.isEmpty) {
+    _showResultDialog(
+      success: false,
+      message: 'Orange Money payment is not configured. Please contact support.',
+    );
+    return;
+  }
   final String basicAuth = base64Encode(utf8.encode('$apiUser:$apiKey'));
 
   _showLoadingDialog();
@@ -337,6 +338,8 @@ message: "${tr('payment_request_failed')}: ${payRes.statusCode}",
     // Save initial pending transaction with formatted numbers
     await FirebaseFirestore.instance.collection("orange_camtel").doc(uuid).set({
       "user_id": user.uid,
+      "sender_name": senderName,
+      "receiver_name": receiverName,
       "sender": formattedSender,
       "receiver": formattedReceiver,
       "amount": amount,
@@ -371,14 +374,14 @@ message: "${tr('payment_request_failed')}: ${payRes.statusCode}",
 
         if (status == "SUCCESSFUL") {
           paymentSuccess = true;
-          await FirebaseFirestore.instance.collection("ORANGE").doc(uuid).update({
+          await FirebaseFirestore.instance.collection("orange_camtel").doc(uuid).update({
             "status": "successful",
             "updatedAt": FieldValue.serverTimestamp(),
           });
           break;
         } else if (status == "FAILED" || status == "REJECTED") {
           failReason = reason.isNotEmpty ? reason : failReason;
-          await FirebaseFirestore.instance.collection("ORANGE").doc(uuid).update({
+          await FirebaseFirestore.instance.collection("orange_camtel").doc(uuid).update({
             "status": "failed",
             "updatedAt": FieldValue.serverTimestamp(),
           });
@@ -439,6 +442,21 @@ hintText: tr('enter_phone'),
                   onPressed: () => _pickContact(_receiverController),
                 ),
                 suffixIcon: _buildCarrierIcon(_receiverCarrier),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            Text('receiver_name'.tr(), style: const TextStyle(fontWeight: FontWeight.w500, color: Colors.white)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _receiverNameController,
+              textCapitalization: TextCapitalization.words,
+              style: const TextStyle(color: Colors.white),
+              decoration: InputDecoration(
+                hintText: 'enter_receiver_name'.tr(),
+                hintStyle: const TextStyle(color: Colors.white54),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               ),

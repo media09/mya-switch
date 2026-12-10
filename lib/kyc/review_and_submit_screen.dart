@@ -28,11 +28,12 @@ class ReviewAndSubmitPage extends StatefulWidget {
   State<ReviewAndSubmitPage> createState() => _ReviewAndSubmitPageState();
 }
 
-class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage>
-    with SingleTickerProviderStateMixin {
+class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage> {
   late Map<String, String> data; // editable copy
   late File frontImage, backImage, selfieVideo;
   final _fs = FirebaseService();
+  bool _isSubmitting = false;
+  final ValueNotifier<double> _uploadProgress = ValueNotifier<double>(0);
 
   @override
   void initState() {
@@ -56,6 +57,7 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage>
 
   @override
   void dispose() {
+    _uploadProgress.dispose();
     super.dispose();
   }
 
@@ -67,7 +69,7 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage>
         firstDate: DateTime(1900),
         lastDate: DateTime.now(),
       );
-      if (picked != null) {
+      if (picked != null && mounted) {
         setState(() => data[key] = DateFormat('yyyy-MM-dd').format(picked));
       }
       return;
@@ -92,23 +94,51 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage>
         ],
       ),
     );
-    if (ok == true) setState(() => data[key] = ctrl.text.trim());
+    if (ok == true && mounted) setState(() => data[key] = ctrl.text.trim());
+    ctrl.dispose();
   }
 
   Future<void> _pickImage(bool isFront) async {
     final XFile? picked =
         await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() =>
           isFront ? frontImage = File(picked.path) : backImage = File(picked.path));
     }
   }
 
   Future<void> _submit() async {
-    showDialog(
+    if (_isSubmitting) return;
+    setState(() => _isSubmitting = true);
+    _uploadProgress.value = 0;
+
+    showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
+      useRootNavigator: true,
+      builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        content: ValueListenableBuilder<double>(
+          valueListenable: _uploadProgress,
+          builder: (context, progress, child) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 8),
+              const CircularProgressIndicator(color: Colors.orange),
+              const SizedBox(height: 18),
+              LinearProgressIndicator(
+                value: progress == 0 ? null : progress,
+                minHeight: 6,
+                borderRadius: BorderRadius.circular(8),
+                backgroundColor: Colors.black12,
+                valueColor: const AlwaysStoppedAnimation<Color>(Colors.orange),
+              ),
+              const SizedBox(height: 10),
+              Text('${(progress * 100).round()}%'),
+            ],
+          ),
+        ),
+      ),
     );
 
     try {
@@ -117,46 +147,62 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage>
         frontImage: frontImage,
         backImage: backImage,
         selfieVideo: selfieVideo,
+        onProgress: (progress) => _uploadProgress.value = progress,
       );
 
-      if (mounted) {
-        Navigator.pop(context); // close loader
-        await showDialog(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(tr('success')),
-            content: Text(tr('kyc_success')),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const HomeController(initialIndex: 2),
-                  ),
-                  (_) => false,
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Text(tr('success')),
+          content: Text(tr('kyc_success')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const HomeController(initialIndex: 2),
                 ),
-                child: Text(tr('go_home')),
+                (_) => false,
               ),
-            ],
-          ),
-        );
-      }
+              child: Text(tr('go_home')),
+            ),
+          ],
+        ),
+      );
     } catch (e) {
       if (mounted) {
-        Navigator.pop(context);
+        Navigator.of(context, rootNavigator: true).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('${tr('submission_failed')}: $e')),
         );
       }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
-  Widget _infoRow(String key, String label) => ListTile(
-        title: Text('$label: ${data[key] ?? ''}',
-            style: const TextStyle(color: Colors.white)),
-        trailing: IconButton(
-          icon: const Icon(Icons.edit, color: Colors.white70),
-          onPressed: () => _editField(key, label),
+  Widget _infoRow(String key, String label) => Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFF171717),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white10),
+        ),
+        child: ListTile(
+          dense: true,
+          title: Text(label,
+              style: const TextStyle(color: Colors.white54, fontSize: 12)),
+          subtitle: Text(data[key] ?? '',
+              style: const TextStyle(color: Colors.white, fontSize: 15)),
+          trailing: IconButton(
+            tooltip: tr('edit'),
+            icon: const Icon(Icons.edit_outlined, color: Colors.orange),
+            onPressed: _isSubmitting ? null : () => _editField(key, label),
+          ),
         ),
       );
 
@@ -170,7 +216,7 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage>
             children: [
               Text(tr(key),
                   style: const TextStyle(
-                      fontWeight: FontWeight.bold, color: Colors.white70)),
+                      fontWeight: FontWeight.bold, color: Colors.orange)),
               const SizedBox(height: 6),
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
@@ -228,11 +274,29 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage>
   child: ListView(
     padding: const EdgeInsets.fromLTRB(20, 20, 20, 60),
     children: [
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF171717),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.orange.withOpacity(0.2)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.fact_check_outlined, color: Colors.orange, size: 28),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(tr('review_submit'),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
+                ),
+              ],
+            ),
+          ),
           _infoRow('fullName', tr('full_name')),
           _infoRow('dob', tr('date_of_birth')),
           _infoRow('placeOfBirth', tr('place_of_birth')),
           _infoRow('idNumber', tr('id_card_number')),
-          const Divider(color: Colors.white24),
           _imageCard('front_image', frontImage, true),
           const SizedBox(height: 10),
           _imageCard('back_image', backImage, false),
@@ -244,11 +308,13 @@ class _ReviewAndSubmitPageState extends State<ReviewAndSubmitPage>
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: green,
+                foregroundColor: Colors.black,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),
-              icon: const Icon(Icons.cloud_upload),
+              icon: Icon(_isSubmitting ? Icons.hourglass_top : Icons.cloud_upload),
               label: Text(tr('submit_all')),
-              onPressed: _submit,
+              onPressed: _isSubmitting ? null : _submit,
             ),
           ),
         ],

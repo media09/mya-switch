@@ -19,17 +19,14 @@ class _WaitingPageState extends State<WaitingPage>
   void initState() {
     super.initState();
 
+    _animationController = AnimationController(vsync: this, duration: const Duration(seconds: 1))..repeat(reverse: true);
     currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) {
       WidgetsBinding.instance.addPostFrameCallback(
           (_) => Navigator.of(context).pushReplacementNamed('/login'));
       return;
     }
-
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 1),
-    )..repeat(reverse: true);
+ 
   }
 
   @override
@@ -47,7 +44,6 @@ class _WaitingPageState extends State<WaitingPage>
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
       appBar: AppBar(
         backgroundColor: Colors.orange,
         title: Text(
@@ -66,6 +62,14 @@ class _WaitingPageState extends State<WaitingPage>
               filterField: 'user_id',
               statusField: 'status',
               typeLabel: 'MTN MoMo',
+            ),
+            const SizedBox(height: 20),
+            _buildSectionTitle('withdraw_funds1'.tr()),
+            _buildTransactionStream(
+              collection: 'withdrawals',
+              filterField: 'user_id',
+              statusField: 'status',
+              typeLabel: 'Withdraw Funds',
             ),
             const SizedBox(height: 20),
             _buildSectionTitle('western_union_sent'.tr()),
@@ -142,7 +146,11 @@ Query<Map<String, dynamic>> finalQuery = FirebaseFirestore.instance
           );
         }
 
-        if (snapshot.hasError || !snapshot.hasData || snapshot.data!.docs.isEmpty) {
+        if (snapshot.hasError) {
+          return Center(child: Text('error_loading_transactions'.tr(args: [snapshot.error.toString()]),
+            style: const TextStyle(color: Colors.redAccent), textAlign: TextAlign.center));
+        }
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
           return Center(
             child: Text(
               'no_pending_transactions'.tr(),

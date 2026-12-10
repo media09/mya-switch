@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -16,6 +16,7 @@ import 'package:mya_switch/widgets/home_controller.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await EasyLocalization.ensureInitialized();
+  await AppThemeController.instance.load();
   await Firebase.initializeApp();
   FirebaseFirestore.instance.settings = const Settings(
   persistenceEnabled: true,
@@ -24,8 +25,12 @@ void main() async {
 
 
   await FirebaseAppCheck.instance.activate(
-    androidProvider: AndroidProvider.debug,
-    appleProvider: AppleProvider.debug,
+    androidProvider: kReleaseMode
+        ? AndroidProvider.playIntegrity
+        : AndroidProvider.debug,
+    appleProvider: kReleaseMode
+        ? AppleProvider.appAttest
+        : AppleProvider.debug,
   );
 
   // ✅ Only call this on web
@@ -66,8 +71,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (user != null) {
       _authenticateUser();
     }
-
-    _initialPageFuture = _checkForUpdate(); // ✅ Lazy evaluation
+    _initialPageFuture = _checkForUpdate(); // Lazy evaluation
   }
 
   @override
@@ -179,23 +183,28 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'MYA SWITCH',
-      debugShowCheckedModeBanner: false,
-      theme: appTheme,
-      localizationsDelegates: context.localizationDelegates,
-      supportedLocales: context.supportedLocales,
-      locale: context.locale,
-      home: FutureBuilder<Widget>(
-        future: _initialPageFuture,
-        builder: (context, snapshot) {
-          if (!snapshot.hasData) {
-            return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
-            );
-          }
-          return snapshot.data!;
-        },
+    return AnimatedBuilder(
+      animation: AppThemeController.instance,
+      builder: (context, _) => MaterialApp(
+        title: 'MYA SWITCH',
+        debugShowCheckedModeBanner: false,
+        theme: appTheme,
+        darkTheme: appDarkTheme,
+        themeMode: AppThemeController.instance.themeMode,
+        localizationsDelegates: context.localizationDelegates,
+        supportedLocales: context.supportedLocales,
+        locale: context.locale,
+        home: FutureBuilder<Widget>(
+          future: _initialPageFuture,
+          builder: (context, snapshot) {
+            if (!snapshot.hasData) {
+              return const Scaffold(
+                body: Center(child: CircularProgressIndicator()),
+              );
+            }
+            return snapshot.data!;
+          },
+        ),
       ),
     );
   }

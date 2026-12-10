@@ -1,6 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
 class UpdatePinPage extends StatefulWidget {
@@ -14,11 +14,12 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
   final TextEditingController _pinController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   bool _hasPin = false;
   bool _showPasswordPrompt = false;
   bool _loading = true;
+  bool _saving = false;
+  bool _verifyingPassword = false;
 
   @override
   void initState() {
@@ -27,42 +28,62 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
   }
 
   Future<void> _checkIfPinExists() async {
-    final uid = _auth.currentUser?.uid;
-    if (uid == null) return;
-    final doc = await _firestore.collection('users').doc(uid).get();
-    setState(() {
-      _hasPin = doc.data()?['pin'] != null;
-      _showPasswordPrompt = _hasPin;
-      _loading = false;
-    });
+    if (_auth.currentUser == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    try {
+      // The status callable also performs the one-time legacy PIN migration.
+      final result = await FirebaseFunctions.instance.httpsCallable('getWithdrawalPinStatus').call();
+      if (!mounted) return;
+      setState(() {
+        _hasPin = result.data['hasPin'] == true;
+        final hasPasswordProvider = _auth.currentUser?.providerData
+                .any((provider) => provider.providerId == 'password') ??
+            false;
+        // Password accounts reauthenticate here. Phone/Google accounts must have
+        // signed in recently; the callable enforces the same ten-minute window.
+        _showPasswordPrompt = hasPasswordProvider;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _showSnack('Unable to check PIN security. Please try again.');
+    }
   }
 
   Future<void> _savePin() async {
     final uid = _auth.currentUser?.uid;
     final pin = _pinController.text.trim();
 
+    if (_saving) return;
     if (uid == null || pin.length != 4) {
       _showSnack('enter_valid_pin'.tr());
       return;
     }
 
+    setState(() => _saving = true);
     try {
-      await _firestore.collection('users').doc(uid).set({
-        'pin': pin
-      }, SetOptions(merge: true));
-
+      await FirebaseFunctions.instance.httpsCallable('setWithdrawalPin').call({'pin': pin});
+      await _auth.currentUser?.getIdToken(true);
       _showSnack(_hasPin ? 'pin_updated_successfully'.tr() : 'pin_set_successfully'.tr());
-      Navigator.pop(context);
+      if (mounted) Navigator.pop(context);
+    } on FirebaseFunctionsException catch (e) {
+      _showSnack(e.message ?? 'failed_to_save_pin'.tr());
     } catch (e) {
       _showSnack('failed_to_save_pin'.tr());
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
   Future<void> _verifyPasswordAndProceed() async {
+    if (_verifyingPassword) return;
     final password = _passwordController.text.trim();
     final user = _auth.currentUser;
 
-    if (user == null || password.isEmpty) {
+    if (user == null || user.email == null || password.isEmpty) {
       _showSnack('please_enter_password'.tr());
       return;
     }
@@ -72,15 +93,20 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
       password: password,
     );
 
+    setState(() => _verifyingPassword = true);
     try {
       await user.reauthenticateWithCredential(cred);
-      setState(() => _showPasswordPrompt = false);
+      await user.getIdToken(true);
+      if (mounted) setState(() => _showPasswordPrompt = false);
     } catch (e) {
       _showSnack('invalid_password'.tr());
+    } finally {
+      if (mounted) setState(() => _verifyingPassword = false);
     }
   }
 
   void _showSnack(String msg) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(msg), backgroundColor: Colors.red),
     );
@@ -89,7 +115,6 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
       appBar: AppBar(
         backgroundColor: Colors.orange,
         title: Text(_hasPin ? 'update_pin'.tr() : 'set_pin'.tr(),
@@ -115,9 +140,9 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
                     ),
                     const SizedBox(height: 20),
                     ElevatedButton(
-                      onPressed: _verifyPasswordAndProceed,
+                      onPressed: _verifyingPassword ? null : _verifyPasswordAndProceed,
                       style: _btnStyle(),
-                      child: Text('verify_password'.tr()),
+                      child: _verifyingPassword ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black)) : Text('verify_password'.tr()),
                     ),
                   ] else ...[
                     TextField(
@@ -130,15 +155,22 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
                     ),
                     const SizedBox(height: 20),
                     ElevatedButton(
-                      onPressed: _savePin,
+                      onPressed: _saving ? null : _savePin,
                       style: _btnStyle(),
-                      child: Text(_hasPin ? 'update_pin_button'.tr() : 'set_pin_button'.tr()),
+                      child: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black)) : Text(_hasPin ? 'update_pin_button'.tr() : 'set_pin_button'.tr()),
                     ),
                   ]
                 ],
               ),
             ),
     );
+  }
+
+  @override
+  void dispose() {
+    _pinController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   InputDecoration _inputDecoration(String hint) => InputDecoration(

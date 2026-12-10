@@ -21,7 +21,7 @@ Transaction Details:
 
 You will be notified again when the transaction status changes.
 
-Best regards,  
+Best regards,
 Your App Team
   `;
 }
@@ -61,7 +61,6 @@ exports.sendWUReceiveEmail = functions.firestore
 
     console.log(`Email queued to ${email} for WU receive transaction.`);
   });
-
 
 // Listen to status change
 
@@ -118,13 +117,8 @@ exports.sendWUStatusUpdateEmail = functions.firestore
     return null;
   });
 
-
-
-  
-
-
 // westernunionsendpage starts
-  
+
 exports.sendApprovedTransactionEmail = functions.firestore
   .document("west_union/{transactionId}")
   .onUpdate(async (change, context) => {
@@ -142,7 +136,11 @@ exports.sendApprovedTransactionEmail = functions.firestore
       return null;
     }
 
-    const userId = after.userId;
+    const userId = after.user_id || after.userId;
+    if (!userId) {
+      console.log("Western Union send approval email skipped: user_id missing");
+      return null;
+    }
     const userDoc = await admin.firestore().collection("users").doc(userId).get();
     const userData = userDoc.data();
 
@@ -153,10 +151,10 @@ exports.sendApprovedTransactionEmail = functions.firestore
 
     const emailHtml = `
       <h2>🎉 Your Western Union Transaction Was Successful</h2>
-      <p>Hello ${userData.fullname || "User"},</p>
-      <p>Your transaction of <strong>${after.amount} ${after.currency}</strong> has been Successful.</p>
-      <p><strong>Transaction ID:</strong> ${after.id}</p>
-      <p><strong>Transfer Method:</strong> ${after.transferMethod}</p>
+      <p>Hello ${userData.fullName || userData.fullname || after.user_name || "User"},</p>
+      <p>Your transaction of <strong>${after.amount} ${after.currency || "XAF"}</strong> has been approved.</p>
+      <p><strong>Transaction ID:</strong> ${after.transactionId || context.params.transactionId}</p>
+      <p><strong>Transfer Method:</strong> ${after.payment_method || "-"}</p>
       <p><strong>Status:</strong> ${after.status}</p>
       <p>Thank you for using our service.</p>
     `;
@@ -171,11 +169,7 @@ exports.sendApprovedTransactionEmail = functions.firestore
     });
   });
 
-
-
-
-
-    //MTN TO PREPAID starts
+    // MTN TO PREPAID starts
 exports.sendApprovalEmail = functions.firestore
   .document("mtn_payments/{transactionId}")
   .onUpdate(async (change, context) => {
@@ -189,7 +183,9 @@ exports.sendApprovalEmail = functions.firestore
       const userEmail = after.userEmail;
       const fullName = after.fullName || "User";
       const card = after.card;
-      const cardNumber = after.cardNumber;
+      const rawCardNumber = String(after.cardNumber || "").replace(/\D/g, "");
+      const cardNumber = rawCardNumber.length >= 4 ?
+        "•••• •••• •••• " + rawCardNumber.slice(-4) : "••••";
       const amount = after.amount;
       const currency = after.currency || "XAF";
       const approvedAt = new Date().toISOString();
@@ -223,3 +219,8 @@ exports.sendApprovalEmail = functions.firestore
         .add(emailData);
     }
   });
+
+// Secure financial operations: callable functions with server-side PIN and admin authorization.
+Object.assign(exports, require("./financial_security")(admin));
+Object.assign(exports, require("./wallet_topup")(admin));
+Object.assign(exports, require("./kyc_notifications")(admin));
