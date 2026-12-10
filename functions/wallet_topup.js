@@ -475,11 +475,15 @@ module.exports = (admin) => {
         Math.round(providerTotal) !== Math.round(requestedTotal)) {
       throw new HttpsError("failed-precondition", "The confirmed MTN payment does not match this request.");
     }
-    const fee = providerTotal - amount;
-    const feePercent = amount > 0 ? fee / amount * 100 : NaN;
-    if (!Number.isFinite(fee) || fee < 0 || !Number.isFinite(feePercent) || feePercent >= 100) {
-      throw new HttpsError("failed-precondition", "The confirmed Western Union payment total is invalid.");
+    const feeSnap = await db.collection("fees").doc(FEE_DOC_ID).get();
+    const configuredFeePercent = feeSnap.exists ? Number(feeSnap.get("western_union")) : NaN;
+    const expectedTotal = amount + amount * configuredFeePercent / 100;
+    if (!Number.isFinite(configuredFeePercent) || configuredFeePercent < 0 ||
+        configuredFeePercent >= 100 || Math.round(expectedTotal) !== Math.round(providerTotal)) {
+      throw new HttpsError("failed-precondition", "The confirmed Western Union amount does not match the configured fee.");
     }
+    const fee = amount * configuredFeePercent / 100;
+    const feePercent = configuredFeePercent;
 
     const userRef = db.collection("users").doc(uid);
     const transactionRef = db.collection("west_union").doc(requestId);
