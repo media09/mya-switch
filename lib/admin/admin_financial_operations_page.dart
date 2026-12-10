@@ -14,6 +14,7 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
   bool _busy = false;
   String? _error;
   List<Map<String, dynamic>> _westernUnion = [];
+  List<Map<String, dynamic>> _westernUnionSends = [];
   List<Map<String, dynamic>> _withdrawals = [];
   List<Map<String, dynamic>> _vertoTransfers = [];
 
@@ -31,6 +32,8 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
       if (!mounted) return;
       setState(() {
         _westernUnion = (data['westernUnion'] as List? ?? [])
+            .map((item) => Map<String, dynamic>.from(item as Map)).toList();
+        _westernUnionSends = (data['westernUnionSends'] as List? ?? [])
             .map((item) => Map<String, dynamic>.from(item as Map)).toList();
         _withdrawals = (data['withdrawals'] as List? ?? [])
             .map((item) => Map<String, dynamic>.from(item as Map)).toList();
@@ -132,6 +135,58 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
       });
     });
   }
+
+  Future<void> _westernUnionSendAction(Map<String, dynamic> tx, String status) async {
+    String reason = '';
+    if (status == 'rejected') {
+      final value = await _askValue('Rejection reason', 'Explain why the Western Union send cannot be processed');
+      if (value == null) return;
+      reason = value;
+    }
+    await _perform(() async {
+      await _functions.httpsCallable('adminProcessWalletFundRequest').call({
+        'collection': 'west_union',
+        'transactionId': tx['id'],
+        'status': status,
+        'reason': reason,
+      });
+    });
+  }
+
+  Widget _westernUnionSendCard(Map<String, dynamic> tx) => Card(
+    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Western Union send · ${tx['id']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text('Recipient: ${tx['recipient_name']}'),
+        Text('Destination: ${tx['recipient_city']}, ${tx['recipient_country']}'),
+        Text('Phone: ${tx['recipient_phone']}'),
+        Text('Amount: ${tx['amount']} XAF · Fee: ${tx['fee']} · Wallet debit: ${tx['total']} XAF'),
+        Text('User: ${tx['user_id']} · Status: ${tx['status']}'),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          if (tx['status'] == 'pending')
+            ElevatedButton(
+              onPressed: _busy ? null : () => _westernUnionSendAction(tx, 'approved'),
+              child: const Text('Approve'),
+            ),
+          if (tx['status'] == 'pending')
+            OutlinedButton(
+              onPressed: _busy ? null : () => _westernUnionSendAction(tx, 'rejected'),
+              child: const Text('Reject & refund'),
+            ),
+          if (tx['status'] == 'rejected' && tx['refunded'] != true)
+            ElevatedButton(
+              onPressed: _busy ? null : () => _westernUnionSendAction(tx, 'rejected'),
+              child: const Text('Reconcile refund'),
+            ),
+        ]),
+        const Text('Rejection refunds the wallet debit once through the server.',
+          style: TextStyle(fontSize: 11, color: Colors.grey)),
+      ]),
+    ),
+  );
 
   Future<void> _vertoAction(Map<String, dynamic> tx, String status) async {
     String note = '';
@@ -345,6 +400,11 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
                           const Padding(padding: EdgeInsets.all(16), child: Text('No pending receive requests.'))
                         else
                           ..._westernUnion.map(_westernUnionCard),
+                        _sectionTitle('Western Union sends · Wallet funded', _westernUnionSends.length),
+                        if (_westernUnionSends.isEmpty)
+                          const Padding(padding: EdgeInsets.all(16), child: Text('No pending Western Union sends.'))
+                        else
+                          ..._westernUnionSends.map(_westernUnionSendCard),
                         _sectionTitle('Verto transfers · Manual payout', _vertoTransfers.length),
                         if (_vertoTransfers.isEmpty)
                           const Padding(padding: EdgeInsets.all(16), child: Text('No pending Verto transfers.'))
