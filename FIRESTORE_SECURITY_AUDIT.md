@@ -3,15 +3,15 @@
 ## Scope and status
 
 This audit is based on:
-- The deployed Firestore rules supplied by the project owner on 2026-12-10.
+- The Firestore rules text previously supplied by the project owner on 2026-12-10 (a snapshot not tracked in this repository).
 - The repository source on branch `feature/wallet-topup-security`.
 - The Flutter and Cloud Functions files listed below.
 
 This is a source-code audit, not a live database inspection. It does not certify every collection, document shape, production index, Firebase extension, or every admin screen. No rules have been deployed and no production data has been changed.
 
-## Critical finding: overlapping catch-all grant
+## Critical finding in the previously supplied rules snapshot: overlapping catch-all grant
 
-The supplied rules contain:
+That supplied snapshot contains:
 
 ```javascript
 match /{document=**} {
@@ -21,7 +21,7 @@ match /{document=**} {
 
 Firestore grants access if any matching `allow` expression evaluates to true. Therefore, narrower denials in individual matches do not override this authenticated catch-all.
 
-Consequences confirmed from the supplied rules:
+Consequences present in that supplied snapshot:
 - Any signed-in user can read and write documents in collections not otherwise protected.
 - The `users` rule's `allow update, delete: if false` does not prevent the catch-all from allowing those operations.
 - `admin_devices` and `verifications` are public because their explicit rules use `if true`.
@@ -82,7 +82,7 @@ Required rules:
 - No client create/update/delete on server-managed `fund_transactions` and `failed_transactions`.
 - No client write to `users.account_balance`.
 
-The deployed rules supplied by the owner currently fail these requirements because of the catch-all.
+The supplied snapshot fails these requirements because of the catch-all. The current live rules have not been independently retrieved in this pass; confirm that the deployed version still matches this snapshot before applying changes.
 
 ### Existing client-side financial writes that block a safe global balance lock
 
@@ -164,5 +164,5 @@ This is an observed inventory, not proof that no other collections exist. Collec
 
 - PR #10 contains the server-side MTN wallet top-up implementation and the server-held MTN collection helpers used by the downstream Western Union flow.
 - The repository has no tracked `firestore.rules` or `storage.rules` file on the reviewed branches or in the tracked path history. The existing `firebase.json` does not configure either rules file.
-- The exact live rules were not retrieved from Firebase during this audit. A previous note reported a broad authenticated recursive grant, but the deployed text has not been verified here; treat that specific finding as unconfirmed until the live rules or original file is available.
+- The exact live rules were not retrieved from Firebase during this audit. The previously supplied snapshot reported a broad authenticated recursive grant. Treat it as a serious risk that requires live revalidation because the original file is not tracked in this repository and the current Firebase rules were not independently retrieved.
 - This PR is an audit and migration plan only. No replacement rules file was created, and no rules were deployed. Restrictive rules must not be activated until the original rules and all required access paths are verified.
