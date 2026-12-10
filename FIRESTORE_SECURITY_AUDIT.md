@@ -15,7 +15,7 @@ Repository inspection found:
 - The existing `firebase.json` does not configure Firestore or Storage rules.
 - `functions/firestore-security-rules.addendum` is only a partial addendum; it is not a complete ruleset and must not be deployed by itself.
 
-A previous audit note reported a broad authenticated recursive grant. The exact deployed rules text is not available in this repository, and live rules were not retrieved in this session; therefore that specific deployed-rule finding must be verified against the actual rules before it is treated as confirmed.
+The rules text previously supplied by the project owner described a broad authenticated recursive grant. That snapshot is not tracked in this repository, and the current live rules were not independently retrieved in this session. Treat the snapshot as a serious risk and revalidate it against the currently deployed rules before applying changes.
 
 **No replacement rules file was created.** The original rules must be located before they can be safely corrected. Reconstructing or replacing them would risk breaking existing owner reads, KYC submissions, admin review, wallet history, and transaction workflows.
 
