@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -276,63 +277,24 @@ final double total = amount + fee;
   final userName = (userDoc.data()?['fullName'] ?? user.displayName ?? 'Unknown').toString();
 
   final uuid = const Uuid().v4();
-  const String apiUser = "be72b69c-537e-48aa-a9ec-7a628a507ed8";
-  const String apiKey = "f10c3f09e38944d5bcf978cc634244bb";
-  const String subscriptionKey = "ace3604e499848009c3bbe52ad16e50d";
-  final String basicAuth = base64Encode(utf8.encode('$apiUser:$apiKey'));
-
   _showLoadingDialog();
 
   try {
-    // 1. Get token
-    final tokenRes = await http.post(
-      Uri.parse("https://proxy.momoapi.mtn.com/collection/token/"),
-      headers: {
-        "Authorization": "Basic $basicAuth",
-        "Ocp-Apim-Subscription-Key": subscriptionKey,
-        "Content-Type": "application/json"
-      },
-    );
+    final functions = FirebaseFunctions.instance;
+    await functions.httpsCallable('startMtnCollectionPayment').call({
+      'requestId': uuid,
+      'phone': formattedSender,
+      'amount': total.round(),
+      'baseAmount': amount,
+      'service': 'local_transfer',
+      'payerMessage': 'Local Transfer',
+      'payeeNote': 'Transfer via MYA',
+    });
 
-    final token = jsonDecode(tokenRes.body)["access_token"];
-    if (token == null) throw Exception("No token returned");
-
-    // 2. Request to pay
-    final payload = {
-      "amount": total.toStringAsFixed(0),
-      "currency": "XAF",
-      "externalId": uuid,
-      "payer": {
-        "partyIdType": "MSISDN",
-        "partyId": formattedSender,  // Use formatted sender with country code
-      },
-      "payerMessage": "Local Transfer",
-      "payeeNote": "Transfer via MYA"
-    };
-
-    final payRes = await http.post(
-      Uri.parse("https://proxy.momoapi.mtn.com/collection/v1_0/requesttopay"),
-      headers: {
-        "Authorization": "Bearer $token",
-        "Ocp-Apim-Subscription-Key": subscriptionKey,
-        "X-Target-Environment": "mtncameroon",
-        "X-Reference-Id": uuid,
-        "Content-Type": "application/json",
-      },
-      body: jsonEncode(payload),
-    );
-
-    if (payRes.statusCode != 202) {
-      Navigator.pop(context); // Close loading
-      _showResultDialog(
-        success: false,
-message: "${tr('payment_request_failed')}: ${payRes.statusCode}",
-      );
-      return;
-    }
-
-    // Save initial pending transaction with formatted numbers
-    await FirebaseFirestore.instance.collection("momo_camtel").doc(uuid).set({
+    final transactionRef = FirebaseFirestore.instance
+        .collection("momo_camtel")
+        .doc(uuid);
+    await transactionRef.set({
       "user_id": user.uid,
       "user_name": userName,
       "sender_name": userName,
@@ -347,51 +309,42 @@ message: "${tr('payment_request_failed')}: ${payRes.statusCode}",
       "transactionId": uuid,
     });
 
-    // 3. Poll for payment status
-    bool paymentSuccess = false;
-    String failReason = 'Payment failed or timed out.';
-
-    for (int i = 0; i < 6; i++) {
+    var status = "PENDING";
+    var failReason = 'Payment failed or timed out.';
+    for (var attempt = 0; attempt < 6; attempt++) {
       await Future.delayed(const Duration(seconds: 5));
-
-      final statusRes = await http.get(
-        Uri.parse("https://proxy.momoapi.mtn.com/collection/v1_0/requesttopay/$uuid"),
-        headers: {
-          "Authorization": "Bearer $token",
-          "Ocp-Apim-Subscription-Key": subscriptionKey,
-          "X-Target-Environment": "mtncameroon",
-          "X-Reference-Id": uuid,
-        },
-      );
-
-      if (statusRes.statusCode == 200) {
-        final statusBody = jsonDecode(statusRes.body);
-        final status = statusBody['status'];
-        final reason = statusBody['reason'] ?? '';
-
-        if (status == "SUCCESSFUL") {
-          paymentSuccess = true;
-          await FirebaseFirestore.instance.collection("momo_camtel").doc(uuid).update({
-            "status": "successful",
-            "updatedAt": FieldValue.serverTimestamp(),
-          });
-          break;
-        } else if (status == "FAILED" || status == "REJECTED") {
-          failReason = reason.isNotEmpty ? reason : failReason;
-          await FirebaseFirestore.instance.collection("momo_camtel").doc(uuid).update({
-            "status": "failed",
-            "updatedAt": FieldValue.serverTimestamp(),
-          });
-          break;
-        }
+      final result = await functions
+          .httpsCallable('checkMtnCollectionPayment')
+          .call({'requestId': uuid});
+      final data = Map<String, dynamic>.from(result.data as Map);
+      status = (data['status'] ?? 'PENDING').toString().toUpperCase();
+      final reason = (data['reason'] ?? '').toString();
+      if (reason.isNotEmpty) failReason = reason;
+      if (status == "SUCCESSFUL" || status == "FAILED" ||
+          status == "REJECTED" || status == "TIMEOUT") {
+        break;
       }
     }
 
-    Navigator.pop(context); // Close loading dialog
+    final paymentSuccess = status == "SUCCESSFUL";
+    if (paymentSuccess) {
+      await transactionRef.update({
+        "status": "successful",
+        "updatedAt": FieldValue.serverTimestamp(),
+      });
+    } else if (status == "FAILED" || status == "REJECTED" || status == "TIMEOUT") {
+      await transactionRef.update({
+        "status": "failed",
+        "updatedAt": FieldValue.serverTimestamp(),
+      });
+    }
 
+    if (mounted) Navigator.pop(context);
     _showResultDialog(
       success: paymentSuccess,
-message: paymentSuccess ? tr('payment_success') : failReason,
+      message: paymentSuccess
+          ? tr('payment_success')
+          : (status == "PENDING" ? "Payment confirmation is pending. Check your transaction status before trying again." : failReason),
     );
   } catch (e) {
     if (mounted) Navigator.pop(context);
