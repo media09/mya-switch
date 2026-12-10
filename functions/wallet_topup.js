@@ -483,8 +483,6 @@ module.exports = (admin) => {
       throw new HttpsError("failed-precondition", "The confirmed Western Union amount does not match the configured fee.");
     }
     const fee = amount * configuredFeePercent / 100;
-    const feePercent = configuredFeePercent;
-
     const userRef = db.collection("users").doc(uid);
     const transactionRef = db.collection("west_union").doc(requestId);
     const kycQuery = db.collection("kyc_submissions").where("user_id", "==", uid)
@@ -522,7 +520,6 @@ module.exports = (admin) => {
       if (kycStatus !== "approved") {
         throw new HttpsError("failed-precondition", "Approved KYC is required for Western Union.");
       }
-      const feePercent = fee / amount * 100;
       const total = providerTotal;
       const fullName = String(userSnap.get("fullName") || "");
       const now = admin.firestore.FieldValue.serverTimestamp();
@@ -546,7 +543,7 @@ module.exports = (admin) => {
         fee,
         total,
         currency: "XAF",
-        fee_percent: feePercent,
+        fee_percent: configuredFeePercent,
         payment_method: "momo",
         payment_status: "successful",
         payment_reference: requestId,
