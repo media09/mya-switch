@@ -276,6 +276,13 @@ final double total = amount + fee;
   const String apiUser = '';
   const String apiKey = '';
   const String subscriptionKey = '';
+  if (apiUser.isEmpty || apiKey.isEmpty || subscriptionKey.isEmpty) {
+    _showResultDialog(
+      success: false,
+      message: 'Orange Money payment is not configured. Please contact support.',
+    );
+    return;
+  }
   final String basicAuth = base64Encode(utf8.encode('$apiUser:$apiKey'));
 
   _showLoadingDialog();
