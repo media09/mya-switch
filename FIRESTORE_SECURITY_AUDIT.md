@@ -162,6 +162,7 @@ This is an observed inventory, not proof that no other collections exist. Collec
 
 ## Current status
 
-- PR #10 contains the server-side MTN wallet top-up implementation, but it has not been built or tested and is not production-ready.
-- The actual deployed rules were supplied and audited; the broad authenticated catch-all is a critical vulnerability.
-- This branch contains the audit and migration plan. A restrictive production ruleset is intentionally not activated yet because it would break known client-side financial flows until those flows are migrated and tested.
+- PR #10 contains the server-side MTN wallet top-up implementation and the server-held MTN collection helpers used by the downstream Western Union flow.
+- The repository has no tracked `firestore.rules` or `storage.rules` file on the reviewed branches or in the tracked path history. The existing `firebase.json` does not configure either rules file.
+- The exact live rules were not retrieved from Firebase during this audit. A previous note reported a broad authenticated recursive grant, but the deployed text has not been verified here; treat that specific finding as unconfirmed until the live rules or original file is available.
+- This PR is an audit and migration plan only. No replacement rules file was created, and no rules were deployed. Restrictive rules must not be activated until the original rules and all required access paths are verified.
