@@ -231,6 +231,10 @@ Future<void> _initiatePayment() async {
     showAnimatedFeedbackDialog(context: context, success: false, message: tr('fill_all_fields'));
     return;
   }
+  if (amount != amount.roundToDouble()) {
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('enter_valid_amount'));
+    return;
+  }
 
   // Normalize numbers (remove non-digit and country code if present)
   final sender = normalizeNumber(senderRaw);
