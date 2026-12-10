@@ -26,7 +26,7 @@ async function signIn(uid) {
 async function call(name, data, token = userToken) {
   const response = await fetch(`${base}/${name}`, {
     method: "POST",
-    headers: {"content-type": "application/json", authorization: `Bearer ${token}`},
+    headers: {"content-type": "application/json", "authorization": `Bearer ${token}`},
     body: JSON.stringify({data}),
   });
   const body = await response.json();
@@ -63,7 +63,11 @@ before(async () => {
     ["wallet-test-user", {}],
     ["wallet-test-admin", {admin: true}],
   ]) {
-    try { await auth.deleteUser(uid); } catch {}
+    try {
+      await auth.deleteUser(uid);
+    } catch (error) {
+      // A missing emulator user is expected on the first run.
+    }
     await auth.createUser({uid, email: `${uid}@example.test`, password: "TestPassword123!"});
     await auth.setCustomUserClaims(uid, claims);
   }
