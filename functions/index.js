@@ -193,7 +193,9 @@ exports.sendApprovalEmail = functions.firestore
       const userEmail = after.userEmail;
       const fullName = after.fullName || "User";
       const card = after.card;
-      const cardNumber = after.cardNumber;
+      const rawCardNumber = String(after.cardNumber || "").replace(/\\D/g, "");
+      const cardNumber = rawCardNumber.length >= 4 ?
+        "•••• •••• •••• " + rawCardNumber.slice(-4) : "••••";
       const amount = after.amount;
       const currency = after.currency || "XAF";
       const approvedAt = new Date().toISOString();
