@@ -461,15 +461,27 @@ module.exports = (admin) => {
     if (provider.status !== "SUCCESSFUL") {
       throw new HttpsError("failed-precondition", "MTN has not confirmed this payment as successful.");
     }
+    const providerTotal = Number(provider.raw && provider.raw.amount);
+    const requestedTotal = Number(data.total);
+    if (String(provider.raw && provider.raw.externalId || "") !== requestId ||
+        String(provider.raw && provider.raw.currency || "").toUpperCase() !== "XAF" ||
+        !Number.isFinite(providerTotal) || !Number.isFinite(requestedTotal) ||
+        Math.round(providerTotal) !== Math.round(requestedTotal)) {
+      throw new HttpsError("failed-precondition", "The confirmed MTN payment does not match this request.");
+    }
+    const fee = providerTotal - amount;
+    const feePercent = amount > 0 ? fee / amount * 100 : NaN;
+    if (!Number.isFinite(fee) || fee < 0 || !Number.isFinite(feePercent) || feePercent >= 100) {
+      throw new HttpsError("failed-precondition", "The confirmed Western Union payment total is invalid.");
+    }
 
     const userRef = db.collection("users").doc(uid);
-    const feeRef = db.collection("fees").doc(FEE_DOC_ID);
     const transactionRef = db.collection("west_union").doc(requestId);
     const kycQuery = db.collection("kyc_submissions").where("user_id", "==", uid)
       .orderBy("timestamp", "desc").limit(1);
     return db.runTransaction(async (tx) => {
-      const [existing, userSnap, feeSnap, kycSnap] = await Promise.all([
-        tx.get(transactionRef), tx.get(userRef), tx.get(feeRef), tx.get(kycQuery),
+      const [existing, userSnap, kycSnap] = await Promise.all([
+        tx.get(transactionRef), tx.get(userRef), tx.get(kycQuery),
       ]);
       if (existing.exists) {
         const same = existing.get("user_id") === uid &&
@@ -492,20 +504,16 @@ module.exports = (admin) => {
           total: Number(existing.get("total") || amount),
         };
       }
-      if (!userSnap.exists || !feeSnap.exists) {
-        throw new HttpsError("failed-precondition", "User or fee configuration is unavailable.");
+      if (!userSnap.exists) {
+        throw new HttpsError("not-found", "Western Union sender profile was not found.");
       }
       const kycStatus = kycSnap.empty ? "" :
         String(kycSnap.docs[0].get("kycstatus") || "").toLowerCase();
       if (kycStatus !== "approved") {
         throw new HttpsError("failed-precondition", "Approved KYC is required for Western Union.");
       }
-      const feePercent = Number(feeSnap.get("western_union"));
-      if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent >= 100) {
-        throw new HttpsError("failed-precondition", "Western Union fee configuration is invalid.");
-      }
-      const fee = amount * feePercent / 100;
-      const total = amount + fee;
+      const feePercent = fee / amount * 100;
+      const total = providerTotal;
       const fullName = String(userSnap.get("fullName") || "");
       const now = admin.firestore.FieldValue.serverTimestamp();
       tx.create(transactionRef, {
