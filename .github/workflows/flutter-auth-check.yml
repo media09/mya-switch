@@ -96,3 +96,30 @@ jobs:
             functions/package.json
             functions/package-lock.json
           if-no-files-found: error
+
+  wallet-security-emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - name: Set up Java for Firebase emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Functions dependencies
+        working-directory: functions
+        run: npm ci
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
+      - name: Run wallet and withdrawal security tests in isolated emulators
+        run: firebase emulators:exec --project demo-mya-switch --only auth,firestore,functions "cd functions && npm test"
