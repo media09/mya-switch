@@ -134,7 +134,7 @@ module.exports = (admin) => {
       }
       const uid = String(transactionSnap.get("user_id") || "");
       const amount = Number(transactionSnap.get("amount"));
-      if (!uid || !Number.isSafeInteger(amount) || amount <= 0) {
+      if (!uid || !Number.isFinite(amount) || amount <= 0) {
         throw new HttpsError("failed-precondition", "Top-up transaction data is invalid.");
       }
       const userRef = db.collection("users").doc(uid);
