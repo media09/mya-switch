@@ -66,8 +66,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (user != null) {
       _authenticateUser();
     }
-
-    _initialPageFuture = _checkForUpdate(); // ✅ Lazy evaluation
+    _initialPageFuture = _checkForUpdate(); // Lazy evaluation
   }
 
   @override

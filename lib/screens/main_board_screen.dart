@@ -28,6 +28,7 @@ class MainBoardScreen extends StatefulWidget {
 
 class _MainBoardScreenState extends State<MainBoardScreen> {
   double accountBalance = 0;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _balanceSubscription;
 
     String? carrier;
   String? carrierLogo;
@@ -40,10 +41,21 @@ void initState() {
   super.initState();
   _secureAccessCheck();
   _fetchAccountBalance();
-_listenToWithdrawalChanges();
-_listenToWesternUnionChanges();
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  if (uid != null) {
+    _balanceSubscription = FirebaseFirestore.instance.collection('users').doc(uid).snapshots().listen((snapshot) {
+      final value = snapshot.data()?['account_balance'];
+      if (mounted && value is num) setState(() => accountBalance = value.toDouble());
+    });
+  }
 
 }
+
+  @override
+  void dispose() {
+    _balanceSubscription?.cancel();
+    super.dispose();
+  }
 
   /* ───────────────────── AUTH / BALANCE HELPERS  ─────────────────── */
 
@@ -100,127 +112,6 @@ Future<void> _secureAccessCheck() async {
   }
   return 0.02; // Fallback to 5% if not found
 }
-
-
-void _listenToWithdrawalChanges() {
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null) return;
-
-  FirebaseFirestore.instance
-      .collection('withdrawals')
-      .where('user_id', isEqualTo: user.uid)
-      .where('status', isEqualTo: 'rejected')
-      .where('refunded', isEqualTo: false)
-      .snapshots()
-      .listen((snapshot) async {
-    for (final doc in snapshot.docs) {
-      final withdrawalRef = doc.reference;
-      final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
-
-      try {
-        await FirebaseFirestore.instance.runTransaction((tx) async {
-          final withdrawalSnap = await tx.get(withdrawalRef);
-          final userSnap = await tx.get(userRef);
-
-          final withdrawalData = withdrawalSnap.data();
-          final userData = userSnap.data();
-
-          if (withdrawalData == null || userData == null) return;
-
-          // Check inside transaction to avoid double-refund due to race conditions
-          final alreadyRefunded = withdrawalData['refunded'] as bool? ?? false;
-          final status = withdrawalData['status'] as String? ?? '';
-
-          if (alreadyRefunded || status.toLowerCase() != 'rejected') return;
-
-          final totalRefundAmount = (withdrawalData['total'] as num?)?.toDouble() ??
-              (((withdrawalData['base_amount'] ?? 0) as num).toDouble() +
-                  ((withdrawalData['fee'] ?? 0) as num).toDouble());
-
-          final currentBalance = (userData['account_balance'] ?? 0).toDouble();
-          final newBalance = currentBalance + totalRefundAmount;
-
-          tx.update(userRef, {'account_balance': newBalance});
-          tx.update(withdrawalRef, {
-            'refunded': true,
-            'refunded_at': FieldValue.serverTimestamp(),
-          });
-        });
-
-        if (mounted) {
-          showAnimatedFeedbackDialog(context: context, success: false, message: 'Withdrawal of ${doc['total'] ?? doc['base_amount']} XAF was rejected. Funds refunded.',
-                style: const TextStyle(color: Colors.white),);;
-        }
-
-        await _fetchAccountBalance();
-      } catch (e) {
-        print('Refund transaction failed: $e');
-      }
-    }
-  });
-}
-
-
-
-
-void _listenToWesternUnionChanges() {
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null) return;
-
-  FirebaseFirestore.instance
-      .collection('west_union')
-      .where('user_id', isEqualTo: user.uid)
-      .where('status', whereIn: ['APPROVED', 'approved'])
-      .where('destination', isEqualTo: 'fund')
-      .where('credited', isEqualTo: false)
-      .snapshots()
-      .listen((snapshot) async {
-    for (final doc in snapshot.docs) {
-      try {
-        final docRef = doc.reference;
-        final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
-
-        await FirebaseFirestore.instance.runTransaction((tx) async {
-          final withdrawalSnap = await tx.get(docRef);
-          final userSnap = await tx.get(userRef);
-
-          // Safety check in case doc got updated or deleted
-          if (!withdrawalSnap.exists) return;
-
-          final withdrawalData = withdrawalSnap.data()!;
-          final alreadyCredited = (withdrawalData['credited'] ?? false) as bool;
-          if (alreadyCredited) {
-            // Already credited, skip
-            return;
-          }
-
-          final amount = (withdrawalData['amount'] as num).toDouble();
-
-          final currentBalance = (userSnap.data()?['account_balance'] ?? 0).toDouble();
-
-          // Update user balance
-          tx.update(userRef, {'account_balance': currentBalance + amount});
-
-          // Mark WU transaction as credited
-          tx.update(docRef, {
-            'credited': true,
-            'credited_at': FieldValue.serverTimestamp(),
-          });
-        });
-
-        // Notify user only if transaction succeeded
-        showAnimatedFeedbackDialog(context: context, success: false, message: 'western_union_funds_credited'.tr());;
-
-        // Refresh balance display Access token not received
-        await _fetchAccountBalance();
-      } catch (e, stack) {
-        // Log or handle errors gracefully, avoid app crash
-        debugPrint('Error processing Western Union credit: $e\n$stack');
-      }
-    }
-  });
-}
-
 
 
   /* ───────────────────────────final fee  FUND MODAL  ───────────────────────── */

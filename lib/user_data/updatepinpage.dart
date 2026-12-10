@@ -1,6 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
 class UpdatePinPage extends StatefulWidget {
@@ -14,7 +14,6 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
   final TextEditingController _pinController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   bool _hasPin = false;
   bool _showPasswordPrompt = false;
@@ -27,14 +26,29 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
   }
 
   Future<void> _checkIfPinExists() async {
-    final uid = _auth.currentUser?.uid;
-    if (uid == null) return;
-    final doc = await _firestore.collection('users').doc(uid).get();
-    setState(() {
-      _hasPin = doc.data()?['pin'] != null;
-      _showPasswordPrompt = _hasPin;
-      _loading = false;
-    });
+    if (_auth.currentUser == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    try {
+      // The status callable also performs the one-time legacy PIN migration.
+      final result = await FirebaseFunctions.instance.httpsCallable('getWithdrawalPinStatus').call();
+      if (!mounted) return;
+      setState(() {
+        _hasPin = result.data['hasPin'] == true;
+        final hasPasswordProvider = _auth.currentUser?.providerData
+                .any((provider) => provider.providerId == 'password') ??
+            false;
+        // Password accounts reauthenticate here. Phone/Google accounts must have
+        // signed in recently; the callable enforces the same ten-minute window.
+        _showPasswordPrompt = hasPasswordProvider;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _showSnack('Unable to check PIN security. Please try again.');
+    }
   }
 
   Future<void> _savePin() async {
@@ -47,12 +61,12 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
     }
 
     try {
-      await _firestore.collection('users').doc(uid).set({
-        'pin': pin
-      }, SetOptions(merge: true));
-
+      await FirebaseFunctions.instance.httpsCallable('setWithdrawalPin').call({'pin': pin});
+      await _auth.currentUser?.getIdToken(true);
       _showSnack(_hasPin ? 'pin_updated_successfully'.tr() : 'pin_set_successfully'.tr());
-      Navigator.pop(context);
+      if (mounted) Navigator.pop(context);
+    } on FirebaseFunctionsException catch (e) {
+      _showSnack(e.message ?? 'failed_to_save_pin'.tr());
     } catch (e) {
       _showSnack('failed_to_save_pin'.tr());
     }
@@ -62,7 +76,7 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
     final password = _passwordController.text.trim();
     final user = _auth.currentUser;
 
-    if (user == null || password.isEmpty) {
+    if (user == null || user.email == null || password.isEmpty) {
       _showSnack('please_enter_password'.tr());
       return;
     }
@@ -74,7 +88,8 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
 
     try {
       await user.reauthenticateWithCredential(cred);
-      setState(() => _showPasswordPrompt = false);
+      await user.getIdToken(true);
+      if (mounted) setState(() => _showPasswordPrompt = false);
     } catch (e) {
       _showSnack('invalid_password'.tr());
     }
@@ -139,6 +154,13 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
               ),
             ),
     );
+  }
+
+  @override
+  void dispose() {
+    _pinController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   InputDecoration _inputDecoration(String hint) => InputDecoration(

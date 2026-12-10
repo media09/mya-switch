@@ -1,0 +1,42 @@
+// SECURITY ADDENDUM — MERGE INTO THE EXISTING DEPLOYED RULES.
+// Put these matches inside match /databases/{database}/documents.
+// Do not replace the project's existing rules with this file.
+// Firestore allows access if ANY matching allow expression returns true. Narrow any
+// overlapping recursive wildcard grants; an explicit false here cannot override a broader true.
+
+// Private PIN attempt counter: callable functions use Admin SDK and bypass these client rules.
+match /users/{userId}/private_security/{securityDocument} {
+  allow read, write: if false;
+}
+
+// Withdrawals are created, debited, settled and refunded only by trusted callable functions.
+// Users may read their own history; administrators use custom claims.
+match /withdrawals/{withdrawalId} {
+  allow read: if request.auth != null &&
+    (resource.data.user_id == request.auth.uid || request.auth.token.admin == true);
+  allow create, update, delete: if false;
+}
+
+// Clients may submit pending Western Union requests, but cannot approve, reject, verify,
+// mark credited, or edit the financial state after submission. Server functions use Admin SDK.
+match /west_union/{transactionId} {
+  allow read: if request.auth != null &&
+    (resource.data.user_id == request.auth.uid || request.auth.token.admin == true);
+
+  allow create: if request.auth != null &&
+    request.resource.data.user_id == request.auth.uid &&
+    request.resource.data.status == 'pending' &&
+    request.resource.data.type in ['send', 'receive'] &&
+    (!('credited' in request.resource.data) || request.resource.data.credited == false);
+
+  allow update, delete: if false;
+}
+
+// In the EXISTING match /users/{userId} update rule, add this condition to its existing
+// owner/authentication checks so clients cannot write the legacy plaintext PIN:
+// !request.resource.data.diff(resource.data).affectedKeys().hasAny(['pin'])
+//
+// Do NOT yet deny client account_balance updates by blindly pasting a rule here. The repository
+// has other existing fund-account/payment paths that must be audited and migrated first, or
+// restricting that field could break legitimate top-ups. The new withdrawal callable itself
+// performs the withdrawal debit/refund atomically with Admin SDK.

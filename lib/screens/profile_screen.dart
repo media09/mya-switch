@@ -10,6 +10,7 @@ import 'package:mya_switch/kyc/home_screen.dart';
 import 'package:mya_switch/user_data/kyc_documents_page.dart';
 import 'package:mya_switch/phone_verification/phoneverificationpage.dart';
 import 'package:mya_switch/screens/waitingPage_screen.dart';
+import 'package:mya_switch/admin/admin_financial_operations_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -24,6 +25,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   bool isDarkMode = true;
   bool _loading = true;
+  bool _isAdmin = false;
 
   String fullName = '—';
   String phone = '—';
@@ -42,6 +44,17 @@ class _ProfilePageState extends State<ProfilePage> {
     } else {
       _fetchUserProfile();
       _listenToKYCStatus();
+      _checkAdminClaim();
+    }
+  }
+
+  Future<void> _checkAdminClaim() async {
+    try {
+      final token = await user?.getIdTokenResult();
+      if (!mounted) return;
+      setState(() => _isAdmin = token?.claims?['admin'] == true);
+    } catch (_) {
+      if (mounted) setState(() => _isAdmin = false);
     }
   }
 
@@ -231,6 +244,13 @@ class _ProfilePageState extends State<ProfilePage> {
 
             const SizedBox(height: 20),
             _section('other'.tr()),
+            if (_isAdmin)
+              _tile('Financial operations (admin)', Icons.admin_panel_settings, () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AdminFinancialOperationsPage()),
+                );
+              }),
             _tile('logout'.tr(), Icons.logout, _logout, Colors.red),
           ],
         ),
