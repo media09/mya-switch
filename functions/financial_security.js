@@ -845,9 +845,9 @@ module.exports = (admin) => {
     if (!["prepaid_card", "bank_transfer", "western_union_send"].includes(operation)) {
       throw new HttpsError("invalid-argument", "Unsupported wallet operation.");
     }
+    const minimumAmount = operation === "prepaid_card" ? 5000 : 10000;
     if (!/^[A-Za-z0-9_-]{16,100}$/.test(requestId) || !validatePin(pin) ||
-        !Number.isFinite(amount) || amount <= 0 || amount > 100000000 ||
-        (operation === "western_union_send" && amount < 10000)) {
+        !Number.isFinite(amount) || amount < minimumAmount || amount > 100000000) {
       throw new HttpsError("invalid-argument", "Transaction reference, PIN or amount is invalid.");
     }
     await verifyPinAndUpdateAttempts(uid, pin);
@@ -874,7 +874,7 @@ module.exports = (admin) => {
           existing.get("payment_method") === "fund_account" &&
             (operation === "prepaid_card" ?
               existing.get("card") === String(details.card || "") &&
-                String(existing.get("cardNumber") || "") === String(details.cardNumber || "").replace(/\\s/g, "") :
+                String(existing.get("cardNumber") || "") === String(details.cardNumber || "").replace(/\s/g, "") :
               existing.get("bank") === String(details.bank || "") &&
                 String(existing.get("bankNumber") || "") === String(details.bankNumber || "").trim());
         if (!sameOwner || !sameAmount || !sameOperation) {
@@ -887,8 +887,9 @@ module.exports = (admin) => {
         throw new HttpsError("failed-precondition", "Wallet or fee configuration is unavailable.");
       }
       const kyc = kycSnap.empty ? "" : String(kycSnap.docs[0].get("kycstatus") || "").toLowerCase();
-      if (kyc !== "approved") {
-        throw new HttpsError("failed-precondition", "Approved KYC is required.");
+      const requiresKyc = operation === "western_union_send" || amount > 10000;
+      if (requiresKyc && kyc !== "approved") {
+        throw new HttpsError("failed-precondition", "Approved KYC is required for this amount or service.");
       }
       const fixedFee = Number(feeSnap.get("fixed") || 0);
       const percentage = Number(operation === "western_union_send" ?
@@ -909,10 +910,10 @@ module.exports = (admin) => {
       let record;
       if (operation === "prepaid_card") {
         const card = String(details.card || "");
-        const cardNumber = String(details.cardNumber || "").replace(/\\s/g, "");
+        const cardNumber = String(details.cardNumber || "").replace(/\s/g, "");
         const holder = String(details.cardHolder || "");
         if (!["Access Prepaid Mastercard", "UBA Prepaid VISA Card"].includes(card) ||
-            !/^\\d{12,19}$/.test(cardNumber) || !holder || holder.length > 120) {
+            !/^\d{12,19}$/.test(cardNumber) || !holder || holder.length > 120) {
           throw new HttpsError("invalid-argument", "Prepaid card details are invalid.");
         }
         record = {
@@ -930,7 +931,7 @@ module.exports = (admin) => {
         const phone = String(details.phone || "").trim();
         if (!["ACCESS BANK", "UBA BANK"].includes(bank) || !bankNumber ||
             bankNumber.length > 40 || !holder || holder.length > 120 ||
-            !/^\\+?[0-9]{8,16}$/.test(phone)) {
+            !/^\+?[0-9]{8,16}$/.test(phone)) {
           throw new HttpsError("invalid-argument", "Bank transfer details are invalid.");
         }
         record = {
