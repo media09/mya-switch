@@ -42,7 +42,7 @@ module.exports = (admin) => {
     const response = await fetch(MTN_BASE_URL + "/collection/token/", {
       method: "POST",
       headers: {
-        Authorization: "Basic " + credentials,
+        "Authorization": "Basic " + credentials,
         "Ocp-Apim-Subscription-Key": mtnSubscriptionKey.value(),
         "Content-Type": "application/json",
       },
@@ -61,7 +61,7 @@ module.exports = (admin) => {
       {
         method: "GET",
         headers: {
-          Authorization: "Bearer " + token,
+          "Authorization": "Bearer " + token,
           "Ocp-Apim-Subscription-Key": mtnSubscriptionKey.value(),
           "X-Target-Environment": TARGET_ENVIRONMENT,
           "X-Reference-Id": referenceId,
@@ -242,7 +242,7 @@ module.exports = (admin) => {
       response = await fetch(MTN_BASE_URL + "/collection/v1_0/requesttopay", {
         method: "POST",
         headers: {
-          Authorization: "Bearer " + token,
+          "Authorization": "Bearer " + token,
           "Ocp-Apim-Subscription-Key": mtnSubscriptionKey.value(),
           "X-Target-Environment": TARGET_ENVIRONMENT,
           "X-Reference-Id": requestId,
@@ -389,7 +389,7 @@ module.exports = (admin) => {
       response = await fetch(MTN_BASE_URL + "/collection/v1_0/requesttopay", {
         method: "POST",
         headers: {
-          Authorization: "Bearer " + token,
+          "Authorization": "Bearer " + token,
           "X-Reference-Id": requestId,
           "X-Target-Environment": TARGET_ENVIRONMENT,
           "Ocp-Apim-Subscription-Key": mtnSubscriptionKey.value(),
