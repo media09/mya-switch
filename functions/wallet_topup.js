@@ -128,6 +128,10 @@ module.exports = (admin) => {
       if (transactionSnap.get("credited") === true) {
         return {status: "SUCCESSFUL", credited: true, alreadyCredited: true};
       }
+      const currentStatus = String(transactionSnap.get("status") || "").toUpperCase();
+      if (currentStatus === "FAILED") {
+        throw new HttpsError("failed-precondition", "A failed top-up cannot be credited.");
+      }
       const uid = String(transactionSnap.get("user_id") || "");
       const amount = Number(transactionSnap.get("amount"));
       if (!uid || !Number.isFinite(amount) || amount <= 0) {
@@ -162,7 +166,7 @@ module.exports = (admin) => {
     const amount = Number(data.amount);
     const phone = String(data.phone || "").trim();
     const phoneForApi = normalizeMtnPhone(phone);
-    if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(requestId)) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
       throw new HttpsError("invalid-argument", "Invalid top-up request reference.");
     }
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -299,7 +303,7 @@ module.exports = (admin) => {
   const checkWalletTopUp = callable(async (data, request) => {
     const uid = requireUser(request);
     const requestId = String(data.requestId || "");
-    if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(requestId)) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
       throw new HttpsError("invalid-argument", "Invalid top-up reference.");
     }
     const transactionRef = db.collection("fund_transactions").doc(requestId);

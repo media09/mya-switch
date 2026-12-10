@@ -424,7 +424,7 @@ module.exports = (admin) => {
 
       const rawFee = feeSnap.exists ? feeSnap.get("money_transfer_fee") : null;
       const feePercent = rawFee == null ? NaN : Number(rawFee);
-      if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent > 100) {
+      if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent >= 100) {
         throw new HttpsError("failed-precondition", "The transfer fee configuration is unavailable.");
       }
 
