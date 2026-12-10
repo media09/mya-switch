@@ -338,7 +338,7 @@ class _MtnToBankTransferPageState extends State<MtnToBankTransferPage> {
         'phone': number,
         'amount': total.round(),
         'baseAmount': amountValue,
-        'service': 'bank_transfer',
+        'service': 'mtn_bank_transfer',
         'payerMessage': 'Thank you for your payment',
         'payeeNote': 'Payment to MY AFRIQUE',
       });
