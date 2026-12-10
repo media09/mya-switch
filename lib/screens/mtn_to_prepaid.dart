@@ -174,7 +174,7 @@ bool _validateFields() {
               keyboard: TextInputType.number,
               inputFormatters: [
                 FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(12),
+                LengthLimitingTextInputFormatter(19),
                 _CardNumberFormatter(),
               ],
             ),
