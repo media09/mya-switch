@@ -406,6 +406,10 @@ Future<void> _sendPayment() async {
   try {
     final userSnapshot = await userDoc.get();
     final userFullName = userSnapshot.data()?['fullName']?.toString() ?? '';
+    final cardDigits = cardNumberController.text.replaceAll(RegExp(r'\D'), '');
+    final maskedCardNumber = cardDigits.length >= 4
+        ? '•••• •••• •••• ${cardDigits.substring(cardDigits.length - 4)}'
+        : '••••';
     await FirebaseFunctions.instance.httpsCallable('createWalletFundDebit').call({
       'operation': 'prepaid_card',
       'requestId': transactionId,
@@ -426,7 +430,7 @@ Future<void> _sendPayment() async {
         userEmail: user?.email,
         fullName: userFullName,
         card: selectedCard,
-        cardNumber: cardNumberController.text,
+        cardNumber: maskedCardNumber,
         amount: amountValue,
         fee: feeValue,
         total: totalValue,
