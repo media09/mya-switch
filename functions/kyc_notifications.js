@@ -64,7 +64,7 @@ module.exports = (admin) => {
       }
 
       if (!email) {
-        console.warn("KYC notification skipped: user has no email.", { userId });
+        console.warn("KYC notification skipped: user has no email.", {userId});
         return null;
       }
 
@@ -126,5 +126,5 @@ module.exports = (admin) => {
       return null;
     });
 
-  return { notify_kyc: notifyKyc };
+  return {notify_kyc: notifyKyc};
 };
