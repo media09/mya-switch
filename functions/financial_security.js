@@ -206,7 +206,7 @@ module.exports = (admin) => {
     if (typeof requestId !== "string" || !/^[A-Za-z0-9_-]{16,100}$/.test(requestId)) {
       throw new HttpsError("invalid-argument", "Invalid withdrawal request reference.");
     }
-    if (!Number.isFinite(amount) || amount < 1000 || amount > 100000000) {
+    if (!Number.isSafeInteger(amount) || amount < 1000 || amount > 100000000) {
       throw new HttpsError("invalid-argument", "Withdrawal amount is invalid.");
     }
     if (!phone || phone.length > 32 || !recipientName || recipientName.length > 120 ||
@@ -241,7 +241,7 @@ module.exports = (admin) => {
         throw new HttpsError("failed-precondition", "Withdrawal fee configuration is unavailable.");
       }
       const balance = Number(userSnap.get("account_balance") || 0);
-      const fee = amount * feePercent / 100;
+      const fee = Math.round(amount * feePercent / 100);
       const total = amount + fee;
       if (!Number.isFinite(balance) || balance < total) {
         throw new HttpsError("failed-precondition", "Insufficient wallet balance.");
