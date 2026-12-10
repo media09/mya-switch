@@ -349,13 +349,35 @@ module.exports = (admin) => {
   // Legacy service-payment screens use the same server-held MTN credentials.
   // These callables only initiate/check collection payments; they never credit a wallet.
   const startMtnCollectionPayment = callable(async (data, request) => {
-    requireUser(request);
+    const uid = requireUser(request);
     const requestId = String(data.requestId || "");
     const amount = Math.round(Number(data.amount));
     const phone = normalizeMtnPhone(data.phone);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId) ||
         !Number.isSafeInteger(amount) || amount <= 0 || amount > 100000000) {
       throw new HttpsError("invalid-argument", "Invalid MTN payment reference or amount.");
+    }
+    if (String(data.service || "") === "western_union_send") {
+      const baseAmount = Number(data.baseAmount);
+      if (!Number.isFinite(baseAmount) || baseAmount < 10000 || baseAmount > 100000000) {
+        throw new HttpsError("invalid-argument", "Western Union amount is below the service minimum.");
+      }
+      const [feeSnap, kycSnap] = await Promise.all([
+        db.collection("fees").doc(FEE_DOC_ID).get(),
+        db.collection("kyc_submissions").where("user_id", "==", uid)
+          .orderBy("timestamp", "desc").limit(1).get(),
+      ]);
+      const kycStatus = kycSnap.empty ? "" :
+        String(kycSnap.docs[0].get("kycstatus") || "").toLowerCase();
+      const feePercent = feeSnap.exists ? Number(feeSnap.get("western_union")) : NaN;
+      const expectedTotal = Math.round(baseAmount + baseAmount * feePercent / 100);
+      if (kycStatus !== "approved") {
+        throw new HttpsError("failed-precondition", "Approved KYC is required for Western Union.");
+      }
+      if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent >= 100 ||
+          amount !== expectedTotal) {
+        throw new HttpsError("failed-precondition", "Western Union fee or total is invalid.");
+      }
     }
 
     const token = await getMtnToken();
