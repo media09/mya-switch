@@ -1,3 +1,4 @@
+const {FieldValue} = require("firebase-admin/firestore");
 const {defineSecret} = require("firebase-functions/params");
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 
@@ -89,7 +90,7 @@ module.exports = (admin) => {
       if (!current.exists || current.get("credited") === true) return;
       const status = String(current.get("status") || "").toUpperCase();
       if (status === "FAILED") return;
-      const now = admin.firestore.FieldValue.serverTimestamp();
+      const now = FieldValue.serverTimestamp();
       tx.set(failedRef, {
         transactionId: transactionRef.id,
         user_id: transaction.user_id,
@@ -146,7 +147,7 @@ module.exports = (admin) => {
       if (!Number.isFinite(balance)) {
         throw new HttpsError("failed-precondition", "Wallet balance is invalid.");
       }
-      const now = admin.firestore.FieldValue.serverTimestamp();
+      const now = FieldValue.serverTimestamp();
       tx.update(userRef, {account_balance: balance + amount});
       tx.update(transactionRef, {
         status: "SUCCESSFUL",
@@ -198,7 +199,7 @@ module.exports = (admin) => {
       }
       const fee = amount * feePercent / 100;
       const total = amount + fee;
-      const now = admin.firestore.FieldValue.serverTimestamp();
+      const now = FieldValue.serverTimestamp();
       tx.create(transactionRef, {
         user_id: uid,
         sender_name: String(userSnap.get("fullName") || request.auth.token.name || "Unknown"),
@@ -262,7 +263,7 @@ module.exports = (admin) => {
         status: "PENDING",
         payment_status: "PENDING",
         provider_status: "UNKNOWN",
-        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        updated_at: FieldValue.serverTimestamp(),
       }, {merge: true});
       return {requestId: requestId, status: "PENDING", message: "Payment confirmation is pending."};
     }
@@ -273,7 +274,7 @@ module.exports = (admin) => {
         status: "PENDING",
         payment_status: "PENDING",
         provider_status: "PENDING",
-        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        updated_at: FieldValue.serverTimestamp(),
       }, {merge: true});
       return {requestId: requestId, status: "PENDING"};
     }
@@ -283,7 +284,7 @@ module.exports = (admin) => {
         status: "PENDING",
         payment_status: "PENDING",
         provider_status: "UNKNOWN",
-        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        updated_at: FieldValue.serverTimestamp(),
       }, {merge: true});
       return {requestId: requestId, status: "PENDING"};
     }
@@ -542,7 +543,7 @@ module.exports = (admin) => {
       }
       const total = providerTotal;
       const fullName = String(userSnap.get("fullName") || "");
-      const now = admin.firestore.FieldValue.serverTimestamp();
+      const now = FieldValue.serverTimestamp();
       tx.create(transactionRef, {
         transactionId: requestId,
         user_id: uid,
