@@ -345,5 +345,75 @@ module.exports = (admin) => {
     return {requestId: requestId, status: "PENDING", credited: false};
   });
 
-  return {startWalletTopUp, checkWalletTopUp};
+
+  // Legacy service-payment screens use the same server-held MTN credentials.
+  // These callables only initiate/check collection payments; they never credit a wallet.
+  const startMtnCollectionPayment = callable(async (data, request) => {
+    requireUser(request);
+    const requestId = String(data.requestId || "");
+    const amount = Math.round(Number(data.amount));
+    const phone = normalizeMtnPhone(data.phone);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId) ||
+        !Number.isSafeInteger(amount) || amount <= 0 || amount > 100000000) {
+      throw new HttpsError("invalid-argument", "Invalid MTN payment reference or amount.");
+    }
+
+    const token = await getMtnToken();
+    let response;
+    try {
+      response = await fetch(MTN_BASE_URL + "/collection/v1_0/requesttopay", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + token,
+          "X-Reference-Id": requestId,
+          "X-Target-Environment": TARGET_ENVIRONMENT,
+          "Ocp-Apim-Subscription-Key": mtnSubscriptionKey.value(),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          amount: String(amount),
+          currency: "XAF",
+          externalId: requestId,
+          payer: {partyIdType: "MSISDN", partyId: phone},
+          payerMessage: String(data.payerMessage || "MYA Switch payment").slice(0, 100),
+          payeeNote: String(data.payeeNote || "MYA Switch service payment").slice(0, 100),
+        }),
+      });
+    } catch {
+      return {requestId: requestId, status: "PENDING"};
+    }
+
+    const body = await response.json().catch(() => ({}));
+    if (response.status === 202) {
+      return {requestId: requestId, status: "PENDING"};
+    }
+    if (response.status === 409 || response.status >= 500 || response.status === 408) {
+      try {
+        const existing = await queryMtnStatus(requestId);
+        return {requestId: requestId, status: existing.status, reason: existing.reason};
+      } catch {
+        return {requestId: requestId, status: "PENDING"};
+      }
+    }
+    if (response.ok) {
+      return {requestId: requestId, status: String(body.status || "PENDING").toUpperCase()};
+    }
+    throw new HttpsError("failed-precondition", "MTN rejected the payment request.");
+  });
+
+  const checkMtnCollectionPayment = callable(async (data, request) => {
+    requireUser(request);
+    const requestId = String(data.requestId || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
+      throw new HttpsError("invalid-argument", "Invalid MTN payment reference.");
+    }
+    try {
+      const provider = await queryMtnStatus(requestId);
+      return {requestId: requestId, status: provider.status, reason: provider.reason};
+    } catch {
+      return {requestId: requestId, status: "PENDING"};
+    }
+  });
+
+  return {startWalletTopUp, checkWalletTopUp, startMtnCollectionPayment, checkMtnCollectionPayment};
 };
