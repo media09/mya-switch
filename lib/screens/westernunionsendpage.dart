@@ -254,7 +254,7 @@ Future<void> _processMoMoPayment(double amount) async {
       'payeeNote': 'Western Union Transfer',
     });
 
-    var status = String((startResult.data as Map)['status'] ?? 'PENDING')
+    var status = ((startResult.data as Map)['status'] ?? 'PENDING').toString()
         .toUpperCase();
     var failReason = '';
 
@@ -267,8 +267,8 @@ Future<void> _processMoMoPayment(double amount) async {
             .httpsCallable('checkMtnCollectionPayment')
             .call({'requestId': uuid});
         final result = Map<String, dynamic>.from(checkResult.data as Map);
-        status = String(result['status'] ?? 'PENDING').toUpperCase();
-        failReason = String(result['reason'] ?? '');
+        status = (result['status'] ?? 'PENDING').toString().toUpperCase();
+        failReason = (result['reason'] ?? '').toString();
       } catch (error) {
         debugPrint('MTN service payment status is still pending: $error');
         status = 'PENDING';
