@@ -860,7 +860,7 @@ module.exports = (admin) => {
     }
     const minimumAmount = operation === "prepaid_card" ? 5000 : 10000;
     if (!/^[A-Za-z0-9_-]{16,100}$/.test(requestId) || !validatePin(pin) ||
-        !Number.isFinite(amount) || amount < minimumAmount || amount > 100000000) {
+        !Number.isSafeInteger(amount) || amount < minimumAmount || amount > 100000000) {
       throw new HttpsError("invalid-argument", "Transaction reference, PIN or amount is invalid.");
     }
     await verifyPinAndUpdateAttempts(uid, pin);
