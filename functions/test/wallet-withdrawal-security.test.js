@@ -157,6 +157,10 @@ test("one payout reference cannot settle two different withdrawals", async () =>
       fullName: "Test Recipient", method: "MoMo", pin: "2468"});
   }
   const paymentReference = "TEST-UNIQUE-PAYOUT-REF";
+  for (const withdrawalId of [firstId, secondId]) {
+    await call("adminProcessWithdrawal", {withdrawalId, status: "approved"}, adminToken);
+    await call("adminProcessWithdrawal", {withdrawalId, status: "processing"}, adminToken);
+  }
   await call("adminProcessWithdrawal", {withdrawalId: firstId, status: "paid",
     paymentReference}, adminToken);
   await assert.rejects(() => call("adminProcessWithdrawal", {
