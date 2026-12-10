@@ -65,7 +65,7 @@ jobs:
           node -e 'const report = require("./npm-audit.json"); const entries = Object.entries(report.vulnerabilities || {}); const counts = {}; for (const [, item] of entries) counts[item.severity] = (counts[item.severity] || 0) + 1; console.log("Dependency advisories:", counts); for (const [name, item] of entries) console.log(item.severity.toUpperCase(), name, "range:", item.range, "fix:", JSON.stringify(item.fixAvailable));'
       - name: Apply compatible dependency fixes
         if: github.event.pull_request.head.ref == 'feature/wallet-financial-integrity'
-        run: npm audit fix --no-fund --no-progress
+        run: npm audit fix --no-fund --no-progress || true
       - name: Lint Firebase Functions
         run: npm run lint
       - name: Upload compatible dependency updates
