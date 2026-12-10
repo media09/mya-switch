@@ -117,6 +117,12 @@ void _submit() {
     return;
   }
 
+  final enteredAmount = double.tryParse(amountController.text) ?? 0;
+  if (enteredAmount != enteredAmount.roundToDouble()) {
+    _showError(tr('enter_valid_amount'));
+    return;
+  }
+
   setState(() {
     _isSubmitting = true;
   });
