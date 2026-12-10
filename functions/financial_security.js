@@ -992,7 +992,30 @@ module.exports = (admin) => {
       const isWalletDebit = requestSnap.get("wallet_debited") === true ||
         requestSnap.get("payment_method") === "fund_account";
       if (!isWalletDebit) {
-        throw new HttpsError("failed-precondition", "This request was not funded by the wallet.");
+        // Legacy MTN provider-funded requests are reviewed here without a wallet refund.
+        // Only pending records can be processed; wallet-funded records keep the refund path below.
+        if (collectionName !== "mtn_payments") {
+          throw new HttpsError("failed-precondition", "This request was not funded by the wallet.");
+        }
+        if (currentStatus === nextStatus) return;
+        if (currentStatus !== "pending") {
+          throw new HttpsError("failed-precondition", "This request has already been processed.");
+        }
+        tx.update(requestRef, {
+          status: nextStatus,
+          updated_at: admin.firestore.FieldValue.serverTimestamp(),
+          processed_by: adminUid,
+          admin_note: reason,
+          ...(nextStatus === "approved" ? {
+            approved_by: adminUid,
+            approved_at: admin.firestore.FieldValue.serverTimestamp(),
+          } : {
+            rejected_by: adminUid,
+            rejected_at: admin.firestore.FieldValue.serverTimestamp(),
+            rejection_reason: reason,
+          }),
+        });
+        return;
       }
       if (currentStatus === nextStatus) {
         if (nextStatus === "rejected" && requestSnap.get("refunded") !== true) {
