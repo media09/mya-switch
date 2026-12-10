@@ -362,6 +362,7 @@ Future<String?> _showPinDialog() async {
     final Color accentOrange = const Color(0xFFFF7A00);
     final double total = _dynamicTotal;
     final displaySend = double.tryParse(_amountController.text) ?? 0;
+    final displayReceive = _dynamicReceiveAmount;
 
     return Scaffold(
       backgroundColor: darkBg,
