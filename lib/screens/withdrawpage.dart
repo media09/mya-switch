@@ -26,6 +26,7 @@ class _WithdrawPageState extends State<WithdrawPage> {
   bool _isSubmitting = false;
   double? _withdrawFeePercent;
   bool _isFetchingFee = true;
+  bool _feeLoadFailed = false;
   String? _balanceError;
   bool _isProcessingPin = false;
   int _pinAttempts = 0;
@@ -62,6 +63,7 @@ class _WithdrawPageState extends State<WithdrawPage> {
       final data = doc.data();
       final verified = List<String>.from(data?['verifiedPhones'] ?? []);
       setState(() {
+        _fullNameController.text = data?['fullName']?.toString() ?? '';
         _verifiedPhones = verified;
         _selectedPhone = verified.isNotEmpty ? verified.first : null;
         _accountBalance = (data?['account_balance'] ?? 0).toDouble();
@@ -97,16 +99,21 @@ class _WithdrawPageState extends State<WithdrawPage> {
           .get();
 
       final raw = doc.data()?['fund_local'];
-      if (raw != null) {
+      if (raw != null && double.tryParse(raw.toString()) != null) {
+        if (!mounted) return;
         setState(() {
-          _withdrawFeePercent = double.tryParse(raw.toString());
+          _withdrawFeePercent = double.parse(raw.toString());
           _isFetchingFee = false;
         });
       } else {
-        throw Exception("Field 'fund_local' not found.");
+        throw Exception("Field 'fund_local' not found or invalid.");
       }
     } catch (e) {
-      setState(() => _isFetchingFee = false);
+      if (!mounted) return;
+      setState(() {
+        _isFetchingFee = false;
+        _feeLoadFailed = true;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text("Failed to load fee: $e")),
       );
@@ -148,7 +155,10 @@ void _promptForPin() async {
   setState(() => _isProcessingPin = true);
 
   final user = FirebaseAuth.instance.currentUser;
-  if (user == null) return;
+  if (user == null) {
+    if (mounted) setState(() => _isProcessingPin = false);
+    return;
+  }
 
   final userDoc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
   final savedPin = userDoc.data()?['pin'];
@@ -244,7 +254,7 @@ child: Text('verify'.tr()),
 
 
 Future<void> _submitWithdraw() async {
-  if (!(_formKey.currentState?.validate() ?? false) || _balanceError != null || _isFetchingFee) return;
+  if (!(_formKey.currentState?.validate() ?? false) || _balanceError != null || _isFetchingFee || _feeLoadFailed || _withdrawFeePercent == null) return;
 
   setState(() => _isSubmitting = true);
 
@@ -266,7 +276,10 @@ final userDoc = await FirebaseFirestore.instance
 
 final registeredName = userDoc.data()?['fullName']?.toString().trim() ?? '';
 
+final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
+final withdrawalRef = FirebaseFirestore.instance.collection('withdrawals').doc();
 final withdrawalData = {
+  'withdrawal_id': withdrawalRef.id,
   'user_id': user.uid,
   'phone': _selectedPhone,
   'full_name': enteredName,        // 👈 the name user entered for this withdrawal
@@ -275,16 +288,26 @@ final withdrawalData = {
   'fee': fee,
   'base_amount': baseAmount,
   'total': totalAmount,
+  'currency': 'XAF',
+  'fee_percent': _withdrawFeePercent ?? 0,
   'method': _selectedMethod,
+  'payment_method': _selectedMethod,
   'status': 'pending',
+  'payment_status': 'awaiting_manual_payout',
   'timestamp': FieldValue.serverTimestamp(),
+  'created_at': FieldValue.serverTimestamp(),
+  'updated_at': FieldValue.serverTimestamp(),
+  'approved_by': null,
+  'approved_at': null,
+  'rejected_by': null,
+  'rejected_at': null,
+  'rejection_reason': '',
+  'paid_at': null,
+  'payment_reference': '',
   'credited': false,
   'refunded': false,
+  'refund_reference': '',
 };
-
-
-    final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
-    final withdrawalRef = FirebaseFirestore.instance.collection('withdrawals').doc();
 
     await FirebaseFirestore.instance.runTransaction((tx) async {
       final snap = await tx.get(userRef);
@@ -336,7 +359,7 @@ throw Exception('insufficient_balance_exception'.tr());
       SnackBar(content: Text('withdraw_failed_error'.tr(args: [e.toString()]))),
     );
   } finally {
-    setState(() => _isSubmitting = false);
+    if (mounted) setState(() => _isSubmitting = false);
   }
 }
 
@@ -347,6 +370,13 @@ Map<String, double> _calculateFeeAndTotal(double amount) {
   return {'fee': fee, 'total': total};
 }
 
+
+  @override
+  void dispose() {
+    _fullNameController.dispose();
+    _amountController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -364,7 +394,9 @@ Map<String, double> _calculateFeeAndTotal(double amount) {
           duration: const Duration(milliseconds: 400),
           child: _isFetchingFee
     ? const Center(child: CircularProgressIndicator(color: Colors.orange))
-    : Column(
+    : _feeLoadFailed || _withdrawFeePercent == null
+        ? const Center(child: Text('Withdrawal fee unavailable. Please try again later.', style: TextStyle(color: Colors.redAccent)))
+        : Column(
 
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -525,7 +557,7 @@ if (maxWithdraw != null && maxWithdraw > 0)
                     ),
                     const SizedBox(height: 20),
                     ElevatedButton(
-  onPressed: (_isSubmitting || _isProcessingPin || !(_formKey.currentState?.validate() ?? false) || _balanceError != null || _isFetchingFee)
+  onPressed: (_isSubmitting || _isProcessingPin || !(_formKey.currentState?.validate() ?? false) || _balanceError != null || _isFetchingFee || _feeLoadFailed || _withdrawFeePercent == null)
     ? null
     : _promptForPin,
 

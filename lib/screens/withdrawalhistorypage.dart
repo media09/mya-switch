@@ -12,7 +12,7 @@ class WithdrawalHistoryPage extends StatefulWidget {
 }
 
 class _WithdrawalHistoryPageState extends State<WithdrawalHistoryPage> {
-  final _statusFilters = ['all', 'pending', 'approved', 'rejected'];
+  final _statusFilters = ['all', 'pending', 'processing', 'approved', 'paid', 'rejected', 'failed', 'refunded'];
   String _selectedStatus = 'all';
 
   @override
@@ -120,6 +120,11 @@ class _WithdrawalHistoryPageState extends State<WithdrawalHistoryPage> {
                                 style: const TextStyle(color: Colors.white)),
                             Text('${'method'.tr()}: ${data['method']}',
                                 style: const TextStyle(color: Colors.white70)),
+                            Text('Fee: ${data['fee'] ?? 0} XAF · Total: ${data['total'] ?? data['base_amount'] ?? data['amount'] ?? 0} XAF', style: const TextStyle(color: Colors.white54)),
+                            if ((data['rejection_reason'] ?? '').toString().isNotEmpty)
+                              Text('Reason: ${data['rejection_reason']}', style: const TextStyle(color: Colors.redAccent)),
+                            if ((data['payment_reference'] ?? '').toString().isNotEmpty)
+                              Text('Reference: ${data['payment_reference']}', style: const TextStyle(color: Colors.white54)),
                           ],
                         ),
                       ),
@@ -137,11 +142,16 @@ class _WithdrawalHistoryPageState extends State<WithdrawalHistoryPage> {
   Color _statusColor(String status) {
     switch (status) {
       case 'approved':
+      case 'paid':
         return Colors.green;
       case 'pending':
+      case 'processing':
         return Colors.orange;
       case 'rejected':
+      case 'failed':
         return Colors.red;
+      case 'refunded':
+        return Colors.blue;
       default:
         return Colors.white70;
     }
@@ -150,11 +160,16 @@ class _WithdrawalHistoryPageState extends State<WithdrawalHistoryPage> {
   IconData _statusIcon(String status) {
     switch (status) {
       case 'approved':
+      case 'paid':
         return Icons.check_circle;
       case 'pending':
+      case 'processing':
         return Icons.hourglass_empty;
       case 'rejected':
+      case 'failed':
         return Icons.cancel;
+      case 'refunded':
+        return Icons.currency_exchange;
       default:
         return Icons.info_outline;
     }
@@ -177,6 +192,12 @@ class _WithdrawalHistoryPageState extends State<WithdrawalHistoryPage> {
             _detailRow('method'.tr(), data['method']),
             _detailRow('phone'.tr(), data['phone']),
             _detailRow('status'.tr(), data['status'].toString().tr()),
+            _detailRow('Currency', data['currency']?.toString() ?? 'XAF'),
+            _detailRow('Fee rate', '${data['fee_percent'] ?? '-'}%'),
+            if ((data['rejection_reason'] ?? '').toString().isNotEmpty)
+              _detailRow('Rejection reason', data['rejection_reason'].toString()),
+            if ((data['payment_reference'] ?? '').toString().isNotEmpty)
+              _detailRow('Payment reference', data['payment_reference'].toString()),
             _detailRow('requested_on'.tr(),
                 DateFormat.yMMMd().add_Hm().format((data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now())),
           ],
