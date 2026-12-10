@@ -63,11 +63,7 @@ before(async () => {
     ["wallet-test-user", {}],
     ["wallet-test-admin", {admin: true}],
   ]) {
-    try {
-      await auth.deleteUser(uid);
-    } catch (error) {
-      // A missing emulator user is expected on the first run.
-    }
+    await auth.deleteUser(uid).catch(() => null);
     await auth.createUser({uid, email: `${uid}@example.test`, password: "TestPassword123!"});
     await auth.setCustomUserClaims(uid, claims);
   }
