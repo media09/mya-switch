@@ -4,6 +4,7 @@ import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'waitingPage_screen.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -369,57 +370,53 @@ Widget _summaryCard(double amount, double fee, double total) {
 
 
 
+Future<String?> _askWalletPin() async {
+  final controller = TextEditingController();
+  final pin = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Confirm wallet debit'),
+      content: TextField(
+        controller: controller, keyboardType: TextInputType.number,
+        obscureText: true, maxLength: 4,
+        decoration: const InputDecoration(labelText: '4-digit PIN'),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Confirm')),
+      ],
+    ),
+  );
+  controller.dispose();
+  return pin;
+}
+
 Future<void> _sendPayment() async {
   if (_isSubmitting || user == null) return;
   final amountValue = double.tryParse(amountController.text.trim()) ?? 0;
   final feeValue = fixedFee + (amountValue * (percentageFee / 100));
   final totalValue = amountValue + feeValue;
   final transactionId = const Uuid().v4();
+  final pin = await _askWalletPin();
+  if (pin == null) return;
   final userDoc = FirebaseFirestore.instance.collection('users').doc(user!.uid);
-  final paymentRef = FirebaseFirestore.instance.collection('mtn_payments').doc(transactionId);
-
   setState(() => _isSubmitting = true);
   _showfundLoadingDialog();
   try {
-    String userFullName;
-    try {
-      final userSnapshot = await userDoc.get();
-      userFullName = userSnapshot.data()?['fullName']?.toString() ?? '';
-      await FirebaseFirestore.instance.runTransaction((tx) async {
-        final freshSnapshot = await tx.get(userDoc);
-        final freshBalance = (freshSnapshot.data()?['account_balance'] as num?)?.toDouble() ?? 0.0;
-        if (totalValue > freshBalance) throw StateError('insufficient_wallet_balance');
-        tx.update(userDoc, {'account_balance': freshBalance - totalValue});
-        tx.set(paymentRef, {
-          "transactionId": transactionId,
-          "user_id": user!.uid,
-          "user_name": userFullName,
-          "sender_name": userFullName,
-          "receiver_name": nameController.text.trim(),
-          "phone": "",
-          "card": selectedCard,
-          "cardNumber": cardNumberController.text,
-          "cardHolder": nameController.text.trim(),
-          "amount": amountValue,
-          "fixed_fee": fixedFee,
-          "percentage_fee": percentageFee,
-          "fee": feeValue,
-          "total": totalValue,
-          "note": noteController.text.trim(),
-          "status": "pending",
-          "payment_method": "fund_account",
-          "timestamp": FieldValue.serverTimestamp(),
-        });
-      });
-    } catch (error) {
-      if (!mounted) return;
-      Navigator.of(context, rootNavigator: true).pop();
-      final message = error is StateError && error.message == 'insufficient_wallet_balance'
-          ? tr('insufficient_funds')
-          : tr('prepaid_request_failed');
-      _showResultDialog(success: false, message: message);
-      return;
-    }
+    final userSnapshot = await userDoc.get();
+    final userFullName = userSnapshot.data()?['fullName']?.toString() ?? '';
+    await FirebaseFunctions.instance.httpsCallable('createWalletFundDebit').call({
+      'operation': 'prepaid_card',
+      'requestId': transactionId,
+      'pin': pin,
+      'amount': amountValue,
+      'details': {
+        'card': selectedCard,
+        'cardNumber': cardNumberController.text,
+        'cardHolder': nameController.text.trim(),
+        'note': noteController.text.trim(),
+      },
+    });
 
     try {
       await sendMtnPaymentEmail(
