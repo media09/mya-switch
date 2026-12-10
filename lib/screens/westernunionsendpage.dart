@@ -248,6 +248,8 @@ Future<void> _processMoMoPayment(double amount) async {
       'requestId': uuid,
       'phone': phoneController.text.trim(),
       'amount': total,
+      'service': 'western_union_send',
+      'baseAmount': amount,
       'payerMessage': 'Western Union Send',
       'payeeNote': 'Western Union Transfer',
     });
