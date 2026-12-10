@@ -322,9 +322,9 @@ class _MtnToBankTransferPageState extends State<MtnToBankTransferPage> {
     final profile = await FirebaseFirestore.instance.collection('users').doc(user!.uid).get();
     final senderName = (profile.data()?['fullName'] ?? user!.displayName ?? 'Unknown').toString();
     final uuid = const Uuid().v4();
-    final String apiUser = "be72b69c-537e-48aa-a9ec-7a628a507ed8";
-    final String apiKey = "f10c3f09e38944d5bcf978cc634244bb";
-    final String subscriptionKey = "ace3604e499848009c3bbe52ad16e50d";
+    final String apiUser = '';
+    final String apiKey = '';
+    final String subscriptionKey = '';
     final String basicAuth = base64Encode(utf8.encode('$apiUser:$apiKey'));
 
     final payload = {
