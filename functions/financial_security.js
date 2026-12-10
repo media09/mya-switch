@@ -939,7 +939,7 @@ module.exports = (admin) => {
           fullName, bank, bankNumber, bankHolder: holder, phone, amount,
           fixed_fee: fixedFee, percentage_fee: percentage, fee, total,
           note: String(details.note || "").slice(0, 500),
-          status: "successful", payment_method: "fund_account",
+          status: "pending", payment_method: "fund_account",
           timestamp: now, wallet_debited: true, refunded: false,
         };
       } else {
@@ -1027,7 +1027,7 @@ module.exports = (admin) => {
       } else if (currentStatus !== "pending") {
         throw new HttpsError("failed-precondition", "This request has already been processed.");
       }
-      const uid = String(requestSnap.get("user_id") || "");
+      const uid = String(requestSnap.get("user_id") || requestSnap.get("userId") || "");
       if (!uid) throw new HttpsError("failed-precondition", "Request has no wallet owner.");
       const update = {
         status: nextStatus,
