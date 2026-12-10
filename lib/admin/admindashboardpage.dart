@@ -94,8 +94,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         'transactionId': docId,
         'status': newStatus,
       });
+      final refreshed = await FirebaseFirestore.instance
+          .collection('mtn_payments')
+          .doc(docId)
+          .get();
+      if (!mounted) return;
       setState(() {
-        _transactions[index] = _transactions[index]; // refresh
+        _transactions[index] = refreshed;
       });
     } catch (e) {
       _showSnackbar("Failed to update status: $e");
