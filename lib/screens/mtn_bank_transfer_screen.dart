@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:uuid/uuid.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'waitingPage_screen.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -314,129 +315,107 @@ class _MtnToBankTransferPageState extends State<MtnToBankTransferPage> {
   }
 
   Future<void> _sendPayment() async {
+    final currentUser = user;
+    if (currentUser == null) return;
+
     final number = phoneController.text.trim();
     final amountValue = double.tryParse(amountController.text.trim()) ?? 0;
     final fee = amountValue * (feePercentage / 100);
     final total = amountValue + fee;
-
-    final profile = await FirebaseFirestore.instance.collection('users').doc(user!.uid).get();
-    final senderName = (profile.data()?['fullName'] ?? user!.displayName ?? 'Unknown').toString();
+    final profile = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(currentUser.uid)
+        .get();
+    final senderName = (profile.data()?['fullName'] ??
+        currentUser.displayName ?? 'Unknown').toString();
     final uuid = const Uuid().v4();
-    final String apiUser = '';
-    final String apiKey = '';
-    final String subscriptionKey = '';
-    final String basicAuth = base64Encode(utf8.encode('$apiUser:$apiKey'));
-
-    final payload = {
-      "amount": total.toStringAsFixed(0),
-      "currency": "XAF",
-      "externalId": uuid,
-      "payer": {
-        "partyIdType": "MSISDN",
-        "partyId": number,
-      },
-      "payerMessage": "Thank you for your payment",
-      "payeeNote": "Payment to MY AFRIQUE"
-    };
 
     _showLoadingDialog();
-
     try {
-      final tokenRes = await http.post(
-        Uri.parse("https://proxy.momoapi.mtn.com/collection/token/"),
-        headers: {
-          "Authorization": "Basic $basicAuth",
-          "Ocp-Apim-Subscription-Key": subscriptionKey,
-          "Content-Type": "application/json"
-        },
-      );
+      final functions = FirebaseFunctions.instance;
+      await functions.httpsCallable('startMtnCollectionPayment').call({
+        'requestId': uuid,
+        'phone': number,
+        'amount': total.round(),
+        'baseAmount': amountValue,
+        'service': 'bank_transfer',
+        'payerMessage': 'Thank you for your payment',
+        'payeeNote': 'Payment to MY AFRIQUE',
+      });
 
-      final token = jsonDecode(tokenRes.body)["access_token"];
-      if (token == null) throw Exception("Access token not received");
+      var status = 'PENDING';
+      String? failReason;
+      for (var attempt = 0; attempt < 6; attempt++) {
+        await Future.delayed(const Duration(seconds: 5));
+        final result = await functions
+            .httpsCallable('checkMtnCollectionPayment')
+            .call({'requestId': uuid});
+        final data = Map<String, dynamic>.from(result.data as Map);
+        status = (data['status'] ?? 'PENDING').toString().toUpperCase();
+        final reason = (data['reason'] ?? '').toString();
+        if (reason.isNotEmpty) failReason = reason;
+        if (status == 'SUCCESSFUL' || status == 'FAILED' ||
+            status == 'REJECTED' || status == 'TIMEOUT') {
+          break;
+        }
+      }
 
-      final payRes = await http.post(
-        Uri.parse("https://proxy.momoapi.mtn.com/collection/v1_0/requesttopay"),
-        headers: {
-          "Authorization": "Bearer $token",
-          "Ocp-Apim-Subscription-Key": subscriptionKey,
-          "X-Target-Environment": "mtncameroon",
-          "X-Reference-Id": uuid,
-          "Content-Type": "application/json",
-        },
-        body: jsonEncode(payload),
-      );
+      if (status == 'SUCCESSFUL') {
+        await FirebaseFirestore.instance.collection('mtn_payments').doc(uuid).set({
+          'transactionId': uuid,
+          'user_id': currentUser.uid,
+          'sender_name': senderName,
+          'receiver_name': nameController.text.trim(),
+          'phone': number,
+          'bank': selectedbank,
+          'bankNumber': bankNumberController.text,
+          'bankHolder': nameController.text,
+          'amount': amountValue,
+          'fee': fee,
+          'total': total,
+          'note': noteController.text,
+          'status': 'pending',
+          'payment_method': 'mtn_momo',
+          'timestamp': FieldValue.serverTimestamp(),
+        });
+      }
 
-      if (payRes.statusCode == 202) {
-        final statusUrl = Uri.parse("https://proxy.momoapi.mtn.com/collection/v1_0/requesttopay/$uuid");
-        bool success = false;
-        String? failReason;
-
-        for (int i = 0; i < 6; i++) {
-          await Future.delayed(const Duration(seconds: 5));
-          final statusRes = await http.get(
-            statusUrl,
-            headers: {
-              "Authorization": "Bearer $token",
-              "Ocp-Apim-Subscription-Key": subscriptionKey,
-              "X-Target-Environment": "mtncameroon",
-              "X-Reference-Id": uuid,
-            },
-          );
-
-          if (statusRes.statusCode == 200) {
-            final statusBody = jsonDecode(statusRes.body);
-            final status = statusBody['status'];
-            final reason = statusBody['reason'] ?? '';
-
-            if (status == "SUCCESSFUL") {
-              success = true;
-
-              await FirebaseFirestore.instance.collection("mtn_payments").doc(uuid).set({
-                "transactionId": uuid,
-                "user_id": user!.uid,
-                "sender_name": senderName,
-                "receiver_name": nameController.text.trim(),
-                "phone": phoneController.text.trim(),
-                "bank": selectedbank,
-                "bankNumber": bankNumberController.text,
-                "bankHolder": nameController.text,
-                "amount": amount,
-                "fee": fee,
-                "total": total,
-                "note": noteController.text,
-                "status": "pending",
-                "timestamp": FieldValue.serverTimestamp(),
-              });
-
-              break;
-            } else if (status == "FAILED" || status == "REJECTED" || status == "TIMEOUT") {
-              failReason = reason;
-              break;
+      if (mounted) Navigator.pop(context);
+      if (status == 'SUCCESSFUL') {
+        showAnimatedFeedbackDialog(
+          context: context,
+          success: true,
+          message: tr('transfer_success'),
+          onAction: () {
+            if (mounted) {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const WaitingPage()),
+              );
             }
-          } else if (statusRes.statusCode == 404) {
-            // Possibly the payment is not yet available, continue waiting
-          } else {
-            failReason = "Status API returned HTTP ${statusRes.statusCode}";
-            break;
-          }
-        }
-
-        Navigator.pop(context); // close loading dialog if (success)
-
-        if (success) {
-          // Show dialog first
-          showAnimatedFeedbackDialog(context: context, success: true, message: tr('transfer_success'), onAction: () { if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WaitingPage())); });
-        } else {
-          _showResultDialog(success: false, message: failReason ?? "Transaction not completed");
-        }
+          },
+        );
+      } else if (status == 'PENDING') {
+        _showResultDialog(
+          success: false,
+          message: 'Payment confirmation is pending. Check its status before trying again.',
+        );
       } else {
-  Navigator.pop(context);
-  _showResultDialog(success: false, message: "${tr('request_failed')} ${payRes.statusCode}");
-}
-} catch (e) {
-  Navigator.pop(context);
-  _showResultDialog(success: false, message: e.toString());
-}
+        _showResultDialog(
+          success: false,
+          message: failReason ?? 'Transaction not completed',
+        );
+      }
+    } on FirebaseFunctionsException catch (error) {
+      if (mounted) Navigator.pop(context);
+      _showResultDialog(
+        success: false,
+        message: error.message ?? tr('request_failed'),
+      );
+    } catch (error) {
+      if (mounted) Navigator.pop(context);
+      _showResultDialog(success: false, message: error.toString());
+    }
   }
 
   void _showLoadingDialog() {
