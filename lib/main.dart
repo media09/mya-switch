@@ -203,8 +203,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         ),
       ),
     );
-  }
-}
+  }}
 
 class ForceUpdateScreen extends StatelessWidget {
   final String updateUrl;
