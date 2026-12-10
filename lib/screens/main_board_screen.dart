@@ -370,7 +370,7 @@ Future<void> _refreshWalletTopUp(String requestId) async {
     final result = await FirebaseFunctions.instance
         .httpsCallable('checkWalletTopUp')
         .call({'requestId': requestId});
-    final status = String((result.data as Map)['status'] ?? 'PENDING')
+    final status = ((result.data as Map)['status'] ?? 'PENDING').toString()
         .toUpperCase();
     closeLoadingDialog();
     if (!mounted) return;
@@ -406,7 +406,7 @@ Future<void> _resolveWalletTopUpAfterStartError(
     final result = await FirebaseFunctions.instance
         .httpsCallable('checkWalletTopUp')
         .call({'requestId': requestId});
-    final status = String((result.data as Map)['status'] ?? 'PENDING')
+    final status = ((result.data as Map)['status'] ?? 'PENDING').toString()
         .toUpperCase();
     if (!mounted) return;
     if (status == 'SUCCESSFUL') {
@@ -451,7 +451,7 @@ Future<void> _processMoMoPayment(String number, double amount) async {
       'amount': amount,
     });
 
-    var status = String((startResult.data as Map)['status'] ?? 'PENDING')
+    var status = ((startResult.data as Map)['status'] ?? 'PENDING').toString()
         .toUpperCase();
 
     // A payment that is not confirmed within this screen's wait window remains
@@ -462,7 +462,7 @@ Future<void> _processMoMoPayment(String number, double amount) async {
       try {
         final checkTopUp = functions.httpsCallable('checkWalletTopUp');
         final checkResult = await checkTopUp.call({'requestId': requestId});
-        status = String((checkResult.data as Map)['status'] ?? 'PENDING')
+        status = ((checkResult.data as Map)['status'] ?? 'PENDING').toString()
             .toUpperCase();
       } catch (error) {
         debugPrint('Wallet top-up status check is still pending: $error');
