@@ -122,4 +122,8 @@ jobs:
       - name: Install Firebase CLI
         run: npm install --global firebase-tools
       - name: Run wallet and withdrawal security tests in isolated emulators
-        run: firebase emulators:exec --project demo-mya-switch --only auth,firestore,functions "cd functions && npm test"
+        run: |
+          node functions/test/mock-mtn-provider.js &
+          MOCK_PID=$!
+          trap 'kill $MOCK_PID 2>/dev/null || true' EXIT
+          MTN_BASE_URL=http://127.0.0.1:9098 firebase emulators:exec --project demo-mya-switch --only auth,firestore,functions "cd functions && npm test"
