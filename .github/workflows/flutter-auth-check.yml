@@ -3,10 +3,6 @@ name: Flutter and Functions checks
 permissions:
   contents: write
 
-concurrency:
-  group: app-checks-pr-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 on:
   pull_request:
     branches:
