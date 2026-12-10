@@ -172,6 +172,10 @@ bool _validateFields() {
   }
 
   final amount = double.parse(amountText);
+  if (amount != amount.roundToDouble()) {
+    _showSnackBar(tr('enter_valid_amount'));
+    return false;
+  }
   if (amount < 10000) {
     _showSnackBar(tr('minimum_amount_error')); // You should add this key in your translation files
     return false;
