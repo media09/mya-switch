@@ -15,9 +15,19 @@ Repository inspection found:
 - The existing `firebase.json` does not configure Firestore or Storage rules.
 - `functions/firestore-security-rules.addendum` is only a partial addendum; it is not a complete ruleset and must not be deployed by itself.
 
-The rules text previously supplied by the project owner described a broad authenticated recursive grant. That snapshot is not tracked in this repository, and the current live rules were not independently retrieved in this session. Treat the snapshot as a serious risk and revalidate it against the currently deployed rules before applying changes.
+The original rules text supplied by the owner contains these grants:
 
-**No replacement rules file was created.** The original rules must be located before they can be safely corrected. Reconstructing or replacing them would risk breaking existing owner reads, KYC submissions, admin review, wallet history, and transaction workflows.
+- `/verifications/{email}`: public create, read, update, and delete.
+- `/mail/{docId}`: public create.
+- `/users/{docId}`: public read; restricted create; no direct update/delete.
+- `/admin_devices/{deviceId}`: public read and write.
+- `/{document=**}`: read and write for every authenticated user.
+
+Firestore combines matching `allow` expressions with OR semantics. Therefore the authenticated recursive catch-all overrides the narrower restrictions: any signed-in user can read/write documents covered by the catch-all, including another user's profile and financial records. The supplied rules also explicitly expose `verifications` and `admin_devices` publicly, and permit unauthenticated mail creation.
+
+This is the owner-provided rules snapshot; the current live Firebase rules were not independently retrieved during this source-only session. The snapshot is a confirmed critical risk in the supplied text, but it must still be compared with the live project before deployment.
+
+**No replacement rules file was created.** The original rules are not tracked in this repository and the instruction is to create nothing, so there is no existing tracked rules file to edit in place. The partial addendum is not a complete ruleset and must not be deployed by itself.
 
 ## Financial flows now routed through server-side operations
 
