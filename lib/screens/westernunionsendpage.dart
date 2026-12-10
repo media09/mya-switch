@@ -309,13 +309,30 @@ Future<void> _processMoMoPayment(double amount) async {
         'status': 'pending',
       };
 
-      await FirebaseFirestore.instance
-          .collection('west_union')
-          .doc(uuid)
-          .set(transactionData);
+      final completion = await FirebaseFunctions.instance
+          .httpsCallable('completeMtnWesternUnionSend')
+          .call({
+        'requestId': uuid,
+        'amount': amount,
+        'details': {
+          'recipientName': nameController.text.trim(),
+          'country': countryController.text,
+          'city': cityController.text,
+          'phone': phoneController.text.trim(),
+          'email': emailController.text.trim(),
+          'reason': selectedReason,
+          'relation': selectedRelation,
+        },
+      });
+      final completionData =
+          Map<String, dynamic>.from(completion.data as Map);
+      transactionData['fee'] = completionData['fee'] ?? fee;
+      transactionData['total'] = completionData['total'] ?? total;
+      transactionData['fee_percent'] = westernUnionPercentFee;
 
-      try {
-        final emailHtml = westernUnionSendEmailTemplate(
+      if (completionData['duplicateRequest'] != true) {
+        try {
+          final emailHtml = westernUnionSendEmailTemplate(
           userName: userName ?? 'User',
           transactionData: transactionData,
         );
@@ -326,8 +343,9 @@ Future<void> _processMoMoPayment(double amount) async {
             'html': emailHtml,
           },
         });
-      } catch (error) {
-        debugPrint('Western Union notification email failed: $error');
+        } catch (error) {
+          debugPrint('Western Union notification email failed: $error');
+        }
       }
 
       if (!mounted) return;
