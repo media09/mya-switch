@@ -21,11 +21,17 @@ match /{document=**} {
 
 Firestore grants access if any matching `allow` expression evaluates to true. Therefore, narrower denials in individual matches do not override this authenticated catch-all.
 
+Other explicit grants in that supplied snapshot:
+- `/verifications/{email}`: public read, create, update, and delete.
+- `/mail/{docId}`: public create.
+- `/users/{docId}`: public read, restricted create, and no direct update/delete in its narrow match.
+- `/admin_devices/{deviceId}`: public read and write.
+
 Consequences present in that supplied snapshot:
 - Any signed-in user can read and write documents in collections not otherwise protected.
-- The `users` rule's `allow update, delete: if false` does not prevent the catch-all from allowing those operations.
-- `admin_devices` and `verifications` are public because their explicit rules use `if true`.
-- `fund_transactions`, `mtn_payments`, and other financial collections inherit authenticated read/write access unless an overlapping rule is even more permissive.
+- The `users` rule's narrow update/delete denial does not prevent the catch-all from allowing those operations.
+- Public verification reads/writes and public mail creation expose identity-verification data and the mail extension to abuse.
+- `fund_transactions`, `mtn_payments`, wallet records, and other financial collections inherit authenticated read/write access unless an overlapping rule is even more permissive.
 
 ## Source locations reviewed
 
