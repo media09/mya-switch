@@ -498,8 +498,9 @@ module.exports = (admin) => {
 
   const listAdminFinancialQueue = callable(async (data, context) => {
     requireAdmin(context);
-    const [wuPending, withdrawals, vertoTransfers] = await Promise.all([
+    const [wuPending, wuSends, withdrawals, vertoTransfers] = await Promise.all([
       db.collection("west_union").where("type", "==", "receive").limit(200).get(),
+      db.collection("west_union").where("type", "==", "send").limit(200).get(),
       db.collection("withdrawals").where("status", "in", ["pending", "approved", "processing", "rejected", "failed"]).limit(100).get(),
       db.collection("transactions").where("transfer_type", "==", "verto").get(),
     ]);
@@ -563,8 +564,31 @@ module.exports = (admin) => {
           refunded: value.refunded === true,
         };
       });
+    const westernUnionSends = wuSends.docs
+      .filter((doc) => doc.get("payment_method") === "fund_account" &&
+        (String(doc.get("status") || "pending").toLowerCase() === "pending" ||
+          (String(doc.get("status") || "").toLowerCase() === "rejected" && doc.get("refunded") !== true)))
+      .sort((a, b) => {
+        const at = a.get("timestamp") && typeof a.get("timestamp").toMillis === "function" ? a.get("timestamp").toMillis() : 0;
+        const bt = b.get("timestamp") && typeof b.get("timestamp").toMillis === "function" ? b.get("timestamp").toMillis() : 0;
+        return bt - at;
+      }).slice(0, 50).map((doc) => {
+        const value = doc.data();
+        return {
+          id: doc.id, user_id: value.user_id || "",
+          recipient_name: value.recipient_name || value.receiver_name || "",
+          recipient_country: value.recipient_country || "",
+          recipient_city: value.recipient_city || "",
+          recipient_phone: value.recipient_phone || "",
+          amount: Number(value.amount || 0), fee: Number(value.fee || 0),
+          total: Number(value.total || 0),
+          status: String(value.status || "pending").toLowerCase(),
+          refunded: value.refunded === true,
+        };
+      });
     return {
       westernUnion: wu.docs.map(queueItem),
+      westernUnionSends,
       withdrawals: withdrawalQueue.docs.map(queueItem),
       vertoTransfers: vertoQueue,
     };
