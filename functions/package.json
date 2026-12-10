@@ -8,7 +8,8 @@
     "start": "npm run shell",
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
-    "manage-admin": "node scripts/manage-admin.js"
+    "manage-admin": "node scripts/manage-admin.js",
+    "test": "node --test test/*.test.js"
   },
   "engines": {
     "node": "22"
