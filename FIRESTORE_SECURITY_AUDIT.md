@@ -1,167 +1,117 @@
-# MYA Switch — Firestore Security Audit and Migration Plan
+# MYA Switch — Firestore Security and Financial Integrity Audit
 
-## Scope and status
+## Scope and verification boundary
 
-This audit is based on:
-- The deployed Firestore rules supplied by the project owner on 2026-12-10.
-- The repository source on branch `feature/wallet-topup-security`.
-- The Flutter and Cloud Functions files listed below.
+This audit reflects the source on branch `feature/wallet-financial-integrity` after the Verto, prepaid-card, wallet top-up, and financial-integrity corrections.
 
-This is a source-code audit, not a live database inspection. It does not certify every collection, document shape, production index, Firebase extension, or every admin screen. No rules have been deployed and no production data has been changed.
+This is a repository/source audit only. No Firebase project, live Firestore rules, production records, Secret Manager values, or provider dashboard were accessed. No rules or functions were deployed, and no production data was changed.
 
-## Critical finding: overlapping catch-all grant
+## Firestore rules: implementation blocked by missing original file
 
-The supplied rules contain:
+Repository inspection found:
+- No `firestore.rules` file on `main` or on the feature branches in this PR chain.
+- No commit history entry for a tracked `firestore.rules` path.
+- No `storage.rules` file.
+- The existing `firebase.json` does not configure Firestore or Storage rules.
+- `functions/firestore-security-rules.addendum` is only a partial addendum; it is not a complete ruleset and must not be deployed by itself.
 
-```javascript
-match /{document=**} {
-  allow read, write: if request.auth != null;
-}
-```
+A previous audit note reported a broad authenticated recursive grant. The exact deployed rules text is not available in this repository, and live rules were not retrieved in this session; therefore that specific deployed-rule finding must be verified against the actual rules before it is treated as confirmed.
 
-Firestore grants access if any matching `allow` expression evaluates to true. Therefore, narrower denials in individual matches do not override this authenticated catch-all.
+**No replacement rules file was created.** The original rules must be located before they can be safely corrected. Reconstructing or replacing them would risk breaking existing owner reads, KYC submissions, admin review, wallet history, and transaction workflows.
 
-Consequences confirmed from the supplied rules:
-- Any signed-in user can read and write documents in collections not otherwise protected.
-- The `users` rule's `allow update, delete: if false` does not prevent the catch-all from allowing those operations.
-- `admin_devices` and `verifications` are public because their explicit rules use `if true`.
-- `fund_transactions`, `mtn_payments`, and other financial collections inherit authenticated read/write access unless an overlapping rule is even more permissive.
+## Financial flows now routed through server-side operations
 
-## Source locations reviewed
+### Wallet top-up (MTN)
 
-- `lib/screens/main_board_screen.dart`
-- `functions/wallet_topup.js`
-- `functions/index.js`
-- `functions/financial_security.js`
-- `lib/screens/mtn_to_prepaid.dart`
-- `lib/screens/bank_transfer_screen.dart`
-- `lib/screens/westernunionsendpage.dart`
-- `lib/screens/local_transfer_screen.dart`
-- `lib/screens/local_transfer_screen1.dart`
-- `lib/screens/local_transfer_screen2.dart`
-- `lib/screens/local_transfer_screen3.dart`
-- `lib/screens/mtn_bank_transfer_screen.dart`
-- `lib/screens/withdrawpage.dart`
-- `lib/screens/withdrawalhistorypage.dart`
-- `lib/screens/profile_screen.dart`
-- `lib/user_data/transactionhistorypage.dart`
-- `lib/user_data/kyc_documents_page.dart`
-- `lib/kyc/home_screen.dart`
-- `lib/verto_transfer/transfer_review_page.dart`
-- `lib/verto_transfer/transaction_history_page.dart`
-- `lib/screens/banks_management_page.dart`
-- `lib/admin/admindashboardpage.dart`
-- `lib/admin/admin_financial_operations_page.dart`
+- `startWalletTopUp` creates/uses the existing `fund_transactions` record.
+- `checkWalletTopUp` verifies provider status and owner identity.
+- A confirmed credit updates the existing `users.account_balance` inside a Firestore transaction.
+- The existing `credited` guard prevents duplicate wallet credits.
+- Failed requests are recorded in the existing `failed_transactions` collection.
+- Request references are validated as UUIDs, and a failed transaction cannot later be credited by a stale confirmation path.
 
-## Findings by access area
+### Prepaid card recharge
 
-### User profiles and security data
+- The active prepaid-card flow uses `createWalletFundDebit`; the old MTN provider payment path is not used for this recharge.
+- The server verifies the PIN, validates the request reference and card data, reads the existing fee configuration, checks the wallet balance, and atomically debits the wallet while creating the existing `mtn_payments` request.
+- Existing minimum remains 5,000 XAF. Approved KYC is required above 10,000 XAF, matching the current screen.
+- The card input accepts up to 19 digits, matching the server's 12–19 digit validation.
+- User transaction history and approval notification emails show only the last four card digits. The existing request record still retains the card number for the authorized fulfillment workflow; Firestore access to that record must therefore be restricted.
 
-- The current rules allow public reads of `users`.
-- The catch-all permits signed-in users to update or delete any user's profile.
-- Flutter contains direct profile reads and profile writes.
-- `functions/financial_security.js` stores withdrawal PIN verification material under `users/{uid}/private_security/withdrawal_pin`.
-- The catch-all also applies to nested subcollections. The PIN security subcollection must be explicitly denied to clients; Admin SDK functions continue to access it.
+### Bank transfer funded from the wallet
 
-Required migration:
-- Restrict profile reads to the owner and explicitly authorized admin workflows.
-- Restrict profile create/update to the authenticated owner and a documented field allowlist.
-- Protect privileged fields such as balances, roles/admin flags, PIN material, and server-maintained financial metadata from client writes.
-- Preserve the existing user document IDs, fields, and data.
+- The wallet path uses `createWalletFundDebit`.
+- Existing minimum remains 10,000 XAF. Approved KYC is required above 10,000 XAF, matching the current screen.
+- Requests are stored in the existing `mtn_payments` collection with a pending status so the existing admin review workflow can process them.
+- Rejection refunds the debited total atomically and only once.
 
-### Wallet top-up
+### Western Union send funded from the wallet
 
-The new wallet top-up flow in PR #10 uses callable functions:
-- `startWalletTopUp`
-- `checkWalletTopUp`
+- The wallet path uses `createWalletFundDebit`.
+- Existing minimum remains 10,000 XAF and approved KYC remains mandatory for this service.
+- The existing `west_union` request is created with the wallet debit atomically.
+- Admin rejection refunds the wallet once, guarded by the existing `refunded` field.
 
-The server uses the existing `fund_transactions`, `failed_transactions`, `users.account_balance`, and `fees` documents. The confirmed credit is applied server-side in a Firestore transaction with a `credited` guard.
+### Verto transfers
 
-Required rules:
-- Owner/admin read access to the existing top-up records, subject to the existing UI queries.
-- No client create/update/delete on server-managed `fund_transactions` and `failed_transactions`.
-- No client write to `users.account_balance`.
+- The active route is `SendMoneyHomePage` → `TransferReviewPage` → `createVertoTransfer` → `TransferSuccessPage`.
+- The server verifies the existing PIN hash, approved KYC, active destination, configured payout method, exchange rate, fee, and wallet balance.
+- The debit and existing `transactions` document are written atomically.
+- The request reference is idempotent; retrying the same request does not debit again.
+- Admin status changes are restricted to valid transitions. Failure refunds the original debit once, using the existing `refunded` guard.
+- The old `TransferConfirmationPage` remains in the repository but is not referenced by the current Verto navigation.
 
-The deployed rules supplied by the owner currently fail these requirements because of the catch-all.
+## Administrative corrections
 
-### Existing client-side financial writes that block a safe global balance lock
+- The MTN admin page now calls `adminProcessWalletFundRequest` and refreshes the transaction after processing.
+- Legacy provider-funded MTN requests can be reviewed without being mistaken for wallet-funded requests or triggering an invalid wallet refund.
+- Wallet-funded rejection/refund remains atomic and protected against duplicate refunds.
+- Admin callable authorization continues to rely on the Firebase Auth `admin` custom claim, not a user-editable profile field.
 
-The repository still contains client-side writes to `users.account_balance`:
-- `lib/screens/mtn_to_prepaid.dart`
-- `lib/screens/bank_transfer_screen.dart`
-- `lib/screens/westernunionsendpage.dart`
+## Remaining access-control work
 
-These paths must be migrated to authenticated server-side operations before a rule denying client balance changes can safely be enabled. This migration must preserve current fee calculations, KYC gates, transaction formats, status transitions, and approval behavior. It must not be replaced with a generic balance endpoint.
+The following still require an exact field-level review before restrictive rules can be safely activated:
+- KYC submission and document upload paths, including the existing `kyc`, `kyc_submissions`, and `users.kycstatus` writes.
+- Remaining direct client writes to transaction collections such as `momo`, `momo_camtel`, `orange_camtel`, `buy_unit`, `west_union`, and legacy payment records.
+- Admin bank management mutations in `lib/screens/banks_management_page.dart`.
+- Owner/admin read requirements for transaction history, payout queues, and profile screens.
+- The legacy transfer screens that are no longer linked from the current navigation but remain in the source.
 
-Other Flutter files still create/update transaction records directly, including `mtn_payments`, `momo`, `momo_camtel`, `orange_camtel`, `buy_unit`, and `west_union`. Each path needs a field-level ownership and status-transition review before write permissions are restricted.
+The current source also contains legacy MTN API credentials in older Flutter screens. These credentials have been exposed in Git history and must be revoked/rotated in the provider dashboard; removing them from the latest source alone does not invalidate them. The active wallet top-up function already uses server-side Secret Manager parameters.
 
-### Administrator access
+## Collections and compatibility
 
-- `functions/financial_security.js` checks the `admin` custom claim for callable admin operations.
-- `lib/admin/admindashboardpage.dart` reads and updates `mtn_payments` directly.
-- `lib/screens/banks_management_page.dart` creates, updates, deletes, and restores documents in `banks` directly.
-
-Required migration:
-- Enforce admin custom claims in Firestore rules for admin-only data.
-- Move sensitive admin mutations to callable functions or carefully constrained admin-only rules.
-- Verify how admin claims are provisioned and refreshed before relying on them.
-- Do not treat hiding an admin screen in Flutter as authorization.
-
-### KYC and profile
-
-Observed collections include `kyc` and `kyc_submissions`. The KYC flow writes the user's `kyc/{uid}` document and updates `users/{uid}.kycstatus`. Other screens query `kyc_submissions` by `user_id`.
-
-Rules must preserve owner access and any legitimate admin review workflow while preventing one user from reading or changing another user's KYC records. Exact field-level permissions still require review of all KYC upload/submission paths and the deployed document schema.
-
-### Other collections observed in source
-
-The following names were found in the reviewed source files:
-- `bank_transfers`
-- `banks`
-- `buy_unit`
-- `countries`
-- `exchange_rates`
-- `failed_transactions`
+The reviewed flows continue to use existing collections, including:
+- `users`
 - `fees`
 - `fund_transactions`
+- `failed_transactions`
+- `mtn_payments`
+- `west_union`
+- `transactions`
 - `kyc`
 - `kyc_submissions`
-- `mail`
-- `momo`
-- `momo_camtel`
-- `mtn_payments`
-- `orange_camtel`
-- `payout_methods`
-- `recipients`
-- `transactions`
-- `users`
-- `verifications`
-- `west_union`
 - `withdrawals`
-- `admin_devices`
+- `countries`
+- `exchange_rates`
+- `payout_methods`
 
-This is an observed inventory, not proof that no other collections exist. Collection groups, dynamically constructed collection names, legacy screens, scheduled functions, Firebase extensions, and server-only paths still need to be checked.
+No new Firestore collection was introduced. No existing collection, document, UID, relation, or user data was deleted or migrated as part of these source changes.
 
-## Safe implementation sequence
+## Validation and deployment status
 
-1. Complete the source inventory and map every read/write/query to owner, admin, or server identity.
-2. Migrate existing client-side balance mutations to server-side transactions without changing business rules or data schema.
-3. Migrate or constrain direct transaction status writes and admin mutations.
-4. Write explicit Firestore rules with default deny, owner-scoped reads, admin custom-claim checks, and server-only financial writes.
-5. Add Firestore Rules unit tests for unauthenticated, owner, other-user, admin, and server/Admin SDK cases.
-6. Configure `firebase.json` to point to the reviewed rules file only after compatibility tests pass.
-7. Deploy to staging, test all affected flows, then plan production rollout.
+- JavaScript syntax checks passed for `functions/index.js`, `functions/financial_security.js`, `functions/wallet_topup.js`, `functions/kyc_notifications.js`, and `functions/scripts/manage-admin.js`.
+- English/French translation JSON and `firebase.json` parse successfully.
+- The Verto review file was corrected to remove an orphaned duplicate block; one active `_processTransfer` method remains.
+- Flutter analysis, emulator tests, Functions lint, Firestore Rules unit tests, and end-to-end financial tests have not yet been executed in this session.
+- No Firebase deploy or production data modification was performed.
 
-## Non-negotiable compatibility constraints
+## Safe next rule-correction sequence
 
-- Do not create new Firestore collections or replace existing schemas.
-- Do not delete or migrate existing user, KYC, transaction, or wallet documents.
-- Do not change fees, credited amounts, wallet accounting, KYC requirements, or admin approval logic without explicit approval.
-- Do not deploy rules or functions as part of this repository change.
-- Keep `main` untouched. Use a feature branch and a draft pull request for review.
+1. Locate the actual existing `firestore.rules` used by the Firebase project.
+2. Compare it with the complete client/server read-write inventory above.
+3. Correct the existing rules in place; do not create a replacement schema or new collection.
+4. Add rules tests for unauthenticated, owner, other-user, admin, and Admin SDK access.
+5. Test all affected flows in staging before any production rules deployment.
 
-## Current status
-
-- PR #10 contains the server-side MTN wallet top-up implementation, but it has not been built or tested and is not production-ready.
-- The actual deployed rules were supplied and audited; the broad authenticated catch-all is a critical vulnerability.
-- This branch contains the audit and migration plan. A restrictive production ruleset is intentionally not activated yet because it would break known client-side financial flows until those flows are migrated and tested.
+**Deployment remains blocked until the actual existing rules file is available and verified.**
