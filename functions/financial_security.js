@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const {FieldValue} = require("firebase-admin/firestore");
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 
 const MAX_PIN_ATTEMPTS = 5;
@@ -56,7 +57,7 @@ module.exports = (admin) => {
       pin_version: 2,
       failed_attempts: 0,
       locked_until: 0,
-      updated_at: admin.firestore.FieldValue.serverTimestamp(),
+      updated_at: FieldValue.serverTimestamp(),
     };
   }
 
@@ -71,7 +72,7 @@ module.exports = (admin) => {
       const user = await tx.get(userRef);
       tx.set(pinRef, pinRecord(salt, hash), {merge: true});
       if (user.exists && user.get("pin") != null) {
-        tx.update(userRef, {pin: admin.firestore.FieldValue.delete()});
+        tx.update(userRef, {pin: FieldValue.delete()});
       }
     });
   }
@@ -107,7 +108,7 @@ module.exports = (admin) => {
 
       if (currentHasPin) {
         if (currentLegacyPin != null) {
-          tx.update(userRef, {pin: admin.firestore.FieldValue.delete()});
+          tx.update(userRef, {pin: FieldValue.delete()});
         }
         return {hasPin: true, migrated: false};
       }
@@ -116,7 +117,7 @@ module.exports = (admin) => {
       }
 
       tx.set(pinRef, pinRecord(salt, hash), {merge: true});
-      tx.update(userRef, {pin: admin.firestore.FieldValue.delete()});
+      tx.update(userRef, {pin: FieldValue.delete()});
       return {hasPin: true, migrated: true};
     });
   }
@@ -148,7 +149,7 @@ module.exports = (admin) => {
         tx.set(pinRef, {
           failed_attempts: 0,
           locked_until: 0,
-          updated_at: admin.firestore.FieldValue.serverTimestamp(),
+          updated_at: FieldValue.serverTimestamp(),
         }, {merge: true});
         return {locked: false, remaining: MAX_PIN_ATTEMPTS};
       }
@@ -158,7 +159,7 @@ module.exports = (admin) => {
       tx.set(pinRef, {
         failed_attempts: locked ? 0 : attempts,
         locked_until: locked ? now + PIN_LOCK_MS : 0,
-        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        updated_at: FieldValue.serverTimestamp(),
       }, {merge: true});
       return {locked, remaining: Math.max(0, MAX_PIN_ATTEMPTS - attempts)};
     });
@@ -248,7 +249,7 @@ module.exports = (admin) => {
       }
 
       const registeredName = String(userSnap.get("fullName") || "");
-      const now = admin.firestore.FieldValue.serverTimestamp();
+      const now = FieldValue.serverTimestamp();
       tx.create(withdrawalRef, {
         withdrawal_id: withdrawalRef.id,
         request_id: requestId,
@@ -448,7 +449,7 @@ module.exports = (admin) => {
         throw new HttpsError("failed-precondition", "The calculated receive amount is invalid.");
       }
 
-      const now = admin.firestore.FieldValue.serverTimestamp();
+      const now = FieldValue.serverTimestamp();
       tx.create(transferRef, {
         transactionId: requestId,
         request_id: requestId,
@@ -647,9 +648,9 @@ module.exports = (admin) => {
           status: "rejected",
           verification_status: "rejected",
           verified_by: adminUid,
-          verified_at: admin.firestore.FieldValue.serverTimestamp(),
+          verified_at: FieldValue.serverTimestamp(),
           admin_note: adminNote,
-          updated_at: admin.firestore.FieldValue.serverTimestamp(),
+          updated_at: FieldValue.serverTimestamp(),
         });
         return;
       }
@@ -680,12 +681,12 @@ module.exports = (admin) => {
         verification_status: "verified",
         payment_status: "credited",
         credited: true,
-        credited_at: admin.firestore.FieldValue.serverTimestamp(),
+        credited_at: FieldValue.serverTimestamp(),
         verified_by: adminUid,
-        verified_at: admin.firestore.FieldValue.serverTimestamp(),
+        verified_at: FieldValue.serverTimestamp(),
         verification_reference: verificationReference,
         admin_note: adminNote,
-        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        updated_at: FieldValue.serverTimestamp(),
       });
     });
     return {success: true};
@@ -728,21 +729,21 @@ module.exports = (admin) => {
 
       const update = {
         status: nextStatus,
-        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        updated_at: FieldValue.serverTimestamp(),
         last_admin_action_by: adminUid,
       };
       if (nextStatus === "approved") {
         update.approved_by = adminUid;
-        update.approved_at = admin.firestore.FieldValue.serverTimestamp();
+        update.approved_at = FieldValue.serverTimestamp();
       }
       if (nextStatus === "rejected") {
         update.rejected_by = adminUid;
-        update.rejected_at = admin.firestore.FieldValue.serverTimestamp();
+        update.rejected_at = FieldValue.serverTimestamp();
         update.rejection_reason = rejectionReason;
       }
       if (nextStatus === "failed") {
         update.failure_reason = rejectionReason;
-        update.failed_at = admin.firestore.FieldValue.serverTimestamp();
+        update.failed_at = FieldValue.serverTimestamp();
       }
       if (nextStatus === "paid") {
         const referenceId = crypto.createHash("sha256").update(paymentReference).digest("hex");
@@ -758,14 +759,14 @@ module.exports = (admin) => {
             user_id: uid,
             payment_reference: paymentReference,
             recorded_by: adminUid,
-            created_at: admin.firestore.FieldValue.serverTimestamp(),
+            created_at: FieldValue.serverTimestamp(),
           });
         }
-        update.paid_at = admin.firestore.FieldValue.serverTimestamp();
+        update.paid_at = FieldValue.serverTimestamp();
         update.payment_reference = paymentReference;
         update.payment_status = "paid";
       }
-      if (nextStatus === "processing") update.processing_at = admin.firestore.FieldValue.serverTimestamp();
+      if (nextStatus === "processing") update.processing_at = FieldValue.serverTimestamp();
 
       if (nextStatus === "rejected" || nextStatus === "failed") {
         if (withdrawalSnap.get("refunded") === true) {
@@ -782,7 +783,7 @@ module.exports = (admin) => {
         }
         tx.update(userRef, {account_balance: balance + total});
         update.refunded = true;
-        update.refunded_at = admin.firestore.FieldValue.serverTimestamp();
+        update.refunded_at = FieldValue.serverTimestamp();
         update.refund_reference = "withdrawal-refund-" + withdrawalId;
         update.payment_status = "refunded";
         update.refund_reason = rejectionReason;
@@ -823,17 +824,17 @@ module.exports = (admin) => {
 
       const update = {
         status: nextStatus,
-        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        updated_at: FieldValue.serverTimestamp(),
         processed_by: adminUid,
         admin_note: adminNote,
       };
       if (nextStatus === "processing") {
         update.payment_status = "processing";
-        update.processing_at = admin.firestore.FieldValue.serverTimestamp();
+        update.processing_at = FieldValue.serverTimestamp();
       } else if (nextStatus === "success") {
         update.payment_status = "paid";
-        update.paid_at = admin.firestore.FieldValue.serverTimestamp();
-        update.completed_at = admin.firestore.FieldValue.serverTimestamp();
+        update.paid_at = FieldValue.serverTimestamp();
+        update.completed_at = FieldValue.serverTimestamp();
       } else {
         if (transferSnap.get("refunded") === true) {
           throw new HttpsError("already-exists", "This Verto transfer has already been refunded.");
@@ -853,7 +854,7 @@ module.exports = (admin) => {
         tx.update(userRef, {account_balance: balance + refundAmount});
         update.payment_status = "refunded";
         update.refunded = true;
-        update.refunded_at = admin.firestore.FieldValue.serverTimestamp();
+        update.refunded_at = FieldValue.serverTimestamp();
         update.failure_reason = adminNote || "Rejected by administrator";
       }
       tx.update(transferRef, update);
@@ -935,7 +936,7 @@ module.exports = (admin) => {
         throw new HttpsError("failed-precondition", "Insufficient wallet balance.");
       }
       const fullName = String(userSnap.get("fullName") || "");
-      const now = admin.firestore.FieldValue.serverTimestamp();
+      const now = FieldValue.serverTimestamp();
       let record;
       if (operation === "prepaid_card") {
         const card = String(details.card || "");
@@ -1037,15 +1038,15 @@ module.exports = (admin) => {
         }
         const providerUpdate = {
           status: nextStatus,
-          updated_at: admin.firestore.FieldValue.serverTimestamp(),
+          updated_at: FieldValue.serverTimestamp(),
           processed_by: adminUid,
           admin_note: reason,
           ...(nextStatus === "approved" ? {
             approved_by: adminUid,
-            approved_at: admin.firestore.FieldValue.serverTimestamp(),
+            approved_at: FieldValue.serverTimestamp(),
           } : {
             rejected_by: adminUid,
-            rejected_at: admin.firestore.FieldValue.serverTimestamp(),
+            rejected_at: FieldValue.serverTimestamp(),
             rejection_reason: reason,
           }),
         };
@@ -1068,7 +1069,7 @@ module.exports = (admin) => {
       if (!uid) throw new HttpsError("failed-precondition", "Request has no wallet owner.");
       const update = {
         status: nextStatus,
-        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        updated_at: FieldValue.serverTimestamp(),
         processed_by: adminUid,
         admin_note: reason,
       };
@@ -1091,7 +1092,7 @@ module.exports = (admin) => {
         }
         tx.update(userRef, {account_balance: balance + amount});
         update.refunded = true;
-        update.refunded_at = admin.firestore.FieldValue.serverTimestamp();
+        update.refunded_at = FieldValue.serverTimestamp();
         update.refund_reference = "wallet-request-refund-" + transactionId;
         update.payment_status = "refunded";
       }
