@@ -23,17 +23,19 @@ class AppThemeController extends ChangeNotifier {
   bool get isDarkMode => _themeMode == ThemeMode.dark;
 
   Future<void> load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString(_preferenceKey);
-    switch (saved) {
-      case 'light':
-        _themeMode = ThemeMode.light;
-        break;
-      case 'dark':
-        _themeMode = ThemeMode.dark;
-        break;
-      default:
-        _themeMode = ThemeMode.dark;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_preferenceKey);
+      switch (saved) {
+        case 'light':
+          _themeMode = ThemeMode.light;
+          break;
+        case 'dark':
+        default:
+          _themeMode = ThemeMode.dark;
+      }
+    } catch (_) {
+      _themeMode = ThemeMode.dark;
     }
     notifyListeners();
   }
