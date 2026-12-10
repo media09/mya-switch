@@ -64,8 +64,8 @@ The rules text previously supplied by the project owner described a broad authen
 ### Legacy MTN collection screens
 
 - The existing MTN bank-transfer and local-transfer screens now call the existing server-side startMtnCollectionPayment and checkMtnCollectionPayment functions; MTN credentials are no longer embedded in those Flutter files.
-- The server callable accepts only the existing Western Union, bank-transfer, and local-transfer service identifiers. It validates authenticated requests and the existing bank-transfer minimum/KYC threshold.
-- The separate legacy Orange transfer variant remains outside this MTN migration. Its Orange provider integration must not be treated as secured by the MTN callables.
+- The server callable accepts only the existing Western Union, bank-transfer, MTN bank-transfer, and local-transfer service identifiers. It validates authenticated requests and preserves each existing screen's minimum/KYC behavior.
+- The separate Orange transfer variant remains outside this MTN migration. Its old client-side Orange endpoint has no configured credentials in the current branch and fails safely instead of sending an unauthenticated provider request. It must not be treated as secured by the MTN callables.
 
 ## Administrative corrections
 
@@ -83,7 +83,7 @@ The following still require an exact field-level review before restrictive rules
 - Owner/admin read requirements for transaction history, payout queues, and profile screens.
 - The legacy transfer screens that are no longer linked from the current navigation but remain in the source.
 
-Hardcoded MTN credentials have been removed from the active Western Union, bank-transfer, and MTN local-transfer screens. The separate Orange transfer variant is not covered by the MTN server callables. Because the old MTN credentials were exposed in Git history, they must still be revoked/rotated in the provider dashboard; removing them from the latest source does not invalidate historical copies. Active MTN operations use server-side Secret Manager parameters.
+Hardcoded MTN credentials have been removed from the active Western Union, bank-transfer, and MTN local-transfer screens. The separate Orange transfer variant is not covered by the MTN server callables and is fail-closed until its official server-side integration is configured. Because the old MTN credentials were exposed in Git history, they must still be revoked/rotated in the provider dashboard; removing them from the latest source does not invalidate historical copies. Active MTN operations use server-side Secret Manager parameters.
 
 ## Collections and compatibility
 
