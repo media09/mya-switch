@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:uuid/uuid.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'waitingPage_screen.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -480,6 +481,25 @@ Widget _summarybank(double amount, double fee, double total) {
 
 
 
+Future<String?> _askWalletPin() async {
+  final controller = TextEditingController();
+  final pin = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Confirm wallet debit'),
+      content: TextField(controller: controller, keyboardType: TextInputType.number,
+        obscureText: true, maxLength: 4,
+        decoration: const InputDecoration(labelText: '4-digit PIN')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Confirm')),
+      ],
+    ),
+  );
+  controller.dispose();
+  return pin;
+}
+
 Future<void> _sendPayment() async {
   final rawNumber = phoneController.text.trim();
   final normalizedNumber = _normalizePhoneNumber(rawNumber);
@@ -489,66 +509,36 @@ Future<void> _sendPayment() async {
   final totalValue = amountValue + feeValue;
 
   if (!useMoMoNumber) {
-    // Using Fund Account
-    final userDoc = FirebaseFirestore.instance.collection('users').doc(user!.uid);
-    final docSnap = await userDoc.get();
-    final currentBalance = (docSnap.data()?['account_balance'] ?? 0).toDouble();
-
-    if (totalValue > currentBalance) {
-      _showSnackBar(tr('insufficient_funds'));
-      return;
-    }
-
+    // Wallet-funded bank transfer: PIN verification and debit are server-side.
+    final pin = await _askWalletPin();
+    if (pin == null) return;
+    final uuid = const Uuid().v4();
     _showLoadingDialog();
-
     try {
-      await FirebaseFirestore.instance.runTransaction((tx) async {
-        final freshSnap = await tx.get(userDoc);
-        final freshBalance = (freshSnap.data()?['account_balance'] ?? 0).toDouble();
-
-        if (totalValue > freshBalance) {
-          throw Exception(tr('insufficient_funds'));
-        }
-
-        tx.update(userDoc, {'account_balance': freshBalance - totalValue});
-
-        final uuid = const Uuid().v4();
-       final userData = (await FirebaseFirestore.instance.collection('users').doc(user!.uid).get()).data();
-final userFullName = userData?['fullName'] ?? '';
-
-await tx.set(
-  FirebaseFirestore.instance.collection("mtn_payments").doc(uuid),
-  {
-    "transactionId": uuid,
-    "user_id": user!.uid,
-    "user_name": userFullName,
-    "sender_name": userFullName,
-    "receiver_name": nameController.text.trim(),
-    "phone": normalizedNumber,
-    "bank": selectedbank,
-    "bankNumber": bankNumberController.text,
-    "bankHolder": nameController.text,
-    "amount": amountValue,
-    "fixed_fee": fixedFee,
-    "percentage_fee": percentageFee,
-    "fee": feeValue,
-    "total": totalValue,
-    "note": noteController.text,
-    "status": "successful",
-    "payment_method": "fund_account",
-    "timestamp": FieldValue.serverTimestamp(),
-  },
-);
-
+      await FirebaseFunctions.instance.httpsCallable('createWalletFundDebit').call({
+        'operation': 'bank_transfer',
+        'requestId': uuid,
+        'pin': pin,
+        'amount': amountValue,
+        'details': {
+          'bank': selectedbank,
+          'bankNumber': bankNumberController.text,
+          'bankHolder': nameController.text.trim(),
+          'phone': normalizedNumber,
+          'note': noteController.text.trim(),
+        },
       });
-
-      Navigator.pop(context); // close loading
-
+      if (mounted) Navigator.pop(context);
       if (!mounted) return;
-      await showAnimatedFeedbackDialog(context: context, success: true, message: tr('transfer_success'), onAction: () { if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WaitingPage())); });
+      await showAnimatedFeedbackDialog(context: context, success: true,
+        message: tr('transfer_success'),
+        onAction: () {
+          if (mounted) Navigator.pushReplacement(context,
+            MaterialPageRoute(builder: (_) => const WaitingPage()));
+        });
     } catch (e) {
-      Navigator.pop(context);
-      _showResultDialog(success: false, message: e.toString());
+      if (mounted) Navigator.pop(context);
+      if (mounted) _showResultDialog(success: false, message: e.toString());
     }
 
     return;
