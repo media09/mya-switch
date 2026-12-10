@@ -18,6 +18,8 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
   bool _hasPin = false;
   bool _showPasswordPrompt = false;
   bool _loading = true;
+  bool _saving = false;
+  bool _verifyingPassword = false;
 
   @override
   void initState() {
@@ -55,11 +57,13 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
     final uid = _auth.currentUser?.uid;
     final pin = _pinController.text.trim();
 
+    if (_saving) return;
     if (uid == null || pin.length != 4) {
       _showSnack('enter_valid_pin'.tr());
       return;
     }
 
+    setState(() => _saving = true);
     try {
       await FirebaseFunctions.instance.httpsCallable('setWithdrawalPin').call({'pin': pin});
       await _auth.currentUser?.getIdToken(true);
@@ -69,10 +73,13 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
       _showSnack(e.message ?? 'failed_to_save_pin'.tr());
     } catch (e) {
       _showSnack('failed_to_save_pin'.tr());
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
   Future<void> _verifyPasswordAndProceed() async {
+    if (_verifyingPassword) return;
     final password = _passwordController.text.trim();
     final user = _auth.currentUser;
 
@@ -86,16 +93,20 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
       password: password,
     );
 
+    setState(() => _verifyingPassword = true);
     try {
       await user.reauthenticateWithCredential(cred);
       await user.getIdToken(true);
       if (mounted) setState(() => _showPasswordPrompt = false);
     } catch (e) {
       _showSnack('invalid_password'.tr());
+    } finally {
+      if (mounted) setState(() => _verifyingPassword = false);
     }
   }
 
   void _showSnack(String msg) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(msg), backgroundColor: Colors.red),
     );
@@ -130,9 +141,9 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
                     ),
                     const SizedBox(height: 20),
                     ElevatedButton(
-                      onPressed: _verifyPasswordAndProceed,
+                      onPressed: _verifyingPassword ? null : _verifyPasswordAndProceed,
                       style: _btnStyle(),
-                      child: Text('verify_password'.tr()),
+                      child: _verifyingPassword ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black)) : Text('verify_password'.tr()),
                     ),
                   ] else ...[
                     TextField(
@@ -145,9 +156,9 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
                     ),
                     const SizedBox(height: 20),
                     ElevatedButton(
-                      onPressed: _savePin,
+                      onPressed: _saving ? null : _savePin,
                       style: _btnStyle(),
-                      child: Text(_hasPin ? 'update_pin_button'.tr() : 'set_pin_button'.tr()),
+                      child: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black)) : Text(_hasPin ? 'update_pin_button'.tr() : 'set_pin_button'.tr()),
                     ),
                   ]
                 ],
