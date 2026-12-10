@@ -316,6 +316,7 @@ Future<void> _processMoMoPayment(double amount) async {
           .call({
         'requestId': uuid,
         'amount': amount,
+        'total': total,
         'details': {
           'recipientName': nameController.text.trim(),
           'country': countryController.text,
