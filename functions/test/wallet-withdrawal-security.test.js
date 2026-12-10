@@ -165,3 +165,30 @@ test("one payout reference cannot settle two different withdrawals", async () =>
   assert.equal((await db.collection("withdrawals").doc(firstId).get()).get("status"), "paid");
   assert.equal((await db.collection("withdrawals").doc(secondId).get()).get("status"), "pending");
 });
+
+test("concurrent Western Union approvals credit a wallet only once", async () => {
+  await db.collection("users").doc("wallet-test-user").update({account_balance: 1000});
+  const transactionId = id("wu");
+  await db.collection("west_union").doc(transactionId).set({
+    type: "receive",
+    user_id: "wallet-test-user",
+    status: "pending",
+    credited: false,
+    mtcn_code: String(counter).padStart(15, "0"),
+    payout_amount: 10000,
+    amount: 10000,
+  });
+  const approval = {
+    transactionId,
+    decision: "approve",
+    providerVerified: true,
+    verificationReference: "EMULATOR-VERIFICATION",
+    adminNote: "Automated emulator test",
+  };
+  await Promise.all([
+    call("adminVerifyWesternUnionReceive", approval, adminToken),
+    call("adminVerifyWesternUnionReceive", approval, adminToken),
+  ]);
+  assert.equal((await db.collection("users").doc("wallet-test-user").get()).get("account_balance"), 11000);
+  assert.equal((await db.collection("west_union").doc(transactionId).get()).get("credited"), true);
+});
