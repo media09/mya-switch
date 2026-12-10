@@ -115,11 +115,11 @@ class _SettingPageState extends State<SettingPage> {
         const SizedBox(height: 18),
         _heading('preferences'.tr()),
         SwitchListTile(
-          secondary: const Icon(Icons.dark_mode_outlined, color: Colors.orange),
-          title: Text('dark_mode'.tr(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+          secondary: Icon(Icons.dark_mode_outlined, color: Theme.of(context).colorScheme.primary),
+          title: Text('dark_mode'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
           subtitle: Text(
             AppThemeController.instance.isDarkMode ? 'dark_mode_on'.tr() : 'dark_mode_off'.tr(),
-            style: const TextStyle(color: Colors.white60),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           value: AppThemeController.instance.isDarkMode,
           activeColor: Colors.orange,
