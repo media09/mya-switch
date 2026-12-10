@@ -87,19 +87,20 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
     if (_saving) return;
     setState(() => _saving = true);
 
-    // pass files forward; upload & Firestore updates can happen there
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => SelfieVideoPage(
-          kycData: widget.kycData,
-          frontImage: _front!,
-          backImage: _back!,
+    try {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => SelfieVideoPage(
+            kycData: widget.kycData,
+            frontImage: _front!,
+            backImage: _back!,
+          ),
         ),
-      ),
-    );
-
-    setState(() => _saving = false);
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   /* ─────────────────────────── UI HELPERS ───────────────────────── */
@@ -177,7 +178,38 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
               tr('upload_instruction'),
               style: const TextStyle(color: Colors.white, fontSize: 15),
             ),
-            const SizedBox(height: 24),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              margin: const EdgeInsets.only(bottom: 22),
+              decoration: BoxDecoration(
+                color: const Color(0xFF171717),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.orange.withOpacity(0.22)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(tr('kyc_step_3'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                      const Text('3 / 4', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: const LinearProgressIndicator(
+                      value: 0.75,
+                      minHeight: 5,
+                      backgroundColor: Colors.white12,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.orange),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             _card('front_side', _front, true),
             const SizedBox(height: 24),
             _card('back_side', _back, false),
