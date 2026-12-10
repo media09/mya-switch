@@ -839,8 +839,18 @@ module.exports = (admin) => {
           .orderBy("timestamp", "desc").limit(1)),
       ]);
       if (existing.exists) {
-        if (existing.get("user_id") !== uid) {
-          throw new HttpsError("already-exists", "Transaction reference is already in use.");
+        const sameOwner = existing.get("user_id") === uid;
+        const sameAmount = Number(existing.get("amount")) === amount;
+        const sameOperation = operation === "western_union_send" ?
+          existing.get("type") === "send" && existing.get("payment_method") === "fund_account" :
+          existing.get("payment_method") === "fund_account" &&
+            (operation === "prepaid_card" ?
+              existing.get("card") === String(details.card || "") &&
+                String(existing.get("cardNumber") || "") === String(details.cardNumber || "").replace(/\\s/g, "") :
+              existing.get("bank") === String(details.bank || "") &&
+                String(existing.get("bankNumber") || "") === String(details.bankNumber || "").trim());
+        if (!sameOwner || !sameAmount || !sameOperation) {
+          throw new HttpsError("already-exists", "This transaction reference belongs to a different request.");
         }
         return {transactionId: requestId, duplicateRequest: true,
           status: String(existing.get("status") || "pending")};
@@ -879,7 +889,7 @@ module.exports = (admin) => {
         }
         record = {
           transactionId: requestId, user_id: uid, userEmail: String(userSnap.get("email") || ""),
-          fullName, card, cardNumber, holder, amount, fixed_fee: fixedFee,
+          fullName, card, cardNumber, cardHolder: holder, amount, fixed_fee: fixedFee,
           percentage_fee: percentage, fee, total,
           note: String(details.note || "").slice(0, 500),
           status: "pending", payment_method: "fund_account",
