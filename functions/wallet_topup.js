@@ -349,13 +349,35 @@ module.exports = (admin) => {
   // Legacy service-payment screens use the same server-held MTN credentials.
   // These callables only initiate/check collection payments; they never credit a wallet.
   const startMtnCollectionPayment = callable(async (data, request) => {
-    requireUser(request);
+    const uid = requireUser(request);
     const requestId = String(data.requestId || "");
     const amount = Math.round(Number(data.amount));
     const phone = normalizeMtnPhone(data.phone);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId) ||
         !Number.isSafeInteger(amount) || amount <= 0 || amount > 100000000) {
       throw new HttpsError("invalid-argument", "Invalid MTN payment reference or amount.");
+    }
+    if (String(data.service || "") === "western_union_send") {
+      const baseAmount = Number(data.baseAmount);
+      if (!Number.isFinite(baseAmount) || baseAmount < 10000 || baseAmount > 100000000) {
+        throw new HttpsError("invalid-argument", "Western Union amount is below the service minimum.");
+      }
+      const [feeSnap, kycSnap] = await Promise.all([
+        db.collection("fees").doc(FEE_DOC_ID).get(),
+        db.collection("kyc_submissions").where("user_id", "==", uid)
+          .orderBy("timestamp", "desc").limit(1).get(),
+      ]);
+      const kycStatus = kycSnap.empty ? "" :
+        String(kycSnap.docs[0].get("kycstatus") || "").toLowerCase();
+      const feePercent = feeSnap.exists ? Number(feeSnap.get("western_union")) : NaN;
+      const expectedTotal = Math.round(baseAmount + baseAmount * feePercent / 100);
+      if (kycStatus !== "approved") {
+        throw new HttpsError("failed-precondition", "Approved KYC is required for Western Union.");
+      }
+      if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent >= 100 ||
+          amount !== expectedTotal) {
+        throw new HttpsError("failed-precondition", "Western Union fee or total is invalid.");
+      }
     }
 
     const token = await getMtnToken();
@@ -415,5 +437,126 @@ module.exports = (admin) => {
     }
   });
 
-  return {startWalletTopUp, checkWalletTopUp, startMtnCollectionPayment, checkMtnCollectionPayment};
+
+  const completeMtnWesternUnionSend = callable(async (data, request) => {
+    const uid = requireUser(request);
+    const requestId = String(data.requestId || "");
+    const amount = Number(data.amount);
+    const details = data.details || {};
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId) ||
+        !Number.isFinite(amount) || amount < 10000 || amount > 100000000) {
+      throw new HttpsError("invalid-argument", "Invalid Western Union payment reference or amount.");
+    }
+
+    const recipient = String(details.recipientName || "").trim();
+    const country = String(details.country || "").trim();
+    const city = String(details.city || "").trim();
+    const phone = String(details.phone || "").trim();
+    if (!recipient || recipient.length > 120 || !country || country.length > 100 ||
+        !city || city.length > 100 || !phone || phone.length > 32) {
+      throw new HttpsError("invalid-argument", "Western Union recipient details are incomplete.");
+    }
+
+    const provider = await queryMtnStatus(requestId);
+    if (provider.status !== "SUCCESSFUL") {
+      throw new HttpsError("failed-precondition", "MTN has not confirmed this payment as successful.");
+    }
+    const providerTotal = Number(provider.raw && provider.raw.amount);
+    const requestedTotal = Number(data.total);
+    if (String(provider.raw && provider.raw.externalId || "") !== requestId ||
+        String(provider.raw && provider.raw.currency || "").toUpperCase() !== "XAF" ||
+        !Number.isFinite(providerTotal) || !Number.isFinite(requestedTotal) ||
+        Math.round(providerTotal) !== Math.round(requestedTotal)) {
+      throw new HttpsError("failed-precondition", "The confirmed MTN payment does not match this request.");
+    }
+    const fee = providerTotal - amount;
+    const feePercent = amount > 0 ? fee / amount * 100 : NaN;
+    if (!Number.isFinite(fee) || fee < 0 || !Number.isFinite(feePercent) || feePercent >= 100) {
+      throw new HttpsError("failed-precondition", "The confirmed Western Union payment total is invalid.");
+    }
+
+    const userRef = db.collection("users").doc(uid);
+    const transactionRef = db.collection("west_union").doc(requestId);
+    const kycQuery = db.collection("kyc_submissions").where("user_id", "==", uid)
+      .orderBy("timestamp", "desc").limit(1);
+    return db.runTransaction(async (tx) => {
+      const [existing, userSnap, kycSnap] = await Promise.all([
+        tx.get(transactionRef), tx.get(userRef), tx.get(kycQuery),
+      ]);
+      if (existing.exists) {
+        const same = existing.get("user_id") === uid &&
+          Number(existing.get("amount")) === amount &&
+          existing.get("type") === "send" &&
+          existing.get("payment_method") === "momo" &&
+          existing.get("payment_reference") === requestId &&
+          String(existing.get("recipient_name") || "") === recipient &&
+          String(existing.get("recipient_country") || "") === country &&
+          String(existing.get("recipient_city") || "") === city &&
+          String(existing.get("recipient_phone") || "") === phone;
+        if (!same) {
+          throw new HttpsError("already-exists", "This payment reference belongs to a different request.");
+        }
+        return {
+          transactionId: requestId,
+          duplicateRequest: true,
+          status: String(existing.get("status") || "pending"),
+          fee: Number(existing.get("fee") || 0),
+          total: Number(existing.get("total") || amount),
+        };
+      }
+      if (!userSnap.exists) {
+        throw new HttpsError("not-found", "Western Union sender profile was not found.");
+      }
+      const kycStatus = kycSnap.empty ? "" :
+        String(kycSnap.docs[0].get("kycstatus") || "").toLowerCase();
+      if (kycStatus !== "approved") {
+        throw new HttpsError("failed-precondition", "Approved KYC is required for Western Union.");
+      }
+      const feePercent = fee / amount * 100;
+      const total = providerTotal;
+      const fullName = String(userSnap.get("fullName") || "");
+      const now = admin.firestore.FieldValue.serverTimestamp();
+      tx.create(transactionRef, {
+        transactionId: requestId,
+        user_id: uid,
+        user_name: fullName,
+        sender_name: fullName,
+        sender_phone: String(userSnap.get("phone") || ""),
+        sender_email: String(userSnap.get("email") || ""),
+        recipient_name: recipient,
+        receiver_name: recipient,
+        recipient_country: country,
+        recipient_city: city,
+        recipient_phone: phone,
+        recipient_email: String(details.email || "").trim().slice(0, 254),
+        reason: String(details.reason || "").slice(0, 500),
+        relation: String(details.relation || "").slice(0, 120),
+        type: "send",
+        amount,
+        fee,
+        total,
+        currency: "XAF",
+        fee_percent: feePercent,
+        payment_method: "momo",
+        payment_status: "successful",
+        payment_reference: requestId,
+        payout_amount: amount,
+        payout_currency: "XAF",
+        status: "pending",
+        refunded: false,
+        timestamp: now,
+        created_at: now,
+        updated_at: now,
+      });
+      return {
+        transactionId: requestId,
+        duplicateRequest: false,
+        status: "pending",
+        fee,
+        total,
+      };
+    });
+  });
+
+  return {startWalletTopUp, checkWalletTopUp, startMtnCollectionPayment, checkMtnCollectionPayment, completeMtnWesternUnionSend};
 };
