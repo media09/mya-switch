@@ -126,4 +126,4 @@ jobs:
           node functions/test/mock-mtn-provider.js &
           MOCK_PID=$!
           trap 'kill $MOCK_PID 2>/dev/null || true' EXIT
-          MTN_BASE_URL=http://127.0.0.1:9098 firebase emulators:exec --project demo-mya-switch --only auth,firestore,functions "cd functions && npm test"
+          MTN_MOMO_API_USER=test-user MTN_MOMO_API_KEY=test-key MTN_MOMO_SUBSCRIPTION_KEY=test-subscription MTN_BASE_URL=http://127.0.0.1:9098 firebase emulators:exec --project demo-mya-switch --only auth,firestore,functions "cd functions && npm test"
