@@ -19,45 +19,25 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   }
 
   Future<void> _sendResetEmail() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate() || _isLoading) return;
 
     setState(() => _isLoading = true);
-    final email = _emailController.text.trim();
-
+    final email = _emailController.text.trim().toLowerCase();
     try {
       await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
       if (!mounted) return;
-      showDialog(
-        context: context,
-        builder: (_) => AlertDialog(
-          backgroundColor: Colors.black,
-          title: const Icon(Icons.email_outlined, color: Colors.orange, size: 64),
-          content: Text(
-            'reset_link_sent'.tr(),
-            style: const TextStyle(color: Colors.white),
-            textAlign: TextAlign.center,
-          ),
-          actions: [
-            Center(
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.popUntil(context, (route) => route.isFirst);
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.orange,
-                  foregroundColor: Colors.black,
-                ),
-                child: Text('ok'.tr()),
-              ),
-            ),
-          ],
-        ),
-      );
-   } on FirebaseAuthException catch (e) {
-  debugPrint('Reset password error: ${e.code} - ${e.message}');
-  _showMessage('reset_email_sent_check_inbox');
-}
-
+      _showMessage('reset_email_sent_check_inbox');
+    } on FirebaseAuthException catch (e) {
+      // Use the same response whether the address exists or not, avoiding
+      // account enumeration through the password-reset screen.
+      debugPrint('Reset password error: ${e.code}');
+      if (mounted) _showMessage('reset_email_sent_check_inbox');
+    } catch (e) {
+      debugPrint('Reset password unexpected error: $e');
+      if (mounted) _showMessage('reset_email_sent_check_inbox');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override

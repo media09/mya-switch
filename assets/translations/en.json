@@ -836,25 +836,18 @@
     "enter_amount_title": "Enter Amount",
   "recipient_gets": "Recipient gets",
   "rate_label": "Rate",
-  "currency_updated": "Currency updated to {}"
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+  "currency_updated": "Currency updated to {}",
+  "sms_will_be_sent": "An SMS verification code will be sent to this number.",
+  "link_phone_title": "Link phone to existing account",
+  "link_phone_description": "This one-time step links your verified phone number to your existing MYA account. You will use SMS sign-in next time.",
+  "link_phone_first_time": "First time? Link this number to your existing MYA account.",
+  "link_phone_number": "Link phone number",
+  "sms_code_sent_to": "Enter the SMS code sent to {}.",
+  "sms_verification_code": "SMS verification code",
+  "verify_link_phone": "Verify and link phone",
+  "phone_not_linked_use_link": "This number is not linked to your existing MYA account yet. Use the one-time phone-link option below and sign in with your email and password.",
+  "verify_phone_title": "Verify {}",
+  "verify_and_sign_in": "Verify and sign in"
 }
 
 

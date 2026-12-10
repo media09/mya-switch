@@ -37,51 +37,71 @@ class _SignupSecurityScreenState extends State<SignupSecurityScreen> {
   }
 
   Future<void> _signup() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate() || _isLoading) return;
 
-    setState(() {
-      _isLoading = true;
-    });
-
+    setState(() => _isLoading = true);
     try {
-      final userCredential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
-        email: _emailController.text.trim(),
-        password: _passwordController.text,
-      );
-
-      final user = userCredential.user;
-      if (user == null) {
-        _showMessage('failed_to_create_user');
-        setState(() => _isLoading = false);
-        return;
+      final email = _emailController.text.trim().toLowerCase();
+      final password = _passwordController.text;
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser != null && (currentUser.email ?? '').toLowerCase() != email) {
+        throw FirebaseAuthException(
+          code: 'another-account-signed-in',
+          message: 'Sign out of the current account before creating a new one.',
+        );
       }
 
-      await user.sendEmailVerification();
+      final User user;
+      if (currentUser != null) {
+        user = currentUser;
+      } else {
+        final userCredential = await FirebaseAuth.instance
+            .createUserWithEmailAndPassword(email: email, password: password);
+        final createdUser = userCredential.user;
+        if (createdUser == null) {
+          throw FirebaseAuthException(
+            code: 'user-not-created',
+            message: 'Firebase did not return the created account.',
+          );
+        }
+        user = createdUser;
+      }
 
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
-        'fullName': _fullNameController.text.trim(),
-        'email': user.email,
-        'phone': _phoneController.text.trim(),
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      await user.reload();
+      final refreshedUser = FirebaseAuth.instance.currentUser ?? user;
 
-      _showMessage('signup_successful_verify_email');
+      final userRef = FirebaseFirestore.instance.collection('users').doc(refreshedUser.uid);
+      final profile = await userRef.get();
+      if (!profile.exists) {
+        await userRef.set({
+          'fullName': _fullNameController.text.trim(),
+          'email': refreshedUser.email ?? email,
+          'phone': _phoneController.text.trim(),
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+
+      if (!refreshedUser.emailVerified) {
+        await refreshedUser.sendEmailVerification();
+      }
 
       await FirebaseAuth.instance.signOut();
-
+      if (!mounted) return;
+      _showMessage('signup_successful_verify_email');
       Navigator.popUntil(context, (route) => route.isFirst);
     } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
       if (e.code == 'email-already-in-use') {
         _showMessage('email_already_in_use');
       } else if (e.code == 'weak-password') {
         _showMessage('password_too_weak');
       } else {
-        _showMessage('signup_failed_error'.tr(args: [e.message ?? '']));
+        _showMessage(e.message ?? 'signup_failed_error');
       }
     } catch (e) {
-      _showMessage('signup_error_generic'.tr(args: [e.toString()]));
+      if (mounted) _showMessage('signup_error_generic');
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 

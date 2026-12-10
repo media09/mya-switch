@@ -162,7 +162,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           );
         }
 
-        final isLoggedIn = snapshot.data != null;
+        final user = snapshot.data;
+        final requiresVerifiedEmail = user?.providerData.any(
+              (provider) => provider.providerId == 'password',
+            ) ??
+            false;
+        final isLoggedIn = user != null &&
+            (!requiresVerifiedEmail || user.emailVerified);
+
+        // Password accounts must verify their email before entering the app.
+        // Google-only and phone-only Firebase accounts do not require an email.
         return isLoggedIn ? const HomeController() : const WelcomePage();
       },
     );

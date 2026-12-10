@@ -1,0 +1,21 @@
+name: Flutter authentication checks
+
+on:
+  push:
+    branches:
+      - fix/authentication-refactor
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.0'
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Analyze Flutter project
+        run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
