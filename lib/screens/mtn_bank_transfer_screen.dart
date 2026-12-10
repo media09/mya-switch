@@ -144,6 +144,11 @@ class _MtnToBankTransferPageState extends State<MtnToBankTransferPage> {
       _showSnackBar(tr('enter_valid_amount'));
       return false;
     }
+    final parsedAmount = double.parse(amountText);
+    if (parsedAmount != parsedAmount.roundToDouble()) {
+      _showSnackBar(tr('enter_valid_amount'));
+      return false;
+    }
 
     return true;
   }
