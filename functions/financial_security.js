@@ -942,12 +942,79 @@ module.exports = (admin) => {
     });
   });
 
+
+  const adminProcessWalletFundRequest = callable(async (data, context) => {
+    const adminUid = requireAdmin(context);
+    const collectionName = String(data.collection || "");
+    const transactionId = String(data.transactionId || "");
+    const nextStatus = String(data.status || "").toLowerCase();
+    if (!["mtn_payments", "west_union"].includes(collectionName) ||
+        !transactionId || !["approved", "rejected"].includes(nextStatus)) {
+      throw new HttpsError("invalid-argument", "Invalid wallet-funded request update.");
+    }
+    const requestRef = db.collection(collectionName).doc(transactionId);
+    await db.runTransaction(async (tx) => {
+      const requestSnap = await tx.get(requestRef);
+      if (!requestSnap.exists ||
+          (collectionName === "west_union" && requestSnap.get("type") !== "send")) {
+        throw new HttpsError("not-found", "Wallet-funded request was not found.");
+      }
+      const currentStatus = String(requestSnap.get("status") || "pending").toLowerCase();
+      const isWalletDebit = requestSnap.get("wallet_debited") === true ||
+        requestSnap.get("payment_method") === "fund_account";
+      if (!isWalletDebit) {
+        throw new HttpsError("failed-precondition", "This request was not funded by the wallet.");
+      }
+      if (currentStatus === nextStatus) {
+        if (nextStatus === "rejected" && requestSnap.get("refunded") !== true) {
+          // Continue below to reconcile an earlier rejected request without a refund.
+        } else {
+          return;
+        }
+      } else if (currentStatus !== "pending") {
+        throw new HttpsError("failed-precondition", "This request has already been processed.");
+      }
+      const uid = String(requestSnap.get("user_id") || "");
+      if (!uid) throw new HttpsError("failed-precondition", "Request has no wallet owner.");
+      const update = {
+        status: nextStatus,
+        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        processed_by: adminUid,
+      };
+      if (nextStatus === "rejected") {
+        if (requestSnap.get("refunded") === true) {
+          throw new HttpsError("already-exists", "This request has already been refunded.");
+        }
+        const amount = Number(requestSnap.get("total") ||
+          (Number(requestSnap.get("amount") || 0) + Number(requestSnap.get("fee") || 0)));
+        if (!Number.isFinite(amount) || amount <= 0) {
+          throw new HttpsError("failed-precondition", "Refund amount is invalid.");
+        }
+        const userRef = db.collection("users").doc(uid);
+        const userSnap = await tx.get(userRef);
+        if (!userSnap.exists) throw new HttpsError("not-found", "Wallet owner was not found.");
+        const balance = Number(userSnap.get("account_balance"));
+        if (!Number.isFinite(balance)) {
+          throw new HttpsError("failed-precondition", "Wallet balance is invalid.");
+        }
+        tx.update(userRef, {account_balance: balance + amount});
+        update.refunded = true;
+        update.refunded_at = admin.firestore.FieldValue.serverTimestamp();
+        update.refund_reference = "wallet-request-refund-" + transactionId;
+        update.payment_status = "refunded";
+      }
+      tx.update(requestRef, update);
+    });
+    return {success: true};
+  });
+
   return {
     migrateLegacyWithdrawalPin,
     getWithdrawalPinStatus,
     setWithdrawalPin,
     createWithdrawal,
     createWalletFundDebit,
+    adminProcessWalletFundRequest,
     createVertoTransfer,
     listAdminFinancialQueue,
     adminUpdateVertoTransfer,
