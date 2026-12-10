@@ -36,6 +36,10 @@ class TransCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final card = (tx['card'] ?? '').toString();
+    final rawCardNumber = (tx['cardNumber'] ?? '').toString().replaceAll(RegExp(r'\\D'), '');
+    final maskedCardNumber = rawCardNumber.length >= 4
+        ? '•••• •••• •••• ${rawCardNumber.substring(rawCardNumber.length - 4)}'
+        : '••••';
     final timestamp = tx['timestamp']?.toDate().toString().split('.')[0];
     final status = (tx['status'] ?? 'pending').toString();
     final amount = (tx['amount'] as num?)?.toDouble() ?? 0;
@@ -70,7 +74,7 @@ class TransCard extends StatelessWidget {
             ),
           ),
           title: Text(
-            "${'card_number'.tr()}: ${tx['cardNumber'] ?? '-'}",
+            "${'card_number'.tr()}: $maskedCardNumber",
             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
           ),
           subtitle: Padding(
