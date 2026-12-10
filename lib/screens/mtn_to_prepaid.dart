@@ -42,6 +42,7 @@ double currentBalance = 0.0;
   User? user;
 
   bool _isSubmitting = false;
+  String? _walletRequestId;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _balanceSubscription;
 
 @override
@@ -396,9 +397,9 @@ Future<void> _sendPayment() async {
   final amountValue = double.tryParse(amountController.text.trim()) ?? 0;
   final feeValue = fixedFee + (amountValue * (percentageFee / 100));
   final totalValue = amountValue + feeValue;
-  final transactionId = const Uuid().v4();
   final pin = await _askWalletPin();
   if (pin == null) return;
+  final transactionId = _walletRequestId ??= const Uuid().v4();
   final userDoc = FirebaseFirestore.instance.collection('users').doc(user!.uid);
   setState(() => _isSubmitting = true);
   _showfundLoadingDialog();
@@ -417,6 +418,7 @@ Future<void> _sendPayment() async {
         'note': noteController.text.trim(),
       },
     });
+    _walletRequestId = null;
 
     try {
       await sendMtnPaymentEmail(
