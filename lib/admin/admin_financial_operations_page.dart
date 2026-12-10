@@ -202,6 +202,32 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
     );
   }
 
+  Future<void> _vertoAction(Map<String, dynamic> tx, String status) async {
+    String note = '';
+    if (status == 'failed') {
+      final value = await _askValue('Reject transfer', 'Enter the rejection reason');
+      if (value == null) return;
+      note = value;
+    } else {
+      final value = await _askValue(
+        status == 'success' ? 'Confirm manual payout' : 'Admin note (optional)',
+        status == 'success'
+            ? 'Confirm that the recipient has received the funds'
+            : 'Optional processing note',
+        required: false,
+      );
+      if (value == null) return;
+      note = value;
+    }
+    await _perform(() async {
+      await _functions.httpsCallable('adminUpdateVertoTransfer').call({
+        'transactionId': tx['id'],
+        'status': status,
+        'adminNote': note,
+      });
+    });
+  }
+
   Widget _vertoCard(Map<String, dynamic> tx) {
     final details = tx['recipient_details'] is Map
         ? Map<String, dynamic>.from(tx['recipient_details'] as Map)
