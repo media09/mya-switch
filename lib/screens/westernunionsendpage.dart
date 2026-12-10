@@ -6,8 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'waitingPage_screen.dart';
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'package:mya_switch/email_template/wu_send_template.dart';
 
 
@@ -210,110 +208,76 @@ Future<void> _processFundTransfer(double amount) async {
 
 
 Future<void> _processMoMoPayment(double amount) async {
+  final currentUser = user;
+  if (currentUser == null) {
+    _showError('login_required'.tr());
+    if (mounted) setState(() => _isSubmitting = false);
+    return;
+  }
+
   final uuid = const Uuid().v4();
   final fee = amount * (westernUnionPercentFee / 100);
   final total = amount + fee;
   final userName = await _getUserFullName();
-  final profile = user == null ? <String, dynamic>{} :
-      (await FirebaseFirestore.instance.collection('users').doc(user!.uid).get()).data() ?? <String, dynamic>{};
-
-  const apiUser = 'be72b69c-537e-48aa-a9ec-7a628a507ed8';
-  const apiKey = 'f10c3f09e38944d5bcf978cc634244bb';
-  const subscriptionKey = 'ace3604e499848009c3bbe52ad16e50d';
-  final basicAuth = base64Encode(utf8.encode('$apiUser:$apiKey'));
+  final profile = (await FirebaseFirestore.instance
+          .collection('users')
+          .doc(currentUser.uid)
+          .get())
+      .data() ?? <String, dynamic>{};
 
   _showLoading('momo_transaction_processing');
+  var loadingOpen = true;
+  void closeLoading() {
+    if (loadingOpen && mounted) {
+      loadingOpen = false;
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+  }
 
   try {
-    // Step 1: Get Token
-    final tokenRes = await http.post(
-      Uri.parse('https://proxy.momoapi.mtn.com/collection/token/'),
-      headers: {
-        'Authorization': 'Basic $basicAuth',
-        'Ocp-Apim-Subscription-Key': subscriptionKey,
-        'Content-Type': 'application/json',
-      },
-    );
-    final token = jsonDecode(tokenRes.body)['access_token'];
-    if (token == null) throw Exception('Access token not received');
-
-    // Step 2: Prepare phone number for API
-    var cleaned = phoneController.text.replaceAll(RegExp(r'\D'), '');
-    if (cleaned.startsWith('237')) {
-      cleaned = cleaned.substring(3);
-    }
-    final phoneForApi = '237$cleaned';
-
-    final payload = {
-      'amount': total.toStringAsFixed(0),
-      'currency': 'XAF',
-      'externalId': uuid,
-      'payer': {'partyIdType': 'MSISDN', 'partyId': phoneForApi},
+    final functions = FirebaseFunctions.instance;
+    final startResult = await functions
+        .httpsCallable('startMtnCollectionPayment')
+        .call({
+      'requestId': uuid,
+      'phone': phoneController.text.trim(),
+      'amount': total,
       'payerMessage': 'Western Union Send',
       'payeeNote': 'Western Union Transfer',
-    };
+    });
 
-    // Step 3: Request to pay
-    final payRes = await http.post(
-      Uri.parse('https://proxy.momoapi.mtn.com/collection/v1_0/requesttopay'),
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Ocp-Apim-Subscription-Key': subscriptionKey,
-        'X-Target-Environment': 'mtncameroon',
-        'X-Reference-Id': uuid,
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode(payload),
-    );
+    var status = String((startResult.data as Map)['status'] ?? 'PENDING')
+        .toUpperCase();
+    var failReason = '';
 
-    if (payRes.statusCode != 202) {
-      Navigator.pop(context);
-      _showError('payment_request_failed'.tr());
-      setState(() {
-        _isSubmitting = false;
-      });
-      return;
-    }
-
-    // Step 4: Poll for payment status 2
-    final statusUrl = Uri.parse('https://proxy.momoapi.mtn.com/collection/v1_0/requesttopay/$uuid');
-    bool success = false;
-    String? failReason;
-
-    for (int i = 0; i < 6; i++) {
+    for (var attempt = 0;
+        attempt < 6 && !['SUCCESSFUL', 'FAILED', 'REJECTED', 'TIMEOUT'].contains(status);
+        attempt++) {
       await Future.delayed(const Duration(seconds: 5));
-      final statusRes = await http.get(statusUrl, headers: {
-        'Authorization': 'Bearer $token',
-        'Ocp-Apim-Subscription-Key': subscriptionKey,
-        'X-Target-Environment': 'mtncameroon',
-        'X-Reference-Id': uuid,
-      });
-
-      if (statusRes.statusCode == 200) {
-        final body = jsonDecode(statusRes.body);
-        final status = body['status'];
-        final reason = body['reason'];
-
-        if (status == 'SUCCESSFUL') {
-          success = true;
-          break;
-        } else if (status == 'FAILED' || status == 'REJECTED' || status == 'TIMEOUT') {
-          failReason = reason;
-          break;
-        }
+      try {
+        final checkResult = await functions
+            .httpsCallable('checkMtnCollectionPayment')
+            .call({'requestId': uuid});
+        final result = Map<String, dynamic>.from(checkResult.data as Map);
+        status = String(result['status'] ?? 'PENDING').toUpperCase();
+        failReason = String(result['reason'] ?? '');
+      } catch (error) {
+        debugPrint('MTN service payment status is still pending: $error');
+        status = 'PENDING';
       }
     }
 
-    Navigator.pop(context); // close loading dialog
+    closeLoading();
+    if (!mounted) return;
 
-    if (success) {
+    if (status == 'SUCCESSFUL') {
       final transactionData = {
         'transactionId': uuid,
-        'user_id': user!.uid,
+        'user_id': currentUser.uid,
         'user_name': userName ?? '',
         'sender_name': userName ?? '',
         'sender_phone': profile['phone']?.toString() ?? '',
-        'sender_email': user?.email ?? '',
+        'sender_email': currentUser.email ?? '',
         'recipient_name': nameController.text.trim(),
         'receiver_name': nameController.text.trim(),
         'recipient_country': countryController.text,
@@ -339,43 +303,48 @@ Future<void> _processMoMoPayment(double amount) async {
         'status': 'pending',
       };
 
-      await FirebaseFirestore.instance.collection('west_union').doc(uuid).set(transactionData);
+      await FirebaseFirestore.instance
+          .collection('west_union')
+          .doc(uuid)
+          .set(transactionData);
 
-      // === SEND EMAIL HERE ===
-try {
-  final emailHtml = westernUnionSendEmailTemplate(
-    userName: userName ?? 'User',
-    transactionData: transactionData,
-  );
+      try {
+        final emailHtml = westernUnionSendEmailTemplate(
+          userName: userName ?? 'User',
+          transactionData: transactionData,
+        );
+        await FirebaseFirestore.instance.collection('mail').add({
+          'to': currentUser.email,
+          'message': {
+            'subject': 'Western Union Send - Transaction Submitted',
+            'html': emailHtml,
+          },
+        });
+      } catch (error) {
+        debugPrint('Western Union notification email failed: $error');
+      }
 
-  await FirebaseFirestore.instance.collection('mail').add({
-    'to': user?.email,
-    'message': {
-      'subject': 'Western Union Send - Transaction Submitted',
-      'html': emailHtml,
-    },
-  });
-} catch (e, stack) {
-  print('❌ Error sending email: $e');
-  print(stack);
-}
-
-
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WaitingPage()));
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const WaitingPage()),
+      );
+    } else if (['FAILED', 'REJECTED', 'TIMEOUT'].contains(status)) {
+      _showError(failReason.isNotEmpty ? failReason : 'transaction_failed'.tr());
     } else {
-      _showError(failReason ?? 'transaction_failed'.tr());
+      _showError('Payment confirmation is pending. Do not submit the payment again until its status is confirmed.');
     }
-  } catch (e) {
-    Navigator.pop(context);
-    _showError(e.toString());
+  } on FirebaseFunctionsException catch (error) {
+    closeLoading();
+    if (mounted) _showError(error.message ?? 'payment_request_failed'.tr());
+  } catch (error) {
+    closeLoading();
+    if (mounted) _showError('payment_request_failed'.tr());
+    debugPrint('Western Union MTN payment error: $error');
   } finally {
-    setState(() {
-      _isSubmitting = false;
-    });
+    if (mounted) setState(() => _isSubmitting = false);
   }
 }
-
-
 
   void _showError(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), backgroundColor: Colors.red));
