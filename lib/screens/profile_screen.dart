@@ -5,335 +5,215 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:mya_switch/user_data/changepasswordpage.dart';
 import 'package:mya_switch/user_data/updatepinpage.dart';
 import 'package:mya_switch/user_data/transactionhistorypage.dart';
-import 'package:mya_switch/widgets/home_controller.dart';
 import 'package:mya_switch/kyc/home_screen.dart';
 import 'package:mya_switch/user_data/kyc_documents_page.dart';
 import 'package:mya_switch/phone_verification/phoneverificationpage.dart';
 import 'package:mya_switch/screens/waitingPage_screen.dart';
+import 'package:mya_switch/screens/setting_screen.dart';
+import 'package:mya_switch/screens/profile_edit_page.dart';
 import 'package:mya_switch/admin/admin_financial_operations_page.dart';
-import 'package:mya_switch/theme.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
-
   @override
   State<ProfilePage> createState() => _ProfilePageState();
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  final _auth = FirebaseAuth.instance;
-  User? user;
-
-  bool _loading = true;
-  bool _isAdmin = false;
-
-  String fullName = '—';
-  String phone = '—';
-  String email = '—';
-  String kycStatus = 'not submitted';
+  final User? _user = FirebaseAuth.instance.currentUser;
+  bool _loading = true, _profileLoading = true, _isAdmin = false;
+  String fullName = '—', phone = '—', email = '—', kycStatus = 'not submitted';
 
   @override
   void initState() {
     super.initState();
-    user = _auth.currentUser;
-
-    if (user == null) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => Navigator.of(context).pushReplacementNamed('/login'),
-      );
-    } else {
-      _fetchUserProfile();
-      _listenToKYCStatus();
-      _checkAdminClaim();
+    if (_user == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).pushReplacementNamed('/login');
+      });
+      return;
     }
+    _fetchUserProfile();
+    _loadKycStatus();
+    _checkAdminClaim();
   }
 
   Future<void> _checkAdminClaim() async {
     try {
-      final token = await user?.getIdTokenResult();
-      if (!mounted) return;
-      setState(() => _isAdmin = token?.claims?['admin'] == true);
+      final token = await _user!.getIdTokenResult();
+      if (mounted) setState(() => _isAdmin = token.claims?['admin'] == true);
     } catch (_) {
       if (mounted) setState(() => _isAdmin = false);
     }
   }
 
   Future<void> _fetchUserProfile() async {
-    final uid = user?.uid;
-    if (uid == null) return;
-
     try {
-      final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
-      if (doc.exists) {
-        final data = doc.data()!;
-        if (!mounted) return;
-        setState(() {
-          fullName = data['fullName'] ?? '—';
-          phone = data['phone'] ?? '—';
-          email = data['email'] ?? '—';
-        });
-      }
-    } catch (e) {
-      print('Error fetching user profile: $e');
+      final doc = await FirebaseFirestore.instance.collection('users').doc(_user!.uid).get();
+      final data = doc.data() ?? <String, dynamic>{};
+      if (!mounted) return;
+      setState(() {
+        fullName = (data['fullName'] ?? _user!.displayName ?? '—').toString();
+        phone = (data['phone'] ?? _user!.phoneNumber ?? '—').toString();
+        email = (data['email'] ?? _user!.email ?? '—').toString();
+        _profileLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        fullName = _user!.displayName ?? '—';
+        phone = _user!.phoneNumber ?? '—';
+        email = _user!.email ?? '—';
+        _profileLoading = false;
+      });
     }
   }
 
-  Future<void> _listenToKYCStatus() async {
-    final uid = user?.uid;
-    if (uid == null) return;
-
+  Future<void> _loadKycStatus() async {
     try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('kyc_submissions')
-          .where('user_id', isEqualTo: uid)
-          .orderBy('timestamp', descending: true)
-          .limit(1)
-          .get();
-
-      if (!mounted) return;
-      if (snapshot.docs.isNotEmpty) {
-        final data = snapshot.docs.first.data();
-        setState(() {
-          kycStatus = data['kycstatus']?.toString().toLowerCase() ?? 'pending';
-          _loading = false;
-        });
-      } else {
-        setState(() {
-          kycStatus = 'not submitted';
-          _loading = false;
-        });
-      }
-    } catch (e) {
-      print('Error fetching KYC status: $e');
-      if (!mounted) return;
-      setState(() {
-        kycStatus = 'unknown';
-        _loading = false;
-      });
+      final snapshot = await FirebaseFirestore.instance.collection('kyc_submissions')
+          .where('user_id', isEqualTo: _user!.uid)
+          .orderBy('timestamp', descending: true).limit(1).get();
+      final status = snapshot.docs.isEmpty ? 'not submitted'
+          : (snapshot.docs.first.data()['kycstatus'] ?? 'unknown').toString().toLowerCase();
+      if (mounted) setState(() { kycStatus = status; _loading = false; });
+    } catch (_) {
+      if (mounted) setState(() { kycStatus = 'unknown'; _loading = false; });
     }
   }
 
   String _kycLabel() {
     switch (kycStatus) {
-      case 'approved':
-        return 'kyc_verified'.tr();
-      case 'pending':
-        return 'kyc_pending'.tr();
-      case 'rejected':
-        return 'kyc_rejected'.tr();
-      default:
-        return 'kyc_not_submitted'.tr();
+      case 'approved': return 'kyc_verified'.tr();
+      case 'pending': return 'kyc_pending'.tr();
+      case 'rejected': return 'kyc_rejected'.tr();
+      case 'unknown': return 'status_unavailable'.tr();
+      default: return 'kyc_not_submitted'.tr();
     }
+  }
+
+  Color _kycColor() {
+    switch (kycStatus) {
+      case 'approved': return Colors.green;
+      case 'pending': return Colors.orange;
+      case 'rejected': return Colors.redAccent;
+      default: return Colors.white54;
+    }
+  }
+
+  Future<void> _open(Widget page) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    if (!mounted) return;
+    await Future.wait([_fetchUserProfile(), _loadKycStatus()]);
   }
 
   Future<void> _logout() async {
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Text('confirm_logout'.tr()),
         content: Text('logout_prompt'.tr()),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text('cancel'.tr()),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
-            child: Text('logout'.tr(), style: const TextStyle(color: Colors.black)),
-          ),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text('cancel'.tr())),
+          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.black),
+            child: Text('logout'.tr())),
         ],
       ),
     );
-
-    if (confirm == true) {
-      await _auth.signOut();
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('You have been logged out.'),
-            backgroundColor: Colors.orange,
-            duration: Duration(seconds: 2),
-          ),
-        );
-        Future.delayed(const Duration(milliseconds: 500), () {
-          if (mounted) {
-            Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
-          }
-        });
-      }
-    }
+    if (confirm != true) return;
+    await FirebaseAuth.instance.signOut();
+    if (mounted) Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (user == null || _loading) {
-      return Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(
-            color: Theme.of(context).colorScheme.primary,
-          ),
-        ),
-      );
-    }
-
+    if (_user == null) return const Scaffold(backgroundColor: Color(0xFF0A0A0A), body: Center(child: CircularProgressIndicator()));
     return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
+        backgroundColor: Colors.orange, foregroundColor: Colors.black,
         title: Text('profile'.tr()),
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.home),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const HomeController(initialIndex: 2)),
-              );
-            },
-          ),
-        ],
+        actions: [IconButton(tooltip: 'settings'.tr(), icon: const Icon(Icons.settings_outlined),
+          onPressed: () => _open(const SettingPage()))],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      body: RefreshIndicator(
+        color: Colors.orange,
+        onRefresh: () async { await Future.wait([_fetchUserProfile(), _loadKycStatus()]); },
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
           children: [
-            _header(),
-            const SizedBox(height: 24),
-
-            _section('security_settings'.tr()),
-            _tile('change_password'.tr(), Icons.lock_outline, () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const ChangePasswordPage()));
-            }),
-            _tile('update_pin'.tr(), Icons.pin, () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const UpdatePinPage()));
-            }),
-            _tile('verify_phone'.tr(), Icons.phone, () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const PhoneVerificationPage()));
-            }),
-
-            const SizedBox(height: 20),
+            _profileCard(),
+            const SizedBox(height: 22),
             _section('account_details'.tr()),
-            _tile('${'kyc_status'.tr()}: ${_kycLabel()}', Icons.verified_user, () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const HomeScreen()));
-            }),
-
-            const SizedBox(height: 20),
-            _section('appearance'.tr()),
-            _switchTile(
-              'dark_mode'.tr(),
-              value: AppThemeController.instance.isDarkMode,
-              onChanged: (enabled) {
-                AppThemeController.instance.setThemeMode(
-                  enabled ? ThemeMode.dark : ThemeMode.light,
-                );
-              },
-            ),
-
-            const SizedBox(height: 20),
+            _tile('personal_information'.tr(), Icons.person_outline, () => _open(const ProfileEditPage())),
+            _tile('kyc_status'.tr(), Icons.verified_user_outlined, () => _open(const HomeScreen()),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (_loading) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.orange)),
+                if (!_loading) Text(_kycLabel(), style: TextStyle(color: _kycColor(), fontSize: 12)),
+                const Icon(Icons.chevron_right, color: Colors.white54),
+              ])),
+            _tile('my_kyc_documents'.tr(), Icons.folder_open, () => _open(const KycDocumentsPage())),
+            const SizedBox(height: 18),
+            _section('security_settings'.tr()),
+            _tile('change_password'.tr(), Icons.lock_outline, () => _open(const ChangePasswordPage())),
+            _tile('update_pin'.tr(), Icons.pin_outlined, () => _open(const UpdatePinPage())),
+            _tile('verified_phone_numbers'.tr(), Icons.phone_android, () => _open(const PhoneVerificationPage())),
+            const SizedBox(height: 18),
             _section('my_activity'.tr()),
-            _tile('transaction_history'.tr(), Icons.receipt_long, () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const TransactionHistoryPage()));
-            }),
-             _tile('pending_transaction'.tr(), Icons.receipt_long, () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const WaitingPage()));
-            }),
-            _tile('documents'.tr(), Icons.folder, () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const KycDocumentsPage()));
-            }),
-
-            const SizedBox(height: 20),
-            _section('other'.tr()),
-            if (_isAdmin)
-              _tile('Financial operations (admin)', Icons.admin_panel_settings, () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const AdminFinancialOperationsPage()),
-                );
-              }),
-            _tile('logout'.tr(), Icons.logout, _logout, Colors.red),
+            _tile('transaction_history'.tr(), Icons.receipt_long, () => _open(const TransactionHistoryPage())),
+            _tile('pending_transactions'.tr(), Icons.hourglass_top, () => _open(const WaitingPage())),
+            const SizedBox(height: 18),
+            if (_isAdmin) ...[
+              const SizedBox(height: 18), _section('admin_tools'.tr()),
+              _tile('financial_operations'.tr(), Icons.admin_panel_settings_outlined, () => _open(const AdminFinancialOperationsPage())),
+            ],
+            const SizedBox(height: 22),
+            OutlinedButton.icon(onPressed: _logout,
+              icon: const Icon(Icons.logout, color: Colors.redAccent),
+              label: Text('logout'.tr(), style: const TextStyle(color: Colors.redAccent)),
+              style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.redAccent), padding: const EdgeInsets.symmetric(vertical: 14))),
+            const SizedBox(height: 12),
+            Center(child: Text('mya_switch_account_footer'.tr(), style: const TextStyle(color: Colors.white38, fontSize: 11))),
           ],
         ),
       ),
     );
   }
 
-  Widget _header() => Center(
-        child: Column(
-          children: [
-            const SizedBox(height: 12),
-            Text(
-              fullName,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              phone,
-              style: TextStyle(color: Theme.of(context).colorScheme.primaryFixedDim),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              email,
-              style: TextStyle(color: Theme.of(context).colorScheme.primaryFixedDim),
-            ),
-          ],
-        ),
-      );
+  Widget _profileCard() {
+    final trimmed = fullName.trim();
+    final initial = trimmed.isEmpty || trimmed == '—' ? 'M' : trimmed[0].toUpperCase();
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: const Color(0xFF171717), borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.orange.withOpacity(.25))),
+      child: Row(children: [
+        CircleAvatar(radius: 31, backgroundColor: Colors.orange,
+          child: Text(initial, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 24))),
+        const SizedBox(width: 14),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_profileLoading ? 'loading'.tr() : fullName,
+            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 5),
+          Text(email, style: const TextStyle(color: Colors.white70), maxLines: 1, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 3),
+          Text(phone, style: const TextStyle(color: Colors.white54)),
+        ])),
+        IconButton(tooltip: 'edit'.tr(), onPressed: () => _open(const ProfileEditPage()),
+          icon: const Icon(Icons.edit_outlined, color: Colors.orange)),
+      ]),
+    );
+  }
 
-  Widget _section(String title) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Text(
-          title,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.primaryContainer,
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      );
+  Widget _section(String title) => Padding(padding: const EdgeInsets.only(bottom: 8, left: 4),
+    child: Text(title, style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 15)));
 
-  Widget _tile(
-    String label,
-    IconData icon, [
-    VoidCallback? onTap,
-    Color? color,
-  ]) =>
-      ListTile(
-        onTap: onTap,
-        leading: Icon(
-          icon,
-          color: color ?? Theme.of(context).colorScheme.onSurface,
-        ),
-        title: Text(
-          label,
-          style: TextStyle(
-            color: color ?? Theme.of(context).colorScheme.primaryContainer,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        trailing: Icon(
-          Icons.chevron_right,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-      );
-
-  Widget _switchTile(
-    String label, {
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) =>
-      SwitchListTile(
-        value: value,
-        onChanged: onChanged,
-        activeColor: Theme.of(context).colorScheme.primary,
-        title: Text(
-          label,
-          style: TextStyle(color: Theme.of(context).colorScheme.primaryContainer),
-        ),
-      );
+  Widget _tile(String title, IconData icon, VoidCallback onTap, {Widget? trailing}) => Card(
+    color: const Color(0xFF131313), margin: const EdgeInsets.only(bottom: 7),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    child: ListTile(onTap: onTap, leading: Icon(icon, color: Colors.orange),
+      title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500)),
+      trailing: trailing ?? const Icon(Icons.chevron_right, color: Colors.white54)),
+  );
 }
