@@ -357,10 +357,12 @@ module.exports = (admin) => {
         !Number.isSafeInteger(amount) || amount <= 0 || amount > 100000000) {
       throw new HttpsError("invalid-argument", "Invalid MTN payment reference or amount.");
     }
-    if (String(data.service || "") !== "western_union_send") {
+    const service = String(data.service || "");
+    if (!["western_union_send", "bank_transfer", "local_transfer"].includes(service)) {
       throw new HttpsError("invalid-argument", "Unsupported MTN service payment.");
     }
-    {
+
+    if (service === "western_union_send") {
       const baseAmount = Number(data.baseAmount);
       if (!Number.isFinite(baseAmount) || baseAmount < 10000 || baseAmount > 100000000) {
         throw new HttpsError("invalid-argument", "Western Union amount is below the service minimum.");
@@ -380,6 +382,24 @@ module.exports = (admin) => {
       if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent >= 100 ||
           amount !== expectedTotal) {
         throw new HttpsError("failed-precondition", "Western Union fee or total is invalid.");
+      }
+    } else {
+      const baseAmount = Number(data.baseAmount ?? amount);
+      const minimum = service === "bank_transfer" ? 10000 : 1;
+      if (!Number.isFinite(baseAmount) || baseAmount < minimum || baseAmount > 100000000) {
+        throw new HttpsError("invalid-argument", "The MTN service amount is invalid.");
+      }
+      if (service === "bank_transfer" && baseAmount > 10000) {
+        const kycSnap = await db.collection("kyc_submissions")
+          .where("user_id", "==", uid)
+          .orderBy("timestamp", "desc")
+          .limit(1)
+          .get();
+        const kycStatus = kycSnap.empty ? "" :
+          String(kycSnap.docs[0].get("kycstatus") || "").toLowerCase();
+        if (kycStatus !== "approved") {
+          throw new HttpsError("failed-precondition", "Approved KYC is required for this amount.");
+        }
       }
     }
 
