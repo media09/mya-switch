@@ -34,6 +34,7 @@ class _WesternUnionSendPageState extends State<WesternUnionSendPage> {
   String? kycStatus;
   String? carrier;
   bool _isSubmitting = false;
+  String? _walletRequestId;
   double westernUnionPercentFee = 0;
   bool get isAmountValid {
   final amt = double.tryParse(amountController.text) ?? 0;
@@ -167,12 +168,12 @@ Future<String?> _askWalletPin() async {
 }
 
 Future<void> _processFundTransfer(double amount) async {
-  final uuid = const Uuid().v4();
   final pin = await _askWalletPin();
   if (pin == null) {
     if (mounted) setState(() => _isSubmitting = false);
     return;
   }
+  final uuid = _walletRequestId ??= const Uuid().v4();
   try {
     _showLoading('fund_transaction_processing');
     await FirebaseFunctions.instance.httpsCallable('createWalletFundDebit').call({
@@ -190,6 +191,7 @@ Future<void> _processFundTransfer(double amount) async {
         'relation': selectedRelation ?? '',
       },
     });
+    _walletRequestId = null;
 
     if (!mounted) return;
     Navigator.pop(context);
