@@ -38,9 +38,10 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
   Future<void> _verifyCode() async {
     final code = _codeController.text.trim();
     if (code.length != 6) {
-      setState(() => _errorMessage = 'Please enter a 6-digit code');
+      if (mounted) setState(() => _errorMessage = 'Please enter a 6-digit code');
       return;
     }
+    if (!mounted) return;
     setState(() {
       _verifying = true;
       _errorMessage = null;
@@ -54,7 +55,9 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
 
       // Optionally link credential or sign in:
       // Here we just reauthenticate the user with this phone credential
-      await _auth.currentUser!.updatePhoneNumber(credential);
+      final user = _auth.currentUser;
+      if (user == null) throw FirebaseAuthException(code: 'user-not-found');
+      await user.updatePhoneNumber(credential);
 
       // Call the callback from PhoneVerificationPage to update Firestore etc.
       if (widget.onVerified != null) {
@@ -68,10 +71,9 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
         Navigator.of(context).pop(); // pop back to PhoneVerificationPage
       }
     } on FirebaseAuthException catch (e) {
-      setState(() {
-        _errorMessage = e.message;
-        _verifying = false;
-      });
+      if (mounted) setState(() { _errorMessage = e.message; _verifying = false; });
+    } catch (_) {
+      if (mounted) setState(() { _errorMessage = 'Verification failed. Please try again.'; _verifying = false; });
     }
   }
 
@@ -84,17 +86,20 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
       phoneNumber: widget.phoneNumber,
       verificationCompleted: (credential) {},
       verificationFailed: (e) {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Verification failed: ${e.message}')),
         );
       },
       codeSent: (verificationId, resendToken) {
+        if (!mounted) return;
         _verificationId = verificationId;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Verification code resent')),
         );
       },
       codeAutoRetrievalTimeout: (verificationId) {
+        if (!mounted) return;
         setState(() {
           _verificationId = verificationId;
           _showResend = true;
