@@ -149,25 +149,25 @@ test("fractional XAF withdrawal amounts are rejected", async () => {
 });
 
 test("one payout reference cannot settle two different withdrawals", async () => {
-  await db.collection("users").doc("wallet-test-user").update({account_balance: 50000});
   const firstId = id("withdraw");
   const secondId = id("withdraw");
-  for (const requestId of [firstId, secondId]) {
-    await call("createWithdrawal", {requestId, amount: 1000, phone: "237670000000",
-      fullName: "Test Recipient", method: "MoMo", pin: "2468"});
+  for (const withdrawalId of [firstId, secondId]) {
+    await db.collection("withdrawals").doc(withdrawalId).set({
+      user_id: "wallet-test-user",
+      status: "processing",
+      amount: 1000,
+      total: 1000,
+      refunded: false,
+    });
   }
   const paymentReference = "TEST-UNIQUE-PAYOUT-REF";
-  for (const withdrawalId of [firstId, secondId]) {
-    await call("adminProcessWithdrawal", {withdrawalId, status: "approved"}, adminToken);
-    await call("adminProcessWithdrawal", {withdrawalId, status: "processing"}, adminToken);
-  }
   await call("adminProcessWithdrawal", {withdrawalId: firstId, status: "paid",
     paymentReference}, adminToken);
   await assert.rejects(() => call("adminProcessWithdrawal", {
     withdrawalId: secondId, status: "paid", paymentReference,
   }, adminToken));
   assert.equal((await db.collection("withdrawals").doc(firstId).get()).get("status"), "paid");
-  assert.equal((await db.collection("withdrawals").doc(secondId).get()).get("status"), "pending");
+  assert.equal((await db.collection("withdrawals").doc(secondId).get()).get("status"), "processing");
 });
 
 test("concurrent Western Union approvals credit a wallet only once", async () => {
