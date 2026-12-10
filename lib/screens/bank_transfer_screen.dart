@@ -73,6 +73,7 @@ double currentBalance = 0.0;
 
   // Payment method choice: true = Use MoMo/Orange number, false = Use Fund Account
   bool useMoMoNumber = true;
+  String? _walletRequestId;
 
 @override
 void initState() {
@@ -512,7 +513,7 @@ Future<void> _sendPayment() async {
     // Wallet-funded bank transfer: PIN verification and debit are server-side.
     final pin = await _askWalletPin();
     if (pin == null) return;
-    final uuid = const Uuid().v4();
+    final uuid = _walletRequestId ??= const Uuid().v4();
     _showLoadingDialog();
     try {
       await FirebaseFunctions.instance.httpsCallable('createWalletFundDebit').call({
@@ -528,6 +529,7 @@ Future<void> _sendPayment() async {
           'note': noteController.text.trim(),
         },
       });
+      _walletRequestId = null;
       if (mounted) Navigator.pop(context);
       if (!mounted) return;
       await showAnimatedFeedbackDialog(context: context, success: true,
