@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:country_picker/country_picker.dart';
 import 'otp_verification_page.dart';
 
@@ -31,27 +32,30 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
 
   Future<void> _loadUserPhones() async {
     final user = _auth.currentUser;
-    if (user == null) return;
-
-    final userDoc = await _firestore.collection('users').doc(user.uid).get();
-
-    if (userDoc.exists) {
-      final data = userDoc.data()!;
-      final phones = List<String>.from(data['verifiedPhones'] ?? []);
-      final unverifiedPhone = data['phone'] ?? '';
-
+    if (user == null) {
+      if (mounted) {
+        setState(() => _loading = false);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) Navigator.of(context).pushReplacementNamed('/login');
+        });
+      }
+      return;
+    }
+    try {
+      final userDoc = await _firestore.collection('users').doc(user.uid).get();
+      final data = userDoc.data() ?? <String, dynamic>{};
+      final phones = List<String>.from(data['verifiedPhones'] ?? const []);
+      final unverifiedPhone = (data['phone'] ?? '').toString();
+      if (!mounted) return;
       setState(() {
         verifiedNumbers = phones;
         _loading = false;
-
-        // Pre-fill input if no verified phones
-        if (phones.isEmpty && unverifiedPhone.isNotEmpty) {
+        if (phones.isEmpty && unverifiedPhone.isNotEmpty && _phoneController.text.isEmpty) {
           if (unverifiedPhone.startsWith('+')) {
             final country = Country.tryParse(unverifiedPhone);
             if (country != null) {
               _selectedCountry = country;
-              final withoutCode = unverifiedPhone.replaceFirst('+${country.phoneCode}', '');
-              _phoneController.text = withoutCode;
+              _phoneController.text = unverifiedPhone.replaceFirst('+${country.phoneCode}', '');
             } else {
               _phoneController.text = unverifiedPhone;
             }
@@ -60,17 +64,16 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
           }
         }
       });
-    } else {
-      setState(() => _loading = false);
+    } catch (_) {
+      if (mounted) setState(() { _loading = false; _error = 'something_went_wrong'.tr(); });
     }
   }
-
   Future<void> _checkAndSendCode() async {
-    final rawPhone = _phoneController.text.trim();
+    final rawPhone = _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
     final fullPhone = '+${_selectedCountry.phoneCode}$rawPhone';
 
     if (rawPhone.isEmpty || rawPhone.length < 6) {
-      setState(() => _error = 'Please enter a valid phone number');
+      setState(() => _error = 'phone_number_invalid'.tr());
       return;
     }
 
@@ -84,25 +87,33 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
           .collection('users')
           .where('verifiedPhones', arrayContains: fullPhone)
           .get();
+      if (!mounted) return;
+      if (verifiedNumbers.contains(fullPhone)) {
+        setState(() { _error = 'phone_number_already_verified'.tr(); _verifying = false; });
+        return;
+      }
 
       if (query.docs.isNotEmpty) {
         setState(() {
-          _error = 'This phone number is already used by another account';
+          _error = 'phone_number_used_other_account'.tr();
           _verifying = false;
         });
         return;
       }
 
-      FirebaseAuth.instance.verifyPhoneNumber(
+      await FirebaseAuth.instance.verifyPhoneNumber(
         phoneNumber: fullPhone,
         verificationCompleted: (credential) {},
+
         verificationFailed: (e) {
+          if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Verification failed: ${e.message}')),
+            SnackBar(content: Text('phone_verification_failed'.tr(args: [e.message ?? '']))),
           );
           setState(() => _verifying = false);
         },
         codeSent: (verificationId, resendToken) {
+          if (!mounted) return;
           setState(() => _verifying = false);
 
           Navigator.push(
@@ -112,7 +123,9 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
                 verificationId: verificationId,
                 phoneNumber: fullPhone,
                 onVerified: () async {
-                  final userDoc = _firestore.collection('users').doc(_auth.currentUser!.uid);
+                  final activeUser = _auth.currentUser;
+                  if (activeUser == null) throw FirebaseAuthException(code: 'user-not-found');
+                  final userDoc = _firestore.collection('users').doc(activeUser.uid);
 
                   await userDoc.set({
                     'verifiedPhones': FieldValue.arrayUnion([fullPhone])
@@ -135,9 +148,10 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
         codeAutoRetrievalTimeout: (verificationId) {},
       );
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _verifying = false;
-        _error = 'An error occurred, please try again';
+        _error = 'something_went_wrong'.tr();
       });
       print('Error: $e');
     }
@@ -153,7 +167,6 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
   Widget build(BuildContext context) {
     if (_loading) {
       return Scaffold(
-
         body: Center(
           child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
         ),
@@ -163,20 +176,17 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
     final hasMaxPhones = verifiedNumbers.length >= 3;
 
     return Scaffold(
-
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.primary,
-        title: const Text('Phone Verification', style: TextStyle(color: Colors.black)),
+        title: Text('verified_phone_numbers'.tr(), style: const TextStyle(color: Colors.black)),
         iconTheme: const IconThemeData(color: Colors.black),
       ),
-      body: Padding(
+      body: ListView(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        children: [
             if (verifiedNumbers.isNotEmpty) ...[
-              const Text(
-                'Your Verified Numbers:',
+              Text(
+                'your_verified_numbers'.tr(),
                 style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 10),
@@ -186,16 +196,29 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
                     trailing: IconButton(
                       icon: const Icon(Icons.delete, color: Colors.red),
                       onPressed: () async {
-                        await _firestore.collection('users').doc(_auth.currentUser!.uid).update({
-                          'verifiedPhones': FieldValue.arrayRemove([number])
-                        });
-                        _loadUserPhones();
+                        final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+                          title: Text('remove_verified_number'.tr()),
+                          content: Text('remove_verified_number_prompt'.tr(args: [number])),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('cancel'.tr())),
+                            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('remove'.tr())),
+                          ],
+                        ));
+                        if (confirmed != true || _auth.currentUser == null) return;
+                        try {
+                          await _firestore.collection('users').doc(_auth.currentUser!.uid).update({
+                            'verifiedPhones': FieldValue.arrayRemove([number])
+                          });
+                          if (mounted) await _loadUserPhones();
+                        } catch (_) {
+                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('something_went_wrong'.tr())));
+                        }
                       },
                     ),
                   )),
               const SizedBox(height: 20),
             ] else ...[
-              const Text('You have no verified phone numbers yet.', style: TextStyle(color: Colors.white)),
+              Text('no_verified_phone_numbers'.tr(), style: const TextStyle(color: Colors.white)),
               const SizedBox(height: 20),
             ],
 
@@ -203,8 +226,8 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
               if (verifiedNumbers.length < 3)
                 Text(
                   verifiedNumbers.isEmpty
-                      ? 'Enter a phone number to verify:'
-                      : 'Add another phone number:',
+                      ? 'enter_phone_to_verify'.tr()
+                      : 'add_another_phone'.tr(),
                   style: TextStyle(color: Theme.of(context).colorScheme.primaryContainer),
                 ),
               if (verifiedNumbers.length < 3) const SizedBox(height: 10),
@@ -242,7 +265,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
                 style: const TextStyle(color: Colors.white),
                 enabled: !_verifying,
                 decoration: InputDecoration(
-                  hintText: 'Phone Number',
+                  hintText: 'phone_number'.tr(),
                   hintStyle: const TextStyle(color: Colors.white54),
                   errorText: _error,
                   border: const OutlineInputBorder(),
@@ -259,16 +282,15 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
                         width: 24, height: 24,
                         child: CircularProgressIndicator(
                             color: Colors.black, strokeWidth: 2))
-                    : const Text('Verify Number', style: TextStyle(color: Colors.black)),
+                    : Text('verify_phone'.tr(), style: const TextStyle(color: Colors.black)),
               ),
             ] else ...[
-              const Text(
-                'You have reached the maximum of 3 verified phone numbers.',
+              Text(
+                'maximum_verified_phones'.tr(),
                 style: TextStyle(color: Colors.white),
               ),
             ],
-          ],
-        ),
+        ],
       ),
     );
   }
