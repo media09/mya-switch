@@ -130,6 +130,10 @@ bool _validateFields() {
   }
 
   final amount = double.parse(amountText);
+  if (amount != amount.roundToDouble()) {
+    _showSnackBar(tr('enter_valid_amount'));
+    return false;
+  }
   if (amount < 5000) {
     _showSnackBar(tr('minimum_amount_error')); 
     return false;
