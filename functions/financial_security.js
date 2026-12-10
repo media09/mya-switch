@@ -842,7 +842,11 @@ module.exports = (admin) => {
         const sameOwner = existing.get("user_id") === uid;
         const sameAmount = Number(existing.get("amount")) === amount;
         const sameOperation = operation === "western_union_send" ?
-          existing.get("type") === "send" && existing.get("payment_method") === "fund_account" :
+          existing.get("type") === "send" && existing.get("payment_method") === "fund_account" &&
+            String(existing.get("recipient_name") || "") === String(details.recipientName || "").trim() &&
+            String(existing.get("recipient_country") || "") === String(details.country || "").trim() &&
+            String(existing.get("recipient_city") || "") === String(details.city || "").trim() &&
+            String(existing.get("recipient_phone") || "") === String(details.phone || "").trim() :
           existing.get("payment_method") === "fund_account" &&
             (operation === "prepaid_card" ?
               existing.get("card") === String(details.card || "") &&
