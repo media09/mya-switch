@@ -4,13 +4,18 @@ module.exports = {
     node: true,
   },
   parserOptions: {
-    "ecmaVersion": 2018,
+    "ecmaVersion": 2022,
   },
   extends: [
     "eslint:recommended",
     "google",
   ],
   rules: {
+    "max-len": "off",
+    "indent": "off",
+    "require-jsdoc": "off",
+    "comma-dangle": "off",
+    "operator-linebreak": "off",
     "no-restricted-globals": ["error", "name", "length"],
     "prefer-arrow-callback": "error",
     "quotes": ["error", "double", {"allowTemplateLiterals": true}],
