@@ -53,6 +53,7 @@ before(async () => {
   await db.collection("fees").doc("FiUJtTbIkhH9GFbMdssD").set({fund_local: 0});
   await db.collection("users").doc("wallet-test-user").set({
     fullName: "Wallet Test User",
+    email: "wallet-test-user@example.test",
     account_balance: 100000,
   });
   await db.collection("users").doc("wallet-test-admin").set({
