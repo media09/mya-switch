@@ -297,7 +297,11 @@ void _detectCarrier(String number) {
                         final parsedAmount = double.tryParse(amountText);
 
                         if (phone.isEmpty || parsedAmount == null || parsedAmount <= 0) {
-                          showAnimatedFeedbackDialog(context: context, success: false, message: "please_fill_all_fields".tr());;
+                          showAnimatedFeedbackDialog(context: context, success: false, message: "please_fill_all_fields".tr());
+                          return;
+                        }
+                        if (parsedAmount != parsedAmount.roundToDouble()) {
+                          showAnimatedFeedbackDialog(context: context, success: false, message: "enter_valid_amount".tr());
                           return;
                         }
 
