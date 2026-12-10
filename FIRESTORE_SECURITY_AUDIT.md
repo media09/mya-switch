@@ -103,7 +103,10 @@ No new Firestore collection was introduced. No existing collection, document, UI
 - JavaScript syntax checks passed for `functions/index.js`, `functions/financial_security.js`, `functions/wallet_topup.js`, `functions/kyc_notifications.js`, and `functions/scripts/manage-admin.js`.
 - English/French translation JSON and `firebase.json` parse successfully.
 - The Verto review file was corrected to remove an orphaned duplicate block; one active `_processTransfer` method remains.
-- Flutter analysis, emulator tests, Functions lint, Firestore Rules unit tests, and end-to-end financial tests have not yet been executed in this session.
+- Firebase Functions lint passed in GitHub Actions, and JavaScript syntax checks passed.
+- The initial dependency audit reported 57 advisories (2 low, 34 moderate, 16 high, 5 critical). A non-breaking `npm audit fix` updated 155 packages in the existing Functions lockfile; the remaining report is 33 moderate advisories. No forced major Firebase SDK upgrade was applied.
+- Flutter analysis is still running in GitHub Actions; its final result is not yet available.
+- Emulator tests, Firestore Rules unit tests, and end-to-end financial tests have not yet been executed.
 - No Firebase deploy or production data modification was performed.
 
 ## Safe next rule-correction sequence
