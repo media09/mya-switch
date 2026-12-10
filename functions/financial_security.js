@@ -745,6 +745,22 @@ module.exports = (admin) => {
         update.failed_at = admin.firestore.FieldValue.serverTimestamp();
       }
       if (nextStatus === "paid") {
+        const referenceId = crypto.createHash("sha256").update(paymentReference).digest("hex");
+        const payoutReferenceRef = db.collection("withdrawal_payout_references").doc(referenceId);
+        const payoutReferenceSnap = await tx.get(payoutReferenceRef);
+        if (payoutReferenceSnap.exists &&
+            payoutReferenceSnap.get("withdrawal_id") !== withdrawalId) {
+          throw new HttpsError("already-exists", "This payout reference has already been used.");
+        }
+        if (!payoutReferenceSnap.exists) {
+          tx.create(payoutReferenceRef, {
+            withdrawal_id: withdrawalId,
+            user_id: uid,
+            payment_reference: paymentReference,
+            recorded_by: adminUid,
+            created_at: admin.firestore.FieldValue.serverTimestamp(),
+          });
+        }
         update.paid_at = admin.firestore.FieldValue.serverTimestamp();
         update.payment_reference = paymentReference;
         update.payment_status = "paid";
