@@ -218,12 +218,18 @@ Future<void> _processMoMoPayment(double amount) async {
   final uuid = const Uuid().v4();
   final fee = amount * (westernUnionPercentFee / 100);
   final total = amount + fee;
-  final userName = await _getUserFullName();
-  final profile = (await FirebaseFirestore.instance
-          .collection('users')
-          .doc(currentUser.uid)
-          .get())
-      .data() ?? <String, dynamic>{};
+  String? userName;
+  Map<String, dynamic> profile = <String, dynamic>{};
+  try {
+    userName = await _getUserFullName();
+    final profileSnapshot = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(currentUser.uid)
+        .get();
+    profile = profileSnapshot.data() ?? <String, dynamic>{};
+  } catch (error) {
+    debugPrint('Optional sender profile lookup failed: $error');
+  }
 
   _showLoading('momo_transaction_processing');
   var loadingOpen = true;
