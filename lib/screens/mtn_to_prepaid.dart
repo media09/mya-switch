@@ -451,6 +451,16 @@ Future<void> _sendPayment() async {
         }
       },
     );
+  } on FirebaseFunctionsException catch (e) {
+    if (mounted) {
+      Navigator.of(context, rootNavigator: true).pop();
+      _showResultDialog(success: false, message: e.message ?? tr('prepaid_request_failed'));
+    }
+  } catch (e) {
+    if (mounted) {
+      Navigator.of(context, rootNavigator: true).pop();
+      _showResultDialog(success: false, message: e.toString());
+    }
   } finally {
     if (mounted) setState(() => _isSubmitting = false);
   }
