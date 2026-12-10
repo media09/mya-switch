@@ -315,6 +315,7 @@ Future<void> _processMoMoPayment(double amount) async {
           .httpsCallable('completeMtnWesternUnionSend')
           .call({
         'requestId': uuid,
+        'service': 'western_union_send',
         'amount': amount,
         'total': total,
         'details': {
