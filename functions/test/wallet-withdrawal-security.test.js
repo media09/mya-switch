@@ -197,3 +197,26 @@ test("concurrent Western Union approvals credit a wallet only once", async () =>
   assert.equal((await db.collection("users").doc("wallet-test-user").get()).get("account_balance"), 11000);
   assert.equal((await db.collection("west_union").doc(transactionId).get()).get("credited"), true);
 });
+
+test("concurrent successful top-up confirmations credit the wallet only once", async () => {
+  await db.collection("users").doc("wallet-test-user").update({account_balance: 1000});
+  const requestId = "12345678-1234-4234-8234-123456789abc";
+  await db.collection("fund_transactions").doc(requestId).set({
+    user_id: "wallet-test-user",
+    amount: 2500,
+    fee: 0,
+    total: 2500,
+    status: "PENDING",
+    payment_status: "PENDING",
+    provider: "MTN_MOMO",
+    provider_reference: requestId,
+    credited: false,
+  });
+  const results = await Promise.all([
+    call("checkWalletTopUp", {requestId}),
+    call("checkWalletTopUp", {requestId}),
+  ]);
+  assert.equal(results.every((result) => result.credited === true), true);
+  assert.equal((await db.collection("users").doc("wallet-test-user").get()).get("account_balance"), 3500);
+  assert.equal((await db.collection("fund_transactions").doc(requestId).get()).get("credited"), true);
+});
