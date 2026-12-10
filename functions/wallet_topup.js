@@ -357,7 +357,10 @@ module.exports = (admin) => {
         !Number.isSafeInteger(amount) || amount <= 0 || amount > 100000000) {
       throw new HttpsError("invalid-argument", "Invalid MTN payment reference or amount.");
     }
-    if (String(data.service || "") === "western_union_send") {
+    if (String(data.service || "") !== "western_union_send") {
+      throw new HttpsError("invalid-argument", "Unsupported MTN service payment.");
+    }
+    {
       const baseAmount = Number(data.baseAmount);
       if (!Number.isFinite(baseAmount) || baseAmount < 10000 || baseAmount > 100000000) {
         throw new HttpsError("invalid-argument", "Western Union amount is below the service minimum.");
@@ -443,6 +446,9 @@ module.exports = (admin) => {
     const requestId = String(data.requestId || "");
     const amount = Number(data.amount);
     const details = data.details || {};
+    if (String(data.service || "") !== "western_union_send") {
+      throw new HttpsError("invalid-argument", "Unsupported Western Union payment.");
+    }
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId) ||
         !Number.isFinite(amount) || amount < 10000 || amount > 100000000) {
       throw new HttpsError("invalid-argument", "Invalid Western Union payment reference or amount.");
