@@ -21,7 +21,7 @@ Transaction Details:
 
 You will be notified again when the transaction status changes.
 
-Best regards,  
+Best regards,
 Your App Team
   `;
 }
@@ -61,7 +61,6 @@ exports.sendWUReceiveEmail = functions.firestore
 
     console.log(`Email queued to ${email} for WU receive transaction.`);
   });
-
 
 // Listen to status change
 
@@ -118,13 +117,8 @@ exports.sendWUStatusUpdateEmail = functions.firestore
     return null;
   });
 
-
-
-  
-
-
 // westernunionsendpage starts
-  
+
 exports.sendApprovedTransactionEmail = functions.firestore
   .document("west_union/{transactionId}")
   .onUpdate(async (change, context) => {
@@ -175,11 +169,7 @@ exports.sendApprovedTransactionEmail = functions.firestore
     });
   });
 
-
-
-
-
-    //MTN TO PREPAID starts
+    // MTN TO PREPAID starts
 exports.sendApprovalEmail = functions.firestore
   .document("mtn_payments/{transactionId}")
   .onUpdate(async (change, context) => {
