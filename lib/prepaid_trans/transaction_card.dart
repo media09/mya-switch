@@ -36,7 +36,7 @@ class TransCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final card = (tx['card'] ?? '').toString();
-    final rawCardNumber = (tx['cardNumber'] ?? '').toString().replaceAll(RegExp(r'\\D'), '');
+    final rawCardNumber = (tx['cardNumber'] ?? '').toString().replaceAll(RegExp(r'\D'), '');
     final maskedCardNumber = rawCardNumber.length >= 4
         ? '•••• •••• •••• ${rawCardNumber.substring(rawCardNumber.length - 4)}'
         : '••••';
