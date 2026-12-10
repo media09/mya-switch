@@ -358,7 +358,7 @@ module.exports = (admin) => {
       throw new HttpsError("invalid-argument", "Invalid MTN payment reference or amount.");
     }
     const service = String(data.service || "");
-    if (!["western_union_send", "bank_transfer", "local_transfer"].includes(service)) {
+    if (!["western_union_send", "bank_transfer", "mtn_bank_transfer", "local_transfer"].includes(service)) {
       throw new HttpsError("invalid-argument", "Unsupported MTN service payment.");
     }
 
