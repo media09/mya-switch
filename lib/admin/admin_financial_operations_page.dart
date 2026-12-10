@@ -153,65 +153,53 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
     });
   }
 
-  Widget _westernUnionSendCard(Map<String, dynamic> tx) => Card(
-    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-    child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Western Union send · ${tx['id']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-        Text('Recipient: ${tx['recipient_name']}'),
-        Text('Destination: ${tx['recipient_city']}, ${tx['recipient_country']}'),
-        Text('Phone: ${tx['recipient_phone']}'),
-        Text('Amount: ${tx['amount']} XAF · Fee: ${tx['fee']} · Wallet debit: ${tx['total']} XAF'),
-        Text('User: ${tx['user_id']} · Status: ${tx['status']}'),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, children: [
-          if (tx['status'] == 'pending')
-            ElevatedButton(
-              onPressed: _busy ? null : () => _westernUnionSendAction(tx, 'approved'),
-              child: const Text('Approve'),
-            ),
-          if (tx['status'] == 'pending')
-            OutlinedButton(
-              onPressed: _busy ? null : () => _westernUnionSendAction(tx, 'rejected'),
-              child: const Text('Reject & refund'),
-            ),
-          if (tx['status'] == 'rejected' && tx['refunded'] != true)
-            ElevatedButton(
-              onPressed: _busy ? null : () => _westernUnionSendAction(tx, 'rejected'),
-              child: const Text('Reconcile refund'),
-            ),
+  Widget _westernUnionSendCard(Map<String, dynamic> tx) {
+    final walletFunded = tx['wallet_debited'] == true ||
+        tx['payment_method'] == 'fund_account';
+    final providerRefundRequired = tx['payment_status'] == 'refund_required';
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Western Union send · ${tx['id']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text('Recipient: ${tx['recipient_name']}'),
+          Text('Destination: ${tx['recipient_city']}, ${tx['recipient_country']}'),
+          Text('Phone: ${tx['recipient_phone']}'),
+          Text(walletFunded
+              ? 'Amount: ${tx['amount']} XAF · Fee: ${tx['fee']} · Wallet debit: ${tx['total']} XAF'
+              : 'Amount: ${tx['amount']} XAF · Fee: ${tx['fee']} · Provider payment: ${tx['total']} XAF'),
+          Text('User: ${tx['user_id']} · Status: ${tx['status']}'),
+          if (providerRefundRequired)
+            const Text('External provider refund required; complete it with the provider.',
+                style: TextStyle(fontSize: 11, color: Colors.redAccent)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            if (tx['status'] == 'pending')
+              ElevatedButton(
+                onPressed: _busy ? null : () => _westernUnionSendAction(tx, 'approved'),
+                child: const Text('Approve'),
+              ),
+            if (tx['status'] == 'pending')
+              OutlinedButton(
+                onPressed: _busy ? null : () => _westernUnionSendAction(tx, 'rejected'),
+                child: Text(walletFunded ? 'Reject & refund' : 'Reject'),
+              ),
+            if (walletFunded && tx['status'] == 'rejected' && tx['refunded'] != true)
+              ElevatedButton(
+                onPressed: _busy ? null : () => _westernUnionSendAction(tx, 'rejected'),
+                child: const Text('Reconcile refund'),
+              ),
+          ]),
+          Text(
+            walletFunded
+                ? 'Rejection refunds the wallet debit once through the server.'
+                : 'Provider-funded rejection requires a separate provider refund.',
+            style: const TextStyle(fontSize: 11, color: Colors.grey),
+          ),
         ]),
-        const Text('Rejection refunds the wallet debit once through the server.',
-          style: TextStyle(fontSize: 11, color: Colors.grey)),
-      ]),
-    ),
-  );
-
-  Future<void> _vertoAction(Map<String, dynamic> tx, String status) async {
-    String note = '';
-    if (status == 'failed') {
-      final value = await _askValue('Reject transfer', 'Enter the rejection reason');
-      if (value == null) return;
-      note = value;
-    } else {
-      final value = await _askValue(
-        status == 'success' ? 'Confirm manual payout' : 'Admin note (optional)',
-        status == 'success'
-            ? 'Confirm that the recipient has received the funds'
-            : 'Optional processing note',
-        required: false,
-      );
-      if (value == null) return;
-      note = value;
-    }
-    await _perform(() async {
-      await _functions.httpsCallable('adminUpdateVertoTransfer').call({
-        'transactionId': tx['id'],
-        'status': status,
-        'adminNote': note,
-      });
-    });
+      ),
+    );
   }
 
   Widget _vertoCard(Map<String, dynamic> tx) {
