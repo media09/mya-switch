@@ -139,3 +139,30 @@ test("non-admin cannot approve or pay a withdrawal", async () => {
   }, userToken));
   assert.equal((await db.collection("withdrawals").doc(requestId).get()).get("status"), "pending");
 });
+
+test("fractional XAF withdrawal amounts are rejected", async () => {
+  await db.collection("users").doc("wallet-test-user").update({account_balance: 50000});
+  await assert.rejects(() => call("createWithdrawal", {
+    requestId: id("withdraw"), amount: 1000.5, phone: "237670000000",
+    fullName: "Test Recipient", method: "MoMo", pin: "2468",
+  }));
+  assert.equal((await db.collection("users").doc("wallet-test-user").get()).get("account_balance"), 50000);
+});
+
+test("one payout reference cannot settle two different withdrawals", async () => {
+  await db.collection("users").doc("wallet-test-user").update({account_balance: 50000});
+  const firstId = id("withdraw");
+  const secondId = id("withdraw");
+  for (const requestId of [firstId, secondId]) {
+    await call("createWithdrawal", {requestId, amount: 1000, phone: "237670000000",
+      fullName: "Test Recipient", method: "MoMo", pin: "2468"});
+  }
+  const paymentReference = "TEST-UNIQUE-PAYOUT-REF";
+  await call("adminProcessWithdrawal", {withdrawalId: firstId, status: "paid",
+    paymentReference}, adminToken);
+  await assert.rejects(() => call("adminProcessWithdrawal", {
+    withdrawalId: secondId, status: "paid", paymentReference,
+  }, adminToken));
+  assert.equal((await db.collection("withdrawals").doc(firstId).get()).get("status"), "paid");
+  assert.equal((await db.collection("withdrawals").doc(secondId).get()).get("status"), "pending");
+});
