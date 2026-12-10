@@ -45,12 +45,11 @@ A previous audit note reported a broad authenticated recursive grant. The exact 
 - Requests are stored in the existing `mtn_payments` collection with a pending status so the existing admin review workflow can process them.
 - Rejection refunds the debited total atomically and only once.
 
-### Western Union send funded from the wallet
+### Western Union send
 
-- The wallet path uses `createWalletFundDebit`.
-- Existing minimum remains 10,000 XAF and approved KYC remains mandatory for this service.
-- The existing `west_union` request is created with the wallet debit atomically.
-- Admin rejection refunds the wallet once, guarded by the existing `refunded` field.
+- The wallet-funded path uses `createWalletFundDebit`. Existing minimum remains 10,000 XAF and approved KYC remains mandatory. The existing `west_union` request is created with the wallet debit atomically; admin rejection refunds once through the existing `refunded` guard.
+- The MTN-funded path now uses `startMtnCollectionPayment` and `checkMtnCollectionPayment` from the existing `wallet_topup.js` module. MTN credentials remain server-side; these callables do not credit a wallet. After provider success, the current screen writes the existing `west_union` request record.
+- The MTN-funded path still needs transaction ownership/status rules because its existing `west_union` request record is currently created by the client after provider confirmation.
 
 ### Verto transfers
 
