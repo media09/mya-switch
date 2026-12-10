@@ -112,7 +112,8 @@ No new Firestore collection was introduced. No existing collection, document, UI
 - Release builds now select Play Integrity on Android and App Attest on Apple platforms; debug builds retain debug providers. Firebase App Check must be configured for the production app registrations before release.
 - JavaScript syntax parsing passed for the five existing Functions source files. English/French translation JSON, `firebase.json`, and `functions/package.json` parse successfully.
 - The Functions lockfile contains the non-breaking dependency updates already applied on the upstream audit branch. No forced major Firebase SDK upgrade was applied.
-- No fresh Flutter analyzer or Functions lint result is available for the latest head. Emulator tests, Firestore Rules unit tests, and end-to-end financial tests have not yet been executed.
+- Flutter analysis passed in GitHub Actions with no Dart errors. The configured run permits non-fatal infos and warnings; 207 legacy analyzer notices remain.
+- Firebase Functions lint passed in GitHub Actions.
 - Emulator tests, Firestore Rules unit tests, and end-to-end financial tests have not yet been executed.
 - No Firebase deploy or production data modification was performed.
 
