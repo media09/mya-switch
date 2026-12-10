@@ -12,12 +12,11 @@ let db;
 let auth;
 let counter = 0;
 
-async function signInWithCustomToken(uid, claims = {}) {
-  const customToken = await auth.createCustomToken(uid, claims);
-  const response = await fetch(`${authBase}/accounts:signInWithCustomToken?key=fake-api-key`, {
+async function signIn(uid) {
+  const response = await fetch(`${authBase}/accounts:signInWithPassword?key=fake-api-key`, {
     method: "POST",
     headers: {"content-type": "application/json"},
-    body: JSON.stringify({token: customToken, returnSecureToken: true}),
+    body: JSON.stringify({email: `${uid}@example.test`, password: "TestPassword123!", returnSecureToken: true}),
   });
   const body = await response.json();
   assert.equal(response.ok, true, JSON.stringify(body));
@@ -68,8 +67,8 @@ before(async () => {
     await auth.createUser({uid, email: `${uid}@example.test`, password: "TestPassword123!"});
     await auth.setCustomUserClaims(uid, claims);
   }
-  userToken = await signInWithCustomToken("wallet-test-user");
-  adminToken = await signInWithCustomToken("wallet-test-admin", {admin: true});
+  userToken = await signIn("wallet-test-user");
+  adminToken = await signIn("wallet-test-admin");
   await call("setWithdrawalPin", {pin: "2468"});
 });
 
