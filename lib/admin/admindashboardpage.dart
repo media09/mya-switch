@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:intl/intl.dart';
 import 'admin_financial_operations_page.dart';
 
@@ -88,10 +89,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   Future<void> _updateStatus(
       String docId, String newStatus, int index) async {
     try {
-      await FirebaseFirestore.instance
-          .collection('mtn_payments')
-          .doc(docId)
-          .update({'status': newStatus});
+      await FirebaseFunctions.instance.httpsCallable('adminProcessWalletFundRequest').call({
+        'collection': 'mtn_payments',
+        'transactionId': docId,
+        'status': newStatus,
+      });
       setState(() {
         _transactions[index] = _transactions[index]; // refresh
       });
