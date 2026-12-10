@@ -61,6 +61,12 @@ A previous audit note reported a broad authenticated recursive grant. The exact 
 - Admin status changes are restricted to valid transitions. Failure refunds the original debit once, using the existing `refunded` guard.
 - The old `TransferConfirmationPage` remains in the repository but is not referenced by the current Verto navigation.
 
+### Legacy MTN collection screens
+
+- The existing MTN bank-transfer and local-transfer screens now call the existing server-side startMtnCollectionPayment and checkMtnCollectionPayment functions; MTN credentials are no longer embedded in those Flutter files.
+- The server callable accepts only the existing Western Union, bank-transfer, and local-transfer service identifiers. It validates authenticated requests and the existing bank-transfer minimum/KYC threshold.
+- The separate legacy Orange transfer variant remains outside this MTN migration. Its Orange provider integration must not be treated as secured by the MTN callables.
+
 ## Administrative corrections
 
 - The MTN admin page now calls `adminProcessWalletFundRequest` and refreshes the transaction after processing.
@@ -77,7 +83,7 @@ The following still require an exact field-level review before restrictive rules
 - Owner/admin read requirements for transaction history, payout queues, and profile screens.
 - The legacy transfer screens that are no longer linked from the current navigation but remain in the source.
 
-Hardcoded MTN credentials have been removed from the active Western Union payment screen and the two unlinked legacy screens where they remained. Those legacy screens remain outside the current navigation and must not be re-enabled until their provider calls are migrated to server-side functions. Because the old credentials were exposed in Git history, they must still be revoked/rotated in the provider dashboard; removing them from the latest source does not invalidate historical copies. Active MTN operations use server-side Secret Manager parameters.
+Hardcoded MTN credentials have been removed from the active Western Union, bank-transfer, and MTN local-transfer screens. The separate Orange transfer variant is not covered by the MTN server callables. Because the old MTN credentials were exposed in Git history, they must still be revoked/rotated in the provider dashboard; removing them from the latest source does not invalidate historical copies. Active MTN operations use server-side Secret Manager parameters.
 
 ## Collections and compatibility
 
@@ -103,9 +109,10 @@ No new Firestore collection was introduced. No existing collection, document, UI
 - JavaScript syntax checks passed for `functions/index.js`, `functions/financial_security.js`, `functions/wallet_topup.js`, `functions/kyc_notifications.js`, and `functions/scripts/manage-admin.js`.
 - English/French translation JSON and `firebase.json` parse successfully.
 - The Verto review file was corrected to remove an orphaned duplicate block; one active `_processTransfer` method remains.
-- Firebase Functions lint passed in GitHub Actions, and JavaScript syntax checks passed.
-- The initial dependency audit reported 57 advisories (2 low, 34 moderate, 16 high, 5 critical). A non-breaking `npm audit fix` updated 155 packages in the existing Functions lockfile; the remaining report is 33 moderate advisories. No forced major Firebase SDK upgrade was applied.
-- Flutter analysis is still running in GitHub Actions; its final result is not yet available.
+- Release builds now select Play Integrity on Android and App Attest on Apple platforms; debug builds retain debug providers. Firebase App Check must be configured for the production app registrations before release.
+- JavaScript syntax parsing passed for the five existing Functions source files. English/French translation JSON, `firebase.json`, and `functions/package.json` parse successfully.
+- The Functions lockfile contains the non-breaking dependency updates already applied on the upstream audit branch. No forced major Firebase SDK upgrade was applied.
+- No fresh Flutter analyzer or Functions lint result is available for the latest head. Emulator tests, Firestore Rules unit tests, and end-to-end financial tests have not yet been executed.
 - Emulator tests, Firestore Rules unit tests, and end-to-end financial tests have not yet been executed.
 - No Firebase deploy or production data modification was performed.
 
