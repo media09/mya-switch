@@ -976,6 +976,7 @@ module.exports = (admin) => {
     const collectionName = String(data.collection || "");
     const transactionId = String(data.transactionId || "");
     const nextStatus = String(data.status || "").toLowerCase();
+    const reason = String(data.reason || "").trim().slice(0, 500);
     if (!["mtn_payments", "west_union"].includes(collectionName) ||
         !transactionId || !["approved", "rejected"].includes(nextStatus)) {
       throw new HttpsError("invalid-argument", "Invalid wallet-funded request update.");
@@ -1008,8 +1009,10 @@ module.exports = (admin) => {
         status: nextStatus,
         updated_at: admin.firestore.FieldValue.serverTimestamp(),
         processed_by: adminUid,
+        admin_note: reason,
       };
       if (nextStatus === "rejected") {
+        update.rejection_reason = reason;
         if (requestSnap.get("refunded") === true) {
           throw new HttpsError("already-exists", "This request has already been refunded.");
         }
