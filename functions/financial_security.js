@@ -565,9 +565,19 @@ module.exports = (admin) => {
         };
       });
     const westernUnionSends = wuSends.docs
-      .filter((doc) => doc.get("payment_method") === "fund_account" &&
-        (String(doc.get("status") || "pending").toLowerCase() === "pending" ||
-          (String(doc.get("status") || "").toLowerCase() === "rejected" && doc.get("refunded") !== true)))
+      .filter((doc) => {
+        const method = String(doc.get("payment_method") || "");
+        const status = String(doc.get("status") || "pending").toLowerCase();
+        const walletFunded = method === "fund_account" || doc.get("wallet_debited") === true;
+        const providerFunded = method === "momo" &&
+          String(doc.get("payment_status") || "").toLowerCase() === "successful";
+        return (status === "pending" && (walletFunded || providerFunded)) ||
+          (status === "rejected" && (
+            (walletFunded && doc.get("refunded") !== true) ||
+            (method === "momo" &&
+              String(doc.get("payment_status") || "").toLowerCase() === "refund_required")
+          ));
+      })
       .sort((a, b) => {
         const at = a.get("timestamp") && typeof a.get("timestamp").toMillis === "function" ? a.get("timestamp").toMillis() : 0;
         const bt = b.get("timestamp") && typeof b.get("timestamp").toMillis === "function" ? b.get("timestamp").toMillis() : 0;
@@ -583,6 +593,9 @@ module.exports = (admin) => {
           amount: Number(value.amount || 0), fee: Number(value.fee || 0),
           total: Number(value.total || 0),
           status: String(value.status || "pending").toLowerCase(),
+          payment_method: String(value.payment_method || ""),
+          payment_status: String(value.payment_status || ""),
+          wallet_debited: value.wallet_debited === true,
           refunded: value.refunded === true,
         };
       });
@@ -992,17 +1005,21 @@ module.exports = (admin) => {
       const currentStatus = String(requestSnap.get("status") || "pending").toLowerCase();
       const isWalletDebit = requestSnap.get("wallet_debited") === true ||
         requestSnap.get("payment_method") === "fund_account";
+      const isProviderFundedWesternUnion =
+        collectionName === "west_union" &&
+        requestSnap.get("type") === "send" &&
+        requestSnap.get("payment_method") === "momo" &&
+        String(requestSnap.get("payment_status") || "").toLowerCase() === "successful";
       if (!isWalletDebit) {
-        // Legacy MTN provider-funded requests are reviewed here without a wallet refund.
-        // Only pending records can be processed; wallet-funded records keep the refund path below.
-        if (collectionName !== "mtn_payments") {
-          throw new HttpsError("failed-precondition", "This request was not funded by the wallet.");
+        // Provider-funded requests are reviewed without an artificial wallet refund.
+        if (collectionName !== "mtn_payments" && !isProviderFundedWesternUnion) {
+          throw new HttpsError("failed-precondition", "This request has no supported funding source.");
         }
         if (currentStatus === nextStatus) return;
         if (currentStatus !== "pending") {
           throw new HttpsError("failed-precondition", "This request has already been processed.");
         }
-        tx.update(requestRef, {
+        const providerUpdate = {
           status: nextStatus,
           updated_at: admin.firestore.FieldValue.serverTimestamp(),
           processed_by: adminUid,
@@ -1015,7 +1032,11 @@ module.exports = (admin) => {
             rejected_at: admin.firestore.FieldValue.serverTimestamp(),
             rejection_reason: reason,
           }),
-        });
+        };
+        if (isProviderFundedWesternUnion && nextStatus === "rejected") {
+          providerUpdate.payment_status = "refund_required";
+        }
+        tx.update(requestRef, providerUpdate);
         return;
       }
       if (currentStatus === nextStatus) {
