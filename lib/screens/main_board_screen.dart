@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -64,12 +65,9 @@ Future<void> _secureAccessCheck() async {
 
   void _redirectToLogin(String message) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const LoginPage()),
-      );
+      showAnimatedFeedbackDialog(context: context, success: false, message: message, onAction: () {
+        if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginPage()));
+      });
     });
   }
 
@@ -150,15 +148,8 @@ void _listenToWithdrawalChanges() {
         });
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Withdrawal of ${doc['total'] ?? doc['base_amount']} XAF was rejected. Funds refunded.',
-                style: const TextStyle(color: Colors.white),
-              ),
-              backgroundColor: Colors.red,
-            ),
-          );
+          showAnimatedFeedbackDialog(context: context, success: false, message: 'Withdrawal of ${doc['total'] ?? doc['base_amount']} XAF was rejected. Funds refunded.',
+                style: const TextStyle(color: Colors.white),);;
         }
 
         await _fetchAccountBalance();
@@ -218,12 +209,7 @@ void _listenToWesternUnionChanges() {
         });
 
         // Notify user only if transaction succeeded
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-  content: Text('western_union_funds_credited'.tr()),
-            backgroundColor: Colors.green,
-          ),
-        );
+        showAnimatedFeedbackDialog(context: context, success: false, message: 'western_union_funds_credited'.tr());;
 
         // Refresh balance display Access token not received
         await _fetchAccountBalance();
@@ -285,9 +271,7 @@ void _detectCarrier(String number) {
 
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("user_not_logged_in".tr())),
-    );
+    showAnimatedFeedbackDialog(context: context, success: false, message: "user_not_logged_in".tr());;
     return;
   }
 
@@ -418,18 +402,14 @@ void _detectCarrier(String number) {
                         final parsedAmount = double.tryParse(amountText);
 
                         if (phone.isEmpty || parsedAmount == null || parsedAmount <= 0) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text("please_fill_all_fields".tr())),
-                          );
+                          showAnimatedFeedbackDialog(context: context, success: false, message: "please_fill_all_fields".tr());;
                           return;
                         }
 
                         _detectCarrier(phone);
 
                         if (carrier != 'MTN') {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text("only_mtn_supported".tr())),
-                          );
+                          showAnimatedFeedbackDialog(context: context, success: false, message: "only_mtn_supported".tr());;
                           return;
                         }
 
@@ -456,6 +436,8 @@ void _detectCarrier(String number) {
 Future<void> _processMoMoPayment(String number, double amount) async {
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) return;
+  final profile = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+  final senderName = (profile.data()?['fullName'] ?? user.displayName ?? 'Unknown').toString();
 
   final uuid = const Uuid().v4();
   final feePercentage = await _getMoMoFeePercentage();
@@ -566,6 +548,10 @@ Future<void> _processMoMoPayment(String number, double amount) async {
           .doc(uuid)
           .set({
         'user_id': user.uid,
+        'sender_name': senderName,
+        'receiver_name': 'MY AFRIQUE',
+        'sender': number,
+        'receiver': 'MY AFRIQUE',
         'amount': amount,
         'fee': fee,
         'total': total,
@@ -593,6 +579,10 @@ Future<void> _processMoMoPayment(String number, double amount) async {
             .set({
           'transactionId': uuid,
           'user_id': user.uid,
+          'sender_name': senderName,
+          'receiver_name': 'MY AFRIQUE',
+          'sender': number,
+          'receiver': 'MY AFRIQUE',
           'amount': amount,
           'fee': fee,
           'total': total,
@@ -641,37 +631,7 @@ Future<void> _processMoMoPayment(String number, double amount) async {
   }
 
   void _showResultDialog({required bool success, required String message}) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        backgroundColor: Colors.black,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Icon(
-          success ? Icons.check_circle : Icons.error,
-          color: success ? Colors.green : Colors.red,
-          size: 64,
-        ),
-        content: Text(
-          success ? '$message 🎉' : '${'funding_failed'.tr()} ❌\n\n$message',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-              color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        actions: [
-          Center(
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.orange,
-                foregroundColor: Colors.black,
-              ),
-              onPressed: () => Navigator.pop(context),
-child: Text('ok'.tr()),
-            ),
-          ),
-        ],
-      ),
-    );
+    showAnimatedFeedbackDialog(context: context, success: success, message: message);
   }
 
   /* ─────────────────────────  UI HELPERS  ────────────────────────── */

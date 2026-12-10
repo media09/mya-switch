@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ class LocalTransferScreen1 extends StatefulWidget {
 
 class _LocalTransferScreen1State extends State<LocalTransferScreen1> {
   final TextEditingController _receiverController = TextEditingController();
+  final TextEditingController _receiverNameController = TextEditingController();
   final TextEditingController _senderController = TextEditingController();
   final TextEditingController _amountController = TextEditingController();
 
@@ -63,6 +65,7 @@ void _checkIfUserIsLoggedIn() {
   @override
   void dispose() {
     _receiverController.dispose();
+    _receiverNameController.dispose();
     _senderController.dispose();
     _amountController.dispose();
     super.dispose();
@@ -94,7 +97,7 @@ void _updateCarriersAndTitle() {
   final receiver = normalize(_receiverController.text);
   final sender = normalize(_senderController.text);
 
-  final List<String> mtnPrefixes = ['62', '651', '652', '653', '654', '680', '681', '682', '683', '684'];
+  final List<String> mtnPrefixes = ['67', '650', '651', '652', '653', '654', '680', '681', '682', '683', '684'];
   final List<String> camtelPrefixes = ['62'];
 
   String? rCarrier;
@@ -150,9 +153,7 @@ void _updateCarriersAndTitle() {
   Future<void> _pickContact(TextEditingController controller) async {
     final permission = await FlutterContacts.requestPermission();
     if (!permission) {
-      ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('contacts_permission_denied'))),
-      );
+      showAnimatedFeedbackDialog(context: context, success: false, message: tr('contacts_permission_denied'));
       return;
     }
 
@@ -160,9 +161,7 @@ SnackBar(content: Text(tr('contacts_permission_denied'))),
     final phoneContacts = contacts.where((c) => c.phones.isNotEmpty).toList();
 
     if (phoneContacts.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('no_contacts_found'))),
-      );
+      showAnimatedFeedbackDialog(context: context, success: false, message: tr('no_contacts_found'));
       return;
     }
 
@@ -189,6 +188,7 @@ title: Text(tr('select_contact')),
                       number = number.substring(3);
                     }
                     controller.text = number;
+                    if (controller == _receiverController) _receiverNameController.text = contact.displayName;
                   },
                 );
               },
@@ -223,12 +223,11 @@ Future<void> _initiatePayment() async {
 
   final senderRaw = _senderController.text.trim();
   final receiverRaw = _receiverController.text.trim();
+  final receiverName = _receiverNameController.text.trim();
   final amount = double.tryParse(_amountController.text.trim());
 
-  if (senderRaw.isEmpty || receiverRaw.isEmpty || amount == null || amount <= 0) {
-    ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('fill_all_fields'))),
-    );
+  if (senderRaw.isEmpty || receiverRaw.isEmpty || receiverName.isEmpty || amount == null || amount <= 0) {
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('fill_all_fields'));
     return;
   }
 
@@ -237,37 +236,33 @@ SnackBar(content: Text(tr('fill_all_fields'))),
   final receiver = normalizeNumber(receiverRaw);
 
   if (sender == receiver) {
-    ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('fill_all_fields'))),
-    );
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('fill_all_fields'));
     return;
   }
 
   final formattedSender = formatNumberWithCountryCode(sender);
   final formattedReceiver = formatNumberWithCountryCode(receiver);
 
-  final prefix = sender.substring(0, 2);
-  final isMTN = ["62"].contains(prefix);
-  final iscamtel = prefix == "69";
+  final isMTN = ['67', '650', '651', '652', '653', '654', '680', '681', '682', '683', '684'].any((prefix) => sender.startsWith(prefix));
+  final iscamtel = sender.startsWith('62');
 
   if (!isMTN && !iscamtel) {
-    ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('mtn_camtel_only'))),
-    );
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('mtn_camtel_only'));
     return;
   }
 
   if (iscamtel) {
-    ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(content: Text(tr('camtel_not_supported'))),
-    );
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('camtel_not_supported'));
+    return;
+  }
+
+  if (!receiver.startsWith('62')) {
+    showAnimatedFeedbackDialog(context: context, success: false, message: tr('camtel_not_supported'));
     return;
   }
 
  if (momoOmFeePercentage == null) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text("Fee info not loaded. Please try again.")),
-  );
+  showAnimatedFeedbackDialog(context: context, success: false, message: "Fee info not loaded. Please try again.");
   return;
 }
 
@@ -277,6 +272,8 @@ final double total = amount + fee;
 
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) return;
+  final userDoc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+  final userName = (userDoc.data()?['fullName'] ?? user.displayName ?? 'Unknown').toString();
 
   final uuid = const Uuid().v4();
   const String apiUser = "be72b69c-537e-48aa-a9ec-7a628a507ed8";
@@ -337,6 +334,9 @@ message: "${tr('payment_request_failed')}: ${payRes.statusCode}",
     // Save initial pending transaction with formatted numbers
     await FirebaseFirestore.instance.collection("momo_camtel").doc(uuid).set({
       "user_id": user.uid,
+      "user_name": userName,
+      "sender_name": userName,
+      "receiver_name": receiverName,
       "sender": formattedSender,
       "receiver": formattedReceiver,
       "amount": amount,
@@ -371,14 +371,14 @@ message: "${tr('payment_request_failed')}: ${payRes.statusCode}",
 
         if (status == "SUCCESSFUL") {
           paymentSuccess = true;
-          await FirebaseFirestore.instance.collection("momo").doc(uuid).update({
+          await FirebaseFirestore.instance.collection("momo_camtel").doc(uuid).update({
             "status": "successful",
             "updatedAt": FieldValue.serverTimestamp(),
           });
           break;
         } else if (status == "FAILED" || status == "REJECTED") {
           failReason = reason.isNotEmpty ? reason : failReason;
-          await FirebaseFirestore.instance.collection("momo").doc(uuid).update({
+          await FirebaseFirestore.instance.collection("momo_camtel").doc(uuid).update({
             "status": "failed",
             "updatedAt": FieldValue.serverTimestamp(),
           });
@@ -439,6 +439,21 @@ hintText: tr('enter_phone'),
                   onPressed: () => _pickContact(_receiverController),
                 ),
                 suffixIcon: _buildCarrierIcon(_receiverCarrier),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            Text('receiver_name'.tr(), style: const TextStyle(fontWeight: FontWeight.w500, color: Colors.white)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _receiverNameController,
+              textCapitalization: TextCapitalization.words,
+              style: const TextStyle(color: Colors.white),
+              decoration: InputDecoration(
+                hintText: 'enter_receiver_name'.tr(),
+                hintStyle: const TextStyle(color: Colors.white54),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               ),

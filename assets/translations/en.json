@@ -9,7 +9,6 @@
   "or": "OR",
   "continue_with_google": "Continue with Google",
   "select_valid_country": "Please select a valid country",
-
   "email": "Email",
   "required": "Required",
   "password": "Password",
@@ -18,25 +17,21 @@
   "confirm_password": "Confirm Password",
   "passwords_do_not_match": "Passwords do not match",
   "next": "NEXT",
-
   "phone_number": "Phone Number",
   "phone": "Phone",
   "forgot_password": "Forgot password",
   "or_login_with": "OR LOGIN WITH",
   "google": "GOOGLE",
-
-    "sign_up": "Sign Up",
+  "sign_up": "Sign Up",
   "first_name": "First Name",
   "last_name": "Last Name",
   "by_signing_up": "By signing up, you accept the ",
   "user_agreement": "User Agreement, ",
   "privacy_policy": "Privacy Policy, eCommunications Policy ",
   "exclusive_initiative": "and confirm that you are signing up at your exclusive initiative.",
-
   "select_your_country": "Select your country",
   "enter_phone_number": "Enter your phone number",
   "confirmation_message": "We'll text a confirmation code to this Email. Message and data rates may apply.",
-
   "taptap_send": "MYA PAY",
   "exchange_rate_price": "1 EUR = {rate}",
   "eur": "EUR",
@@ -47,8 +42,7 @@
   "learn_more": "Learn more",
   "home": "Home",
   "referrals": "Referrals",
-
-    "earn_referral_bonus": "Earn €50 by\nreferring 10 friends",
+  "earn_referral_bonus": "Earn €50 by\nreferring 10 friends",
   "share_code": "Share your code",
   "referral_code": "ERICS481",
   "whatsapp": "WhatsApp",
@@ -59,8 +53,7 @@
   "total_earned_amount": "€0.00",
   "referral_bonus_info": "You will receive €5.00 and your friend will receive €5.00 on their first transfer.",
   "minimum_send_requirements": "Minimum send requirements & conditions apply",
-
-    "legal": {
+  "legal": {
     "title": "Legal Documents",
     "intro": "Know more about MYA PAY",
     "user_agreement": "User Agreement",
@@ -80,9 +73,7 @@
     "about_us": "About us",
     "about_us_subtitle": "Learn more about us at www.modestardesigns.com"
   },
-
-  
-    "nav": {
+  "nav": {
     "home": "Home",
     "referrals": "Referrals",
     "account": "Account"
@@ -97,30 +88,26 @@
     "suggestion_prompt": "Want to send money to a country that is not on this list?",
     "submit_suggestion": "Submit a suggestion"
   },
-
   "account_info": {
-"pay_bills": "Pay Bills",
-"pay_bills_sub": "Pay for bills like airtime",
-"account": "Account",
-"account_sub": "Manage your personal information",
-"add_card": "Add card",
-"add_card_sub": "Add and manage your cards",
-"settings": "Settings",
-"settings_sub": "Device settings and security",
-"support": "Support",
-"support_sub": "Find answers to common questions",
-"legal": "Legal Documents",
-"legal_sub": "Legal notices and agreements"
-},
-
+    "pay_bills": "Pay Bills",
+    "pay_bills_sub": "Pay for bills like airtime",
+    "account": "Account",
+    "account_sub": "Manage your personal information",
+    "add_card": "Add card",
+    "add_card_sub": "Add and manage your cards",
+    "settings": "Settings",
+    "settings_sub": "Device settings and security",
+    "support": "Support",
+    "support_sub": "Find answers to common questions",
+    "legal": "Legal Documents",
+    "legal_sub": "Legal notices and agreements"
+  },
   "confirm_phone_number": "Confirm Phone Number",
   "we_sent_you_code": "We sent you a code by text message. Please enter it to continue.",
   "confirmation_code": "Confirmation Code",
   "enter_6_digit_code": "Enter the 6-digit code",
   "send_another_code": "SEND ANOTHER CODE",
   "quit_sign_up": "Quit sign up",
-
-
   "edit": "Edit",
   "cancel": "Cancel",
   "save": "Save",
@@ -137,8 +124,7 @@
   "send": "Send",
   "logout": "Log out",
   "logout_of_app": "Log out of MYA PAY",
-
-    "how_can_we_help": "How can we help you?",
+  "how_can_we_help": "How can we help you?",
   "suggested_articles": "Suggested Articles",
   "how_to_send_money": "How to send money",
   "sending_money_tips": "Sending money is easy! Here are a few quick tips....",
@@ -154,8 +140,7 @@
   "contact_support": "CONTACT SUPPORT",
   "fraud_warning": "Please be aware of potential fraud and scams. Follow our guidelines to protect your account:",
   "learn_mores": "Learn more.",
-
-    "payment": "Payment",
+  "payment": "Payment",
   "your_payment_methods": "Your Payment Methods",
   "no_payment_methods": "You don’t currently have any payment methods associated with your account. Add a new payment method to be used for your transfers.",
   "more_payment_options": "More payment options",
@@ -164,7 +149,6 @@
   "referral_bonus_infos": "You will receive €5.00 and your friend will receive €5.00 on their first transfer. Minimum send requirements and ",
   "referral_conditions": "conditions apply.",
   "share_referral_code": "SHARE YOUR REFERRAL CODE",
-
   "select_bill": "Select Bill",
   "what_are_you_paying_for": "What are you paying for?",
   "countrys": "Country",
@@ -182,8 +166,7 @@
   "confirm_and_pay_description": "Review your information and proceed to payment.",
   "about_bill_pay": "ABOUT BILL PAY",
   "select_bill_about": "This feature allows you to pay bills such as airtime, electricity, and internet for friends and family in your home country from anywhere.",
-
-    "settings": "Settings",
+  "settings": "Settings",
   "security": "Security",
   "biometrics": "Biometrics",
   "biometrics_subtitle": "Unlock the app using your fingerprint",
@@ -194,9 +177,7 @@
   "in_app_messaging": "In-App Messaging",
   "phone_calls": "Phone Calls",
   "emails": "Emails",
-
   "move_money": "Move Money Your Way",
-
   "login_failed_user_null": "Login failed. User is null.",
   "verify_email_before_login": "Please verify your email before logging in.",
   "no_user_found_email": "No user found for that email.",
@@ -205,29 +186,26 @@
   "user_account_disabled": "User account is disabled.",
   "login_error": "Login error: {{message}}",
   "login_error_generic": "Login error. Please try again.",
-
   "no_user_found_phone": "No user found with this phone number.",
   "no_email_linked_phone": "No email linked to this phone number.",
   "phone_verification_failed": "Phone verification failed: {{message}}",
   "incorrect_password_auth_failed": "Incorrect password or authentication failed.",
   "phone_login_error": "Phone login error. Please try again.",
-
   "google_sign_in_error": "Google sign-in error: {{error}}",
   "login_with_google": "Login with Google",
   "send_otp": "LOGIN",
-
-    "dashboard_yello": "Y'ello",
+  "dashboard_yello": "Y'ello",
   "om_to_camtel": "Orange Money ⇆ Camtel Unit",
   "momo_to_camtel": "MTN Mobile Money ⇆ Camtel Unit",
   "momo_to_om": "MTN Mobile Money ⇆ Orange Money",
   "mtn_unit_to_orange_unit": "BUY CREDIT",
   "last_transactions": "Last Transactions",
   "bonus": "BONUS",
-    "BANK": "BANK",
+  "BANK": "BANK",
   "Fund": "Fund",
   "OM": "OM",
   "MOMO": "MOMO",
-    "bank_transfer_title": "Bank Transfer 💸",
+  "bank_transfer_title": "Bank Transfer 💸",
   "transfer_from": "🔄 Transfer From",
   "to_bank_account": "🏦 To Bank Account",
   "account_number": "Account Number",
@@ -243,13 +221,12 @@
   "yes_send": "Yes, Send",
   "transfer_success": "Transfer Successful! 🎉",
   "done": "Done",
-    "amount_label": "Amount:",
+  "amount_label": "Amount:",
   "transfer_fee": "Transfer Fee:",
   "total": "Total:",
   "balance_left": "Balance Left:",
   "select_bank": "Select Bank",
-
-    "verify_email": "Verify Email",
+  "verify_email": "Verify Email",
   "enter_code_sent_to": "Enter the code sent to",
   "verify": "Verify",
   "enter_valid_otp": "Please enter a valid 6-digit code.",
@@ -259,12 +236,11 @@
   "user_not_found": "User not found.",
   "user_not_signed_in": "You are not signed in.",
   "something_went_wrong": "Something went wrong. Please try again.",
-
-    "prepaid_funds": "Prepaid Funds",
+  "prepaid_funds": "Prepaid Funds",
   "user_not_logged_in": "User not logged in",
   "add_funds_to_account": "Add Funds to Wallet",
   "enter_mtn_number": "Enter MTN Number",
-    "account": "Account",
+  "account": "Account",
   "please_fill_all_fields": "Please fill in all fields",
   "fund": "Top Up",
   "transaction_processing": "Transaction Processing...\n\nPlease dial *126# and enter your PIN to validate.",
@@ -282,9 +258,8 @@
   "see_all": "See all",
   "funded": "Funded",
   "fee": "Fee",
-    "you_need_to_log_in": "You need to log in.",
+  "you_need_to_log_in": "You need to log in.",
   "access_denied_sign_in_again": "Access denied. Please sign in again.",
-
   "receiver_number": "Receiver phone number",
   "sender_number": "Sender phone number",
   "enter_receiver_hint": "Enter phone number",
@@ -310,16 +285,13 @@
   "MoMo → MoMo": "MoMo → MoMo",
   "OM → OM": "OM → OM",
   "Invalid number(s). Only MTN or Orange numbers are supported.": "Invalid number(s). Only MTN or Orange numbers are supported.",
-
-    "transfer_title0": "BUY MTN/ORANGE UNIT",
+  "transfer_title0": "BUY MTN/ORANGE UNIT",
   "transfer_subtitle0": "Transfer across multiple mobile platforms",
-
-    "verify_phone": "Verify Phone",
+  "verify_phone": "Verify Phone",
   "verification_failed": "Verification failed.",
   "resend_code": "Resend Code",
   "code_resent": "A new code has been sent to your phone.",
-
-    "mya_pay": "MYA PAY",
+  "mya_pay": "MYA PAY",
   "invalid_number_mtn_camtel": "Invalid number(s). Only MTN or camtel numbers are supported.",
   "mtn_camtel_only": "Only MTN and camtel numbers are supported.",
   "camtel_not_supported": "camtel Money is not yet supported.",
@@ -330,8 +302,7 @@
   "amount_cfa": "Amount (Franc CFA)",
   "mtn_to_camtel_title": "MTN Mobile Money → Camtel Unit",
   "multi_platform_transfer": "Transfer across multiple mobile platforms",
-
-    "profile": "Profile",
+  "profile": "Profile",
   "security_settings": "🔐 Security Settings",
   "update_pin": "Update Transaction PIN",
   "account_details": "📄 Account Details",
@@ -352,15 +323,13 @@
   "kyc_pending": "⏳ Pending",
   "kyc_rejected": "❌ Rejected",
   "kyc_not_submitted": "❌ Not Submitted",
-
   "current_password": "Current Password",
   "new_password": "New Password",
   "confirm_new_password": "Confirm New Password",
   "update_password": "Update Password",
   "password_too_short": "Password must be at least 6 characters long.",
   "password_updated_successfully": "Password updated successfully!",
-
-    "my_kyc_documents": "My KYC Documents",
+  "my_kyc_documents": "My KYC Documents",
   "no_kyc_submission": "No KYC submission found.\nStart the verification process from your profile.",
   "error_loading_kyc": "Error loading KYC:\n{}",
   "submitted_info": "Submitted Information",
@@ -373,7 +342,6 @@
   "no_image": "No image",
   "selfie_video": "Selfie Video",
   "no_video": "No video",
-
   "export_pdf": "Export to PDF",
   "export_csv": "Export to CSV",
   "search_hint": "Search by phone number (sender or receiver)",
@@ -386,7 +354,6 @@
   "date": "Date",
   "transaction_history_csv": "Transaction History CSV",
   "transaction_history_pdf": "Transaction History PDF",
-
   "set_pin": "Set PIN",
   "please_confirm_password": "Please confirm your password to update your PIN",
   "verify_password": "Verify Password",
@@ -399,7 +366,6 @@
   "pin_updated_successfully": "PIN updated successfully",
   "pin_set_successfully": "PIN set successfully",
   "failed_to_save_pin": "Failed to save PIN",
-
   "full_name": "Full Name",
   "please_enter_full_name": "Please enter your full name",
   "email_verified": "Email (verified)",
@@ -409,14 +375,12 @@
   "password_too_weak": "Password is too weak.",
   "signup_failed_error": "Signup failed: {0}",
   "signup_error_generic": "Signup error: {0}",
-
-    "kyc_step_1": "KYC Step 1",
+  "kyc_step_1": "KYC Step 1",
   "fill_personal_info": "Please fill in your personal information",
   "date_of_birth": "Date of Birth",
   "place_of_birth": "Place of Birth",
   "id_card_number": "ID Card Number",
-
-    "kyc_step_3": "KYC Step 3",
+  "kyc_step_3": "KYC Step 3",
   "upload_instruction": "Please upload clear images of your identity documents",
   "front_side": "Front Side",
   "back_side": "Back Side",
@@ -424,8 +388,7 @@
   "upload_both_images": "Please upload both front and back images",
   "gallery": "Gallery",
   "camera": "Camera",
-
-    "kyc_step_4": "KYC Step 4",
+  "kyc_step_4": "KYC Step 4",
   "record_selfie_video": "Please record a short selfie video",
   "initializing_camera": "Initializing camera...",
   "record_selfie_video_button": "Record Selfie Video",
@@ -434,7 +397,6 @@
   "please_record_video_first": "Please record the video first",
   "error_recording_video": "Error recording video: {}",
   "review_and_submit": "Review and Submit",
-
   "front_image": "Front Side of ID",
   "back_image": "Back Side of ID",
   "edit_image": "Edit Image",
@@ -446,26 +408,20 @@
   "go_home": "Go to Home",
   "submission_failed": "Submission failed",
   "submit_all": "Submit All",
-
-
   "enter_full_name": "Please enter your full name",
   "select_dob": "Please select your date of birth",
   "enter_place_of_birth": "Please enter your place of birth",
   "enter_id_card_number": "Please enter your ID card number",
   "kyc_already_submitted": "Your KYC has already been submitted.",
-
-    "kyc_step_2": "KYC Step 2",
+  "kyc_step_2": "KYC Step 2",
   "select_document_type": "Select Document Type",
   "id_card": "ID Card",
   "passport": "Passport",
   "drivers_license": "Driver's License",
-
   "invalid_number_orange_camtel": "Invalid number. Only Orange and Camtel numbers are allowed.",
   "orange_to_camtel_title": "Orange to Camtel Transfer",
-
   "invalid_number_warning": "Invalid number(s). Only MTN or Orange numbers are supported.",
-
-    "mtn_to_card_title": "MTN ➡ Prepaid Card 💳",
+  "mtn_to_card_title": "MTN ➡ Prepaid Card 💳",
   "sender_phone_title": "📱 Sender (Phone Number)",
   "choose_card": "💳 Choose Prepaid Card",
   "card_number": "Card ID",
@@ -481,48 +437,40 @@
   "card_number_required": "Card number is required",
   "cardholder_name_required": "Cardholder name is required",
   "enter_valid_amount": "Please enter a valid amount",
-    "choose_hint": "Choose",
+  "choose_hint": "Choose",
   "summary_amount": "Amount:",
   "summary_fee": "Total Fee:",
   "summary_total": "Total:",
-    "request_failed": "Request failed to start:",
-
-    "mtn_to_bank_title": "MTN ➡ Bank Account",
+  "request_failed": "Request failed to start:",
+  "mtn_to_bank_title": "MTN ➡ Bank Account",
   "choose_bank": "Choose Bank",
   "bank_number": "Bank Number",
   "bankholder_name": "Bankholder Name",
   "send_to_bank": "SEND TO BANK ACCOUNT",
   "bank_number_required": "Bank number is required",
   "bankholder_name_required": "Bankholder name is required",
-
-"agree_terms_start": "By signing in you agree to our ",
-"agree_terms_link": "terms and conditions",
-"agree_terms_end": ".",
-"could_not_open_terms": "Could not open terms and conditions",
-"agree_terms_start1": "By signing up you agree to our ",
-"agree_terms_link1": "terms and conditions",
-"agree_terms_end1": ".",
-"could_not_open_terms1": "Could not open terms and conditions",
-
+  "agree_terms_start": "By signing in you agree to our ",
+  "agree_terms_link": "terms and conditions",
+  "agree_terms_end": ".",
+  "could_not_open_terms": "Could not open terms and conditions",
+  "agree_terms_start1": "By signing up you agree to our ",
+  "agree_terms_link1": "terms and conditions",
+  "agree_terms_end1": ".",
+  "could_not_open_terms1": "Could not open terms and conditions",
   "payment_method": "Payment Method",
   "use_momo_orange_number": "MoMo/Orange",
   "use_fund_account": "Account Fund",
   "insufficient_funds": "Insufficient funds in your account balance.",
-
-    "signup_redirect_notice": "AFTER SUCCESSFUL SIGN-UP, YOU WILL BE REDIRECTED TO THE LOGIN PAGE. PLEASE MAKE SURE TO VERIFY YOUR EMAIL USING THE LINK SENT TO YOU BEFORE ATTEMPTING TO LOG IN.",
-
-      "pending_transactions": "Pending Transactions",
+  "signup_redirect_notice": "AFTER SUCCESSFUL SIGN-UP, YOU WILL BE REDIRECTED TO THE LOGIN PAGE. PLEASE MAKE SURE TO VERIFY YOUR EMAIL USING THE LINK SENT TO YOU BEFORE ATTEMPTING TO LOG IN.",
+  "pending_transactions": "Pending Transactions",
   "reload": "Reload",
   "no_pending_transactions": "No pending transactions",
   "waiting_for_admin": "Waiting for admin approval",
-
   "kyc_limit_error": "KYC not approved. Max allowed transfer is 10,000 XAF.",
   "kyc_required_title": "KYC Verification Required",
-
   "update_required": "The new version available online is required to continue.",
-"update_now": "Update Now",
-"auth_prompt": "Please authenticate to continue",
-
+  "update_now": "Update Now",
+  "auth_prompt": "Please authenticate to continue",
   "western_union_send": "Send Money via Western Union",
   "select_fund_source": "Select Fund Source",
   "use_wallet": "Use Wallet Balance",
@@ -554,8 +502,7 @@
   "city_required": "Recipient city is required",
   "choose_reason": "Choose a reason",
   "choose_relationship": "Choose a relationship",
-
-    "wu_receive_title": "Receive via Western Union",
+  "wu_receive_title": "Receive via Western Union",
   "mtcn_code": "MTCN Code",
   "sender_name": "Sender's Full Name",
   "sending_country": "Sending Country",
@@ -569,25 +516,19 @@
   "wu_receive_success": "Your withdrawal request has been submitted. It is pending admin approval.",
   "wu_receive_failed": "Failed to submit your request. Please try again.",
   "select_receive_option": "Please choose where to receive the funds",
-
   "send_money": "Send Money",
   "receive_money": "Receive Money",
   "western_union": "WESTERN UNION",
-
-"momo_transaction_processing": "Transaction Processing...\n\nPlease dial *126# and enter your PIN to validate.",
-"fund_transaction_processing": "Processing payment from your wallet...",
-
+  "momo_transaction_processing": "Transaction Processing...\n\nPlease dial *126# and enter your PIN to validate.",
+  "fund_transaction_processing": "Processing payment from your wallet...",
   "mtn_payments": "Funding",
   "western_union_sent": "Western Union - Sent",
   "western_union_received": "Western Union - Received",
-
   "fixed_fee": "Fixed Fee",
   "percentage_fee": "Percentage Fee",
   "pending_transaction": "Pending Transactions",
-
   "invalid_email": "Please enter a valid email address.",
-
-    "fund_source": "Select Fund Source",
+  "fund_source": "Select Fund Source",
   "recipient_phone": "Recipient Phone",
   "recipient_email": "Recipient Email",
   "reason_for_transfer": "Reason for Transfer",
@@ -598,7 +539,6 @@
   "reason_other": "Other",
   "relation_with_recipient": "Relation with Recipient",
   "field_required": "This field is required.",
-
   "wu_mtcn": "MTCN Code",
   "wu_sender_name": "Sender's Name",
   "wu_sender_country": "Sender's Country",
@@ -609,25 +549,21 @@
   "wu_receive_pending": "Your Western Union receive request is pending verification.",
   "kyc_required_to_receive": "You need to complete KYC to receive Western Union transfers.",
   "an_error_occurred": "An error occurred. Please try again.",
-  
-    "select_phone": "Select Phone Number",
+  "select_phone": "Select Phone Number",
   "no_verified_phones": "No verified phone numbers found",
   "select_verified_number": "Please select a verified number",
-  
   "fee_label": "Transaction fee",
-"total_label": "Total to pay",
-"western_union_send_title": "SEND MONEY VIA WESTERN UNION",
-"amount_wu": "Amount",
-"fee_label1": "Withdrawal Fee",
-"total_label1": "Total Deducted",
-"withdraw_funds": "WITHDRAW TO MoMo OR OM",
-
+  "total_label": "Total to pay",
+  "western_union_send_title": "SEND MONEY VIA WESTERN UNION",
+  "amount_wu": "Amount",
+  "fee_label1": "Withdrawal Fee",
+  "total_label1": "Total Deducted",
+  "withdraw_funds": "WITHDRAW TO MoMo OR OM",
   "reset_password": "Reset Password",
   "enter_email_to_reset": "Enter your email to receive a reset link.",
   "send_reset_link": "Send Reset Link",
   "reset_link_sent": "Reset link sent! Please check your email.",
   "reset_email_sent_check_inbox": "If this email is registered, you will receive a reset link shortly.",
-
   "withdraw_funds1": "Withdraw Funds",
   "your_balance": "Your Balance",
   "required_field": "This field is required.",
@@ -644,31 +580,26 @@
   "No PIN set. Please set your PIN first.": "No PIN set. Please set your PIN first.",
   "Invalid PIN. Attempts left:": "Invalid PIN. Attempts left:",
   "Please fix errors before proceeding.": "Please fix errors before proceeding.",
-
-    "enter_pin_title": "Enter Your PIN",
+  "enter_pin_title": "Enter Your PIN",
   "pin_input_hint": "Enter 4-digit PIN",
   "no_pin_set": "No PIN set. Please set your PIN first.",
   "invalid_pin_attempts": "Invalid PIN. Attempts left:",
   "fix_errors_prompt": "Please fix errors before proceeding.",
-    "insufficient_balance_exception": "Insufficient balance",
-      "full_name_note": "Make sure the full name entered matches the name registered on the MoMo/OM of the selected number",
-
-"access_token_not_received": "Access token not received",
-"western_union_funds_credited": "Western Union funds credited to your wallet!",
-"funding_failed": "Funding Failed",
+  "insufficient_balance_exception": "Insufficient balance",
+  "full_name_note": "Make sure the full name entered matches the name registered on the MoMo/OM of the selected number",
+  "access_token_not_received": "Access token not received",
+  "western_union_funds_credited": "Western Union funds credited to your wallet!",
+  "funding_failed": "Funding Failed",
   "service_unavailable": "Service Unavailable",
   "service_unavailable_msg": "This service is not available for the moment.",
-
   "minimum_amount_error": "The minimum amount for payment is 5000 XAF",
-    "min_transfer_amount_error": "The minimum amount to transfer is 10,000 XAF.",
-"mtcn_length_error": "MTCN code must be exactly 15 characters.",
-
+  "min_transfer_amount_error": "The minimum amount to transfer is 10,000 XAF.",
+  "mtcn_length_error": "MTCN code must be exactly 15 characters.",
   "invalid_otp_code": "Invalid OTP code",
   "otp_email_subject": "Your New OTP Code",
   "otp_email_body": "Your new code is {0}. It expires in 5 minutes.",
   "resend_in": "Resend in",
-    "otp_too_many_attempts": "Too many invalid attempts. Please request a new code.",
-
+  "otp_too_many_attempts": "Too many invalid attempts. Please request a new code.",
   "my_transactions": "My Transactions",
   "receive": "Receive",
   "recipient": "Recipient",
@@ -676,18 +607,14 @@
   "method": "Receive Method",
   "approved": "Approved",
   "transaction_status": "transaction status",
-
-  "send_money_prepaid":"RECHARGE",
-  "transaction_status_prepaid":"transaction status",
-
-  "method_card":"Card ID",
-  "card_holder":"Card Holder Name",
+  "send_money_prepaid": "RECHARGE",
+  "transaction_status_prepaid": "transaction status",
+  "method_card": "Card ID",
+  "card_holder": "Card Holder Name",
   "minimum_withdrawal": "Minimum withdrawal is 1020 XAF (fee included)",
   "max_withdraw_note": "You can withdraw up to",
-
   "withdrawal_status": "Withdrawal Status",
-
-    "withdrawal_history": "Withdrawal History",
+  "withdrawal_history": "Withdrawal History",
   "filter_status": "Filter Status",
   "all": "All",
   "completed": "Completed",
@@ -702,81 +629,54 @@
   "no": "No",
   "close": "Close",
   "withdrawal_details": "Withdrawal Details",
-
-    "processing_request": "Processing Request",
+  "processing_request": "Processing Request",
   "transaction_success": "TRANSACTION SUCCESSFUL",
   "transaction_failed1": "TRANSACTION FAILED",
   "contact_support_note": "Please contact our support team for more details.",
   "thank_you": "THANK YOU",
   "okay_btn": "Okay",
-
-    "confirm_same_number_title": "Confirm Transfer",
+  "confirm_same_number_title": "Confirm Transfer",
   "confirm_same_number_msg": "Sender and receiver are the same. Do you want to continue?",
   "cancel_btn": "Cancel",
   "yes_proceed_btn": "Yes, proceed",
-
-"fund_transaction_processing1": "Transaction Processing",
-
-
-
-
-
-
-
-
+  "fund_transaction_processing1": "Transaction Processing",
   "terms_and_conditions_title": "Terms and Conditions",
   "terms_and_conditions_heading": "Terms and Conditions of Use",
   "terms_last_updated": "Last updated: July 10, 2025",
   "terms_welcome": "Welcome to MYA SWITCH, an application developed by MY AFRIQUE 2S2I SARL. By using our service, you fully accept these terms and conditions of use.",
-
   "terms_section1_title": "1. Purpose of the Application",
   "terms_section1_content": "MYA SWITCH allows users to:\n- Reload prepaid Visa and MasterCard cards;\n- Make transfers between their MYA SWITCH account and mobile accounts (Mobile Money);\n- Buy communication credits;\n- Access various digital and financial services offered by MY AFRIQUE 2S2I SARL.\n",
-
   "terms_section2_title": "2. Eligibility Conditions",
   "terms_section2_content": "• Be at least 18 years old;\n• Have a valid identification document;\n• Have an active phone number;\n• Accept these terms without reservation.\n",
-
   "terms_section3_title": "3. Account Creation",
   "terms_section3_content": "The user provides: valid first name, last name, email, phone, ID document, and secure password. They are responsible for the confidentiality of their credentials.\n",
-
   "terms_section4_title": "4. Use of Services",
   "terms_section4_content": "The user agrees to use the services legally, without fraud or impersonation. Any violation may result in account suspension.\n",
-
   "terms_section5_title": "5. Service Fees",
   "terms_section5_content": "Fees are clearly displayed before each transaction. MYA SWITCH is not responsible for delays related to partners.\n",
-
   "terms_section6_title": "6. Liability",
   "terms_section6_content": "MYA SWITCH disclaims any liability in case of input errors, device loss, or service interruption.\n",
-
   "terms_section7_title": "7. Modifications",
   "terms_section7_content": "These terms can be modified at any time. The user will be informed in the app or by email.\n",
-
   "privacy_policy_title": "Privacy Policy",
   "privacy_section1_title": "1. Data Collected",
   "privacy_section1_content": "Personal data, transaction history, and user interactions are collected.\n",
-
   "privacy_section2_title": "2. Use of Data",
   "privacy_section2_content": "Data is used to provide services, secure transactions, improve user experience, and comply with legal requirements.\n",
-
   "privacy_section3_title": "3. Data Sharing",
   "privacy_section3_content": "Data is never sold. Sharing only occurs with partners or competent authorities.\n",
-
   "privacy_section4_title": "4. Data Security",
   "privacy_section4_content": "SSL encryption, 2FA authentication, and strict security standards.\n",
-
   "privacy_section5_title": "5. Retention",
   "privacy_section5_content": "Data is retained for 5 years after account closure.\n",
-
   "privacy_section6_title": "6. Your Rights",
   "privacy_section6_content": "Access, rectification, deletion, or withdrawal of consent upon simple request to mya-switch@myafrique.org.\n",
-
   "acceptance_title": "Acceptance",
   "acceptance_content": "By checking the \"I accept the Terms and Conditions\" box, you agree to all the clauses above.\n",
-
   "contact_title": "Contact",
   "contact_content": "Email: mya-switch@myafrique.org\nPhone: +237 233 49 06 19\n",
   "transfer": "Transfer",
-
-   "welcome_title": "Welcome to MYA SWITCH 👋",
+  "welcome_title": "Welcome to MYA SWITCH 👋",
   "welcome_subtitle": "Top up, transfer and control your finances wherever you are.",
   "available_services": "Available Services",
   "mobile_money_transfer": "Mobile Money Transfer",
@@ -795,7 +695,7 @@
   "wu_banner_subtitle": "Send and receive money anywhere without moving.",
   "footer_note": "MY AFRIQUE 2S2I © 2025  ·  Security & Innovation",
   "liveness_video_verified": "Liveness video verified",
-    "turn_head_left": "Turn your head to the left",
+  "turn_head_left": "Turn your head to the left",
   "turn_head_right": "Turn your head to the right",
   "look_up": "Look up",
   "look_down": "Look down",
@@ -803,37 +703,29 @@
   "liveness_completed": "Liveness check completed",
   "record_selfie_video1": "Record a selfie video",
   "kyc_timeout_title": "Time expired",
-"kyc_timeout_message": "You did not complete the verification in time. Please try again.",
-
-
+  "kyc_timeout_message": "You did not complete the verification in time. Please try again.",
   "loading": "Loading...",
   "view_wallet": "View Wallet",
-
   "international": "International",
   "local": "Local",
   "exchange": "Exchange",
   "history": "History",
-
   "estimated_rate": "Estimated Rate",
   "view_details": "View details",
-
   "start_transfer": "Start International Transfer",
-
   "quick_send": "Quick Send",
   "recent_transfers": "Recent Transfers",
-
   "kyc_notice": "International transfers may require ID verification.",
-
   "rate_format": "1 XAF → {} USD",
   "rate_subtitle": "Fee: {}% • ETA: {}",
   "rate_fetch_failed": "Failed to fetch exchange rate",
   "rate_unavailable": "Rate unavailable",
   "retry_later": "Please try again later",
-    "select_destination_country": "Select Destination Country",
+  "select_destination_country": "Select Destination Country",
   "search_country": "Search country",
   "no_countries_found": "No countries found",
   "continue": "Continue",
-    "enter_amount_title": "Enter Amount",
+  "enter_amount_title": "Enter Amount",
   "recipient_gets": "Recipient gets",
   "rate_label": "Rate",
   "currency_updated": "Currency updated to {}",
@@ -847,9 +739,7 @@
   "verify_link_phone": "Verify and link phone",
   "phone_not_linked_use_link": "This number is not linked to your existing MYA account yet. Use the one-time phone-link option below and sign in with your email and password.",
   "verify_phone_title": "Verify {}",
-  "verify_and_sign_in": "Verify and sign in"
+  "verify_and_sign_in": "Verify and sign in",
+  "receiver_name": "Receiver name",
+  "enter_receiver_name": "Enter the receiver's full name"
 }
-
-
-
-

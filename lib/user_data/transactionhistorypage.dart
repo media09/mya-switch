@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 import 'package:async/async.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -28,6 +29,11 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
     'bank_transfers',
     'fund_transactions',
     'buy_unit',
+    'mtn_payments',
+    'orange_camtel',
+    'ORANGE',
+    'momo_camtel',
+    'failed_transactions',
   ];
 
   User? _currentUser;
@@ -120,9 +126,11 @@ Stream<List<Map<String, dynamic>>> getMergedTransactionsStream() {
     final filtered = query.isEmpty
         ? data
         : data.where((tx) {
-            final sender = (tx['sender'] ?? '').toString().toLowerCase();
-            final receiver = (tx['receiver'] ?? '').toString().toLowerCase();
-            return sender.contains(query) || receiver.contains(query);
+            final sender = (tx['sender'] ?? tx['phone'] ?? '').toString().toLowerCase();
+            final receiver = (tx['receiver'] ?? tx['bankNumber'] ?? tx['cardNumber'] ?? '').toString().toLowerCase();
+            final senderName = (tx['sender_name'] ?? tx['user_name'] ?? '').toString().toLowerCase();
+            final receiverName = (tx['receiver_name'] ?? tx['bankHolder'] ?? tx['cardHolder'] ?? '').toString().toLowerCase();
+            return sender.contains(query) || receiver.contains(query) || senderName.contains(query) || receiverName.contains(query);
           }).toList();
 
     filtered.sort((a, b) => b['_date'].compareTo(a['_date']));
@@ -246,8 +254,10 @@ hintText: 'search_hint'.tr(),
         final tx = filtered[index];
         final amount = (tx['amount'] ?? 0).toString();
         final date = DateFormat.yMMMd().add_jm().format(tx['_date']);
-        final sender = tx['sender'] ?? 'Unknown';
-        final receiver = tx['receiver'] ?? 'Unknown';
+        final senderPhone = tx['sender'] ?? tx['phone'] ?? 'Unknown';
+        final receiverPhone = tx['receiver'] ?? tx['bankNumber'] ?? tx['cardNumber'] ?? 'Unknown';
+        final sender = tx['sender_name'] ?? tx['user_name'] ?? 'Unknown';
+        final receiver = tx['receiver_name'] ?? tx['bankHolder'] ?? tx['cardHolder'] ?? 'Unknown';
         final status = tx['status'] ?? 'Unknown';
 
         return Card(
@@ -261,7 +271,7 @@ hintText: 'search_hint'.tr(),
   style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold),
 ),
 subtitle: Text(
-  '${'from'.tr()}: $sender\n${'to'.tr()}: $receiver\n${'status'.tr()}: $status\n$date',
+  '${'from'.tr()}: $sender ($senderPhone)\n${'to'.tr()}: $receiver ($receiverPhone)\n${'status'.tr()}: $status\n$date',
   style: const TextStyle(color: Colors.white70, fontSize: 13),
 ),
             trailing: const Icon(Icons.chevron_right, color: Colors.white54),
@@ -305,8 +315,8 @@ pw.Header(level: 0, child: pw.Text(tr('transaction_history'))),
                 tx['_collection'] ?? '',
                 tx['_docId'] ?? '',
                 tx['amount']?.toString() ?? '',
-                tx['sender'] ?? '',
-                tx['receiver'] ?? '',
+                tx['sender_name'] ?? tx['user_name'] ?? tx['sender'] ?? '',
+                tx['receiver_name'] ?? tx['bankHolder'] ?? tx['cardHolder'] ?? tx['receiver'] ?? '',
                 tx['status'] ?? '',
                 DateFormat.yMd().add_jm().format(tx['_date']),
                 tx['note'] ?? '',
