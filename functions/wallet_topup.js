@@ -415,5 +415,118 @@ module.exports = (admin) => {
     }
   });
 
-  return {startWalletTopUp, checkWalletTopUp, startMtnCollectionPayment, checkMtnCollectionPayment};
+
+  const completeMtnWesternUnionSend = callable(async (data, request) => {
+    const uid = requireUser(request);
+    const requestId = String(data.requestId || "");
+    const amount = Number(data.amount);
+    const details = data.details || {};
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId) ||
+        !Number.isFinite(amount) || amount < 10000 || amount > 100000000) {
+      throw new HttpsError("invalid-argument", "Invalid Western Union payment reference or amount.");
+    }
+
+    const recipient = String(details.recipientName || "").trim();
+    const country = String(details.country || "").trim();
+    const city = String(details.city || "").trim();
+    const phone = String(details.phone || "").trim();
+    if (!recipient || recipient.length > 120 || !country || country.length > 100 ||
+        !city || city.length > 100 || !phone || phone.length > 32) {
+      throw new HttpsError("invalid-argument", "Western Union recipient details are incomplete.");
+    }
+
+    const provider = await queryMtnStatus(requestId);
+    if (provider.status !== "SUCCESSFUL") {
+      throw new HttpsError("failed-precondition", "MTN has not confirmed this payment as successful.");
+    }
+
+    const userRef = db.collection("users").doc(uid);
+    const feeRef = db.collection("fees").doc(FEE_DOC_ID);
+    const transactionRef = db.collection("west_union").doc(requestId);
+    const kycQuery = db.collection("kyc_submissions").where("user_id", "==", uid)
+      .orderBy("timestamp", "desc").limit(1);
+    return db.runTransaction(async (tx) => {
+      const [existing, userSnap, feeSnap, kycSnap] = await Promise.all([
+        tx.get(transactionRef), tx.get(userRef), tx.get(feeRef), tx.get(kycQuery),
+      ]);
+      if (existing.exists) {
+        const same = existing.get("user_id") === uid &&
+          Number(existing.get("amount")) === amount &&
+          existing.get("type") === "send" &&
+          existing.get("payment_method") === "momo" &&
+          existing.get("payment_reference") === requestId &&
+          String(existing.get("recipient_name") || "") === recipient &&
+          String(existing.get("recipient_country") || "") === country &&
+          String(existing.get("recipient_city") || "") === city &&
+          String(existing.get("recipient_phone") || "") === phone;
+        if (!same) {
+          throw new HttpsError("already-exists", "This payment reference belongs to a different request.");
+        }
+        return {
+          transactionId: requestId,
+          duplicateRequest: true,
+          status: String(existing.get("status") || "pending"),
+          fee: Number(existing.get("fee") || 0),
+          total: Number(existing.get("total") || amount),
+        };
+      }
+      if (!userSnap.exists || !feeSnap.exists) {
+        throw new HttpsError("failed-precondition", "User or fee configuration is unavailable.");
+      }
+      const kycStatus = kycSnap.empty ? "" :
+        String(kycSnap.docs[0].get("kycstatus") || "").toLowerCase();
+      if (kycStatus !== "approved") {
+        throw new HttpsError("failed-precondition", "Approved KYC is required for Western Union.");
+      }
+      const feePercent = Number(feeSnap.get("western_union"));
+      if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent >= 100) {
+        throw new HttpsError("failed-precondition", "Western Union fee configuration is invalid.");
+      }
+      const fee = amount * feePercent / 100;
+      const total = amount + fee;
+      const fullName = String(userSnap.get("fullName") || "");
+      const now = admin.firestore.FieldValue.serverTimestamp();
+      tx.create(transactionRef, {
+        transactionId: requestId,
+        user_id: uid,
+        user_name: fullName,
+        sender_name: fullName,
+        sender_phone: String(userSnap.get("phone") || ""),
+        sender_email: String(userSnap.get("email") || ""),
+        recipient_name: recipient,
+        receiver_name: recipient,
+        recipient_country: country,
+        recipient_city: city,
+        recipient_phone: phone,
+        recipient_email: String(details.email || "").trim().slice(0, 254),
+        reason: String(details.reason || "").slice(0, 500),
+        relation: String(details.relation || "").slice(0, 120),
+        type: "send",
+        amount,
+        fee,
+        total,
+        currency: "XAF",
+        fee_percent: feePercent,
+        payment_method: "momo",
+        payment_status: "successful",
+        payment_reference: requestId,
+        payout_amount: amount,
+        payout_currency: "XAF",
+        status: "pending",
+        refunded: false,
+        timestamp: now,
+        created_at: now,
+        updated_at: now,
+      });
+      return {
+        transactionId: requestId,
+        duplicateRequest: false,
+        status: "pending",
+        fee,
+        total,
+      };
+    });
+  });
+
+  return {startWalletTopUp, checkWalletTopUp, startMtnCollectionPayment, checkMtnCollectionPayment, completeMtnWesternUnionSend};
 };
