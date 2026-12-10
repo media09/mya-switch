@@ -808,11 +808,136 @@ module.exports = (admin) => {
     return {success: true};
   });
 
+
+  // All wallet-funded app services use the same server-side PIN verifier and
+  // atomically debit the existing wallet while creating the existing request document.
+  const createWalletFundDebit = callable(async (data, context) => {
+    const uid = requireUser(context);
+    const operation = String(data.operation || "");
+    const requestId = String(data.requestId || "");
+    const pin = data.pin;
+    const amount = Number(data.amount);
+    const details = data.details && typeof data.details === "object" ? data.details : {};
+    if (!["prepaid_card", "bank_transfer", "western_union_send"].includes(operation)) {
+      throw new HttpsError("invalid-argument", "Unsupported wallet operation.");
+    }
+    if (!/^[A-Za-z0-9_-]{16,100}$/.test(requestId) || !validatePin(pin) ||
+        !Number.isFinite(amount) || amount <= 0 || amount > 100000000 ||
+        (operation === "western_union_send" && amount < 10000)) {
+      throw new HttpsError("invalid-argument", "Transaction reference, PIN or amount is invalid.");
+    }
+    await verifyPinAndUpdateAttempts(uid, pin);
+
+    const userRef = db.collection("users").doc(uid);
+    const feeRef = db.collection("fees").doc(FEE_DOC_ID);
+    const collectionName = operation === "western_union_send" ? "west_union" : "mtn_payments";
+    const transactionRef = db.collection(collectionName).doc(requestId);
+    return db.runTransaction(async (tx) => {
+      const [existing, userSnap, feeSnap, kycSnap] = await Promise.all([
+        tx.get(transactionRef), tx.get(userRef), tx.get(feeRef),
+        tx.get(db.collection("kyc_submissions").where("user_id", "==", uid)
+          .orderBy("timestamp", "desc").limit(1)),
+      ]);
+      if (existing.exists) {
+        if (existing.get("user_id") !== uid) {
+          throw new HttpsError("already-exists", "Transaction reference is already in use.");
+        }
+        return {transactionId: requestId, duplicateRequest: true,
+          status: String(existing.get("status") || "pending")};
+      }
+      if (!userSnap.exists || !feeSnap.exists) {
+        throw new HttpsError("failed-precondition", "Wallet or fee configuration is unavailable.");
+      }
+      const kyc = kycSnap.empty ? "" : String(kycSnap.docs[0].get("kycstatus") || "").toLowerCase();
+      if (kyc !== "approved") {
+        throw new HttpsError("failed-precondition", "Approved KYC is required.");
+      }
+      const fixedFee = Number(feeSnap.get("fixed") || 0);
+      const percentage = Number(operation === "western_union_send" ?
+        feeSnap.get("western_union") : feeSnap.get("access_uba"));
+      if (!Number.isFinite(fixedFee) || fixedFee < 0 ||
+          !Number.isFinite(percentage) || percentage < 0 || percentage >= 100) {
+        throw new HttpsError("failed-precondition", "Fee configuration is invalid.");
+      }
+      const fee = operation === "western_union_send" ?
+        amount * percentage / 100 : fixedFee + amount * percentage / 100;
+      const total = amount + fee;
+      const balance = Number(userSnap.get("account_balance") || 0);
+      if (!Number.isFinite(balance) || balance < total) {
+        throw new HttpsError("failed-precondition", "Insufficient wallet balance.");
+      }
+      const fullName = String(userSnap.get("fullName") || "");
+      const now = admin.firestore.FieldValue.serverTimestamp();
+      let record;
+      if (operation === "prepaid_card") {
+        const card = String(details.card || "");
+        const cardNumber = String(details.cardNumber || "").replace(/\\s/g, "");
+        const holder = String(details.cardHolder || "");
+        if (!["Access Prepaid Mastercard", "UBA Prepaid VISA Card"].includes(card) ||
+            !/^\\d{12,19}$/.test(cardNumber) || !holder || holder.length > 120) {
+          throw new HttpsError("invalid-argument", "Prepaid card details are invalid.");
+        }
+        record = {
+          transactionId: requestId, user_id: uid, userEmail: String(userSnap.get("email") || ""),
+          fullName, card, cardNumber, holder, amount, fixed_fee: fixedFee,
+          percentage_fee: percentage, fee, total,
+          note: String(details.note || "").slice(0, 500),
+          status: "pending", payment_method: "fund_account",
+          timestamp: now, wallet_debited: true, refunded: false,
+        };
+      } else if (operation === "bank_transfer") {
+        const bank = String(details.bank || "");
+        const bankNumber = String(details.bankNumber || "").trim();
+        const holder = String(details.bankHolder || "").trim();
+        const phone = String(details.phone || "").trim();
+        if (!["ACCESS BANK", "UBA BANK"].includes(bank) || !bankNumber ||
+            bankNumber.length > 40 || !holder || holder.length > 120 ||
+            !/^\\+?[0-9]{8,16}$/.test(phone)) {
+          throw new HttpsError("invalid-argument", "Bank transfer details are invalid.");
+        }
+        record = {
+          transactionId: requestId, user_id: uid, userEmail: String(userSnap.get("email") || ""),
+          fullName, bank, bankNumber, bankHolder: holder, phone, amount,
+          fixed_fee: fixedFee, percentage_fee: percentage, fee, total,
+          note: String(details.note || "").slice(0, 500),
+          status: "successful", payment_method: "fund_account",
+          timestamp: now, wallet_debited: true, refunded: false,
+        };
+      } else {
+        const recipient = String(details.recipientName || "").trim();
+        const country = String(details.country || "").trim();
+        const city = String(details.city || "").trim();
+        const phone = String(details.phone || "").trim();
+        if (!recipient || recipient.length > 120 || !country || country.length > 100 ||
+            !city || city.length > 100 || !phone || phone.length > 32) {
+          throw new HttpsError("invalid-argument", "Western Union recipient details are incomplete.");
+        }
+        record = {
+          transactionId: requestId, user_id: uid, user_name: fullName,
+          sender_name: fullName, recipient_name: recipient, receiver_name: recipient,
+          recipient_country: country, recipient_city: city, recipient_phone: phone,
+          recipient_email: String(details.email || "").slice(0, 254),
+          reason: String(details.reason || ""), relation: String(details.relation || ""),
+          amount, fee, total, currency: "XAF", fee_percent: percentage,
+          payment_method: "fund_account", payment_status: "debited_from_wallet",
+          payment_reference: requestId, payout_amount: amount, payout_currency: "XAF",
+          type: "send", status: "pending", timestamp: now, created_at: now,
+          updated_at: now, wallet_debited: true, refunded: false,
+        };
+      }
+      tx.create(transactionRef, record);
+      tx.update(userRef, {account_balance: balance - total});
+      return {transactionId: requestId, duplicateRequest: false, status: record.status,
+        amount, fee, total};
+    });
+  });
+
   return {
     migrateLegacyWithdrawalPin,
     getWithdrawalPinStatus,
     setWithdrawalPin,
     createWithdrawal,
+    createWalletFundDebit,
     createVertoTransfer,
     listAdminFinancialQueue,
     adminUpdateVertoTransfer,
