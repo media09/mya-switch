@@ -77,7 +77,7 @@ The following still require an exact field-level review before restrictive rules
 - Owner/admin read requirements for transaction history, payout queues, and profile screens.
 - The legacy transfer screens that are no longer linked from the current navigation but remain in the source.
 
-The current source also contains legacy MTN API credentials in older Flutter screens. These credentials have been exposed in Git history and must be revoked/rotated in the provider dashboard; removing them from the latest source alone does not invalidate them. The active wallet top-up function already uses server-side Secret Manager parameters.
+Hardcoded MTN credentials have been removed from the active Western Union payment screen and the two unlinked legacy screens where they remained. Those legacy screens remain outside the current navigation and must not be re-enabled until their provider calls are migrated to server-side functions. Because the old credentials were exposed in Git history, they must still be revoked/rotated in the provider dashboard; removing them from the latest source does not invalidate historical copies. Active MTN operations use server-side Secret Manager parameters.
 
 ## Collections and compatibility
 
