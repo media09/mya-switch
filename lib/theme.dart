@@ -17,7 +17,7 @@ class AppThemeController extends ChangeNotifier {
   static final AppThemeController instance = AppThemeController._();
 
   static const String _preferenceKey = 'mya_switch_theme_mode';
-  ThemeMode _themeMode = ThemeMode.system;
+  ThemeMode _themeMode = ThemeMode.dark;
 
   ThemeMode get themeMode => _themeMode;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
@@ -33,7 +33,7 @@ class AppThemeController extends ChangeNotifier {
         _themeMode = ThemeMode.dark;
         break;
       default:
-        _themeMode = ThemeMode.system;
+        _themeMode = ThemeMode.dark;
     }
     notifyListeners();
   }
