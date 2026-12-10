@@ -6,7 +6,7 @@ const mtnApiUser = defineSecret("MTN_MOMO_API_USER");
 const mtnApiKey = defineSecret("MTN_MOMO_API_KEY");
 const mtnSubscriptionKey = defineSecret("MTN_MOMO_SUBSCRIPTION_KEY");
 const FEE_DOC_ID = "FiUJtTbIkhH9GFbMdssD";
-const MTN_BASE_URL = "https://proxy.momoapi.mtn.com";
+const MTN_BASE_URL = process.env.MTN_BASE_URL || "https://proxy.momoapi.mtn.com";
 const TARGET_ENVIRONMENT = "mtncameroon";
 
 module.exports = (admin) => {
