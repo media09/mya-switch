@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
@@ -146,87 +147,63 @@ Future<String?> _getUserFullName() async {
 }
 
 
+Future<String?> _askWalletPin() async {
+  final controller = TextEditingController();
+  final pin = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Confirm wallet debit'),
+      content: TextField(controller: controller, keyboardType: TextInputType.number,
+        obscureText: true, maxLength: 4,
+        decoration: const InputDecoration(labelText: '4-digit PIN')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Confirm')),
+      ],
+    ),
+  );
+  controller.dispose();
+  return pin;
+}
+
 Future<void> _processFundTransfer(double amount) async {
   final uuid = const Uuid().v4();
-  final fee = amount * (westernUnionPercentFee / 100);
-  final total = amount + fee;
-  final userName = await _getUserFullName();
-  final profile = user == null ? <String, dynamic>{} :
-      (await FirebaseFirestore.instance.collection('users').doc(user!.uid).get()).data() ?? <String, dynamic>{};
-
-  final transactionData = {
-    'transactionId': uuid,
-    'user_id': user!.uid,
-    'user_name': userName ?? '',
-    'sender_name': userName ?? '',
-    'sender_phone': profile['phone']?.toString() ?? '',
-    'sender_email': user?.email ?? '',
-    'recipient_name': nameController.text.trim(),
-    'receiver_name': nameController.text.trim(),
-    'recipient_country': countryController.text,
-    'recipient_city': cityController.text,
-    'recipient_phone': phoneController.text,
-    'recipient_email': emailController.text,
-    'reason': selectedReason,
-    'relation': selectedRelation,
-    'type': 'send',
-    'amount': amount,
-    'fee': fee,
-    'total': total,
-    'currency': 'XAF',
-    'fee_percent': westernUnionPercentFee,
-    'payment_method': 'fund_account',
-    'payment_status': 'debited_from_wallet',
-    'payment_reference': uuid,
-    'payout_amount': amount,
-    'payout_currency': 'XAF',
-    'timestamp': FieldValue.serverTimestamp(),
-    'created_at': FieldValue.serverTimestamp(),
-    'updated_at': FieldValue.serverTimestamp(),
-    'status': 'pending',
-  };
-
+  final pin = await _askWalletPin();
+  if (pin == null) {
+    if (mounted) setState(() => _isSubmitting = false);
+    return;
+  }
   try {
     _showLoading('fund_transaction_processing');
-
-    await FirebaseFirestore.instance.runTransaction((tx) async {
-      final doc = await tx.get(FirebaseFirestore.instance.collection('users').doc(user!.uid));
-      final currentBalance = (doc['account_balance'] ?? 0).toDouble();
-      if (total > currentBalance) throw Exception('Insufficient funds');
-      tx.update(doc.reference, {'account_balance': currentBalance - total});
-      tx.set(FirebaseFirestore.instance.collection('west_union').doc(uuid), transactionData);
+    await FirebaseFunctions.instance.httpsCallable('createWalletFundDebit').call({
+      'operation': 'western_union_send',
+      'requestId': uuid,
+      'pin': pin,
+      'amount': amount,
+      'details': {
+        'recipientName': nameController.text.trim(),
+        'country': countryController.text.trim(),
+        'city': cityController.text.trim(),
+        'phone': phoneController.text.trim(),
+        'email': emailController.text.trim(),
+        'reason': selectedReason ?? '',
+        'relation': selectedRelation ?? '',
+      },
     });
-
-      // === SEND EMAIL HERE ===
-try {
-  final emailHtml = westernUnionSendEmailTemplate(
-    userName: userName ?? 'User',
-    transactionData: transactionData,
-  );
-
-  await FirebaseFirestore.instance.collection('mail').add({
-    'to': user?.email,
-    'message': {
-      'subject': 'Western Union Send - Transaction Submitted',
-      'html': emailHtml,
-    },
-  });
-} catch (e, stack) {
-  print('❌ Error sending email: $e');
-  print(stack);
-}
 
     if (!mounted) return;
     Navigator.pop(context);
     Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WaitingPage()));
+  } on FirebaseFunctionsException catch (e) {
+    if (mounted) Navigator.pop(context);
+    if (mounted) _showError(e.message ?? 'Transaction could not be submitted.');
   } catch (e) {
-    Navigator.pop(context);
-    _showError(e.toString());
+    if (mounted) Navigator.pop(context);
+    if (mounted) _showError(e.toString());
   } finally {
-    setState(() {
-      _isSubmitting = false;
-    });
+    if (mounted) setState(() => _isSubmitting = false);
   }
+
 }
 
 
