@@ -1,4 +1,4 @@
-const functions = require("firebase-functions");
+const {onDocumentWritten} = require("firebase-functions/v2/firestore");
 const crypto = require("crypto");
 
 const escapeHtml = (value) => String(value ?? "")
@@ -13,16 +13,19 @@ const normalizeStatus = (value) => String(value ?? "").trim().toLowerCase();
 module.exports = (admin) => {
   const db = admin.firestore();
 
-  // One Firestore trigger handles submission receipts and final KYC decisions.
+  // One Gen 2 Firestore trigger handles submission receipts and final KYC decisions.
+  // Keep this function on Gen 2: the existing deployed notify_kyc is already Gen 2.
   // Deterministic mail document IDs make delivery idempotent if Firebase retries
   // the same Firestore event. The existing "mail" collection/extension is reused.
-  const notifyKyc = functions.firestore
-    .document("kyc_submissions/{submissionId}")
-    .onWrite(async (change, context) => {
-      if (!change.after.exists) return null;
+  const notifyKyc = onDocumentWritten(
+    "kyc_submissions/{submissionId}",
+    async (event) => {
+      const beforeSnapshot = event.data?.before;
+      const afterSnapshot = event.data?.after;
+      if (!afterSnapshot?.exists) return null;
 
-      const after = change.after.data() || {};
-      const before = change.before.exists ? change.before.data() || {} : null;
+      const after = afterSnapshot.data() || {};
+      const before = beforeSnapshot?.exists ? beforeSnapshot.data() || {} : null;
       const status = normalizeStatus(after.kycstatus);
 
       let eventType;
@@ -95,7 +98,7 @@ module.exports = (admin) => {
       // duplicate emails without adding fields or collections to the app data.
       const idempotencyKey = crypto
         .createHash("sha256")
-        .update(`${context.params.submissionId}:${eventType}`)
+        .update(`${event.params.submissionId}:${eventType}`)
         .digest("hex");
       const mailRef = db.collection("mail").doc(`kyc_${idempotencyKey}`);
 
@@ -104,18 +107,18 @@ module.exports = (admin) => {
           to: [email],
           message: {
             subject: message.subject,
-            text: `Hello ${name},\n\n${message.body}\n\nMYA Switch`,
+            text: `Hello ${name},\\n\\n${message.body}\\n\\nMYA Switch`,
             html: `<p>Hello <strong>${escapeHtml(name)}</strong>,</p><h2>${message.title}</h2><p>${message.body}</p><p>MYA Switch</p>`,
           },
         });
         console.info("KYC email queued.", {
-          submissionId: context.params.submissionId,
+          submissionId: event.params.submissionId,
           eventType,
         });
       } catch (error) {
         if (error.code === 6 || error.code === "already-exists") {
           console.info("Duplicate KYC notification ignored.", {
-            submissionId: context.params.submissionId,
+            submissionId: event.params.submissionId,
             eventType,
           });
           return null;
@@ -124,7 +127,8 @@ module.exports = (admin) => {
       }
 
       return null;
-    });
+    }
+  );
 
   return {notify_kyc: notifyKyc};
 };
