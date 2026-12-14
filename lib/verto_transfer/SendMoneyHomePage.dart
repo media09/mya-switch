@@ -1,6 +1,8 @@
 // SendMoneyHomePage.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:mya_switch/screens/local_transfer_screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -259,7 +261,12 @@ Future<void> _loadRecentRecipients() async {
         actions: [
           IconButton(
             icon: const Icon(Icons.help_outline, color: Colors.white),
-            onPressed: () {},
+            onPressed: () async {
+              final uri = Uri.parse('https://wa.me/237695027805');
+              if (await canLaunchUrl(uri)) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              }
+            },
           ),
         ],
       ),
@@ -364,12 +371,22 @@ Future<void> _loadRecentRecipients() async {
                     _quickActionButton(
                       icon: Icons.money,
                       label: 'local'.tr(),
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const LocalTransferScreen()),
+                        );
+                      },
                     ),
                     _quickActionButton(
                       icon: Icons.swap_horiz,
                       label: 'exchange'.tr(),
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const SelectCountryPage()),
+                        );
+                      },
                     ),
                     _quickActionButton(
                       icon: Icons.history,

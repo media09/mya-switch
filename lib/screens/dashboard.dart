@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'legal_information_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mya_switch/user_data/transactionhistorypage.dart';
 import 'mtn_to_prepaid.dart';
+import 'local_transfer_screen.dart';
+import 'bank_transfer_screen.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:mya_switch/wu_trans/my_transactions_page.dart';
 import 'westernunionsendpage.dart';
@@ -102,7 +106,7 @@ Future<void> _checkAuthAndFetchData() async {
                   children:  [
                     WelcomeHeader(),
                     SizedBox(height: 18),
-                    QuickActionsRow(),
+                    QuickActionsRow(onRecharge: () => widget.onTabChange(2)),
                     SizedBox(height: 22),
                     SectionHeader(text: tr('available_services')),
                     SizedBox(height: 12),
@@ -111,7 +115,7 @@ Future<void> _checkAuthAndFetchData() async {
                     ServicesSectionWrapper(),
 
                     SizedBox(height: 20),
-                    BottomPromoBanner(),
+                    BottomPromoBanner(onTap: _showWesternUnionOptions),
                     SizedBox(height: 26),
                     FooterNote(),
                     SizedBox(height: 24),
@@ -309,19 +313,28 @@ class TopBar extends StatelessWidget {
 
           const Spacer(),
 
-          // Chat / support icon _ServiceCardData
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Theme.of(context).dividerColor),
-            ),
-            child: const Icon(
-              Icons.chat_bubble_outline,
-              color: AppColors.orange,
-              size: 20,
+          // Open the same official support channel as the floating WhatsApp button.
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () async {
+              final uri = Uri.parse('https://wa.me/237695027805');
+              if (await canLaunchUrl(uri)) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              }
+            },
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Theme.of(context).dividerColor),
+              ),
+              child: const Icon(
+                Icons.chat_bubble_outline,
+                color: AppColors.orange,
+                size: 20,
+              ),
             ),
           ),
         ],
@@ -363,7 +376,9 @@ class WelcomeHeader extends StatelessWidget {
 }
 
 class QuickActionsRow extends StatelessWidget {
-  const QuickActionsRow({super.key});
+  final VoidCallback onRecharge;
+
+  const QuickActionsRow({super.key, required this.onRecharge});
 
   @override
   Widget build(BuildContext context) {
@@ -383,13 +398,8 @@ class QuickActionsRow extends StatelessWidget {
 ),
         _QuickAction(
           icon: Icons.phone_android,
-          label: 'Recharge', 
-          onTap: () {
-          /*  Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const MtnToPrepaidCardPage()),
-            ); */
-          },
+          label: 'Recharge',
+          onTap: onRecharge,
         ),
         _QuickAction(
           icon: Icons.credit_card,
@@ -598,7 +608,10 @@ _ServiceCardData(
   onTap: () {
     switch (item.id) {
       case 'mobile_money':
-        // Navigator.push(context, MaterialPageRoute(builder: (_) => const LocalTransferScreen()));
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const LocalTransferScreen()),
+        );
         break;
 
       case 'card_recharge':
@@ -607,20 +620,31 @@ _ServiceCardData(
         break;
 
       case 'bank_transfer':
-        // Navigator.push(context, MaterialPageRoute(builder: (_) => const BankTransferPage()));
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const BankTransferPage()),
+        );
         break;
 
       case 'western_union':
-      //  final dashboardState = context.findAncestorStateOfType<_DashboardPageState>();
-       // dashboardState?._showWesternUnionOptions();
+        final dashboardState = context.findAncestorStateOfType<_DashboardPageState>();
+        dashboardState?._showWesternUnionOptions();
         break;
 
       case 'support':
-        // support logic here
+        launchUrl(
+          Uri.parse('https://wa.me/237695027805'),
+          mode: LaunchMode.externalApplication,
+        );
         break;
 
       case 'gdpr_security':
-        // RGPD logic here
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const LegalInformationPage(showPrivacy: true),
+          ),
+        );
         break;
     }
   },
@@ -701,11 +725,16 @@ class _ServiceCardData {
 }
 
 class BottomPromoBanner extends StatelessWidget {
-  const BottomPromoBanner({super.key});
+  final VoidCallback onTap;
+
+  const BottomPromoBanner({super.key, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
       decoration: BoxDecoration(
@@ -751,6 +780,7 @@ Text(
             size: 18,
           ),
         ],
+      ),
       ),
     );
   }
