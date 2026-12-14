@@ -313,10 +313,10 @@ Future<void> _initiatePayment() async {
             TextField(
               controller: _amountController,
               keyboardType: TextInputType.number,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: Theme.of(context).colorScheme.onSurface),
               decoration: InputDecoration(
                 hintText: 'amount_hint'.tr(),
-                hintStyle: const TextStyle(color: Colors.white54),
+                hintStyle: const TextStyle(color: Theme.of(context).colorScheme.onSurface54),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               ),
@@ -328,15 +328,15 @@ Future<void> _initiatePayment() async {
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
       Text('fee_label'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7))),
-      Text('${calculatedFee.toStringAsFixed(0)} XAF', style: TextStyle(color: Colors.white)),
+      Text('${calculatedFee.toStringAsFixed(0)} XAF', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
     ],
   ),
   const SizedBox(height: 6),
   Row(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
-      Text('total_label'.tr(), style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-      Text('${totalWithFee.toStringAsFixed(0)} XAF', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+      Text('total_label'.tr(), style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface)),
+      Text('${totalWithFee.toStringAsFixed(0)} XAF', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface)),
     ],
   ),
 ],
