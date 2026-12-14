@@ -214,101 +214,16 @@ bool _validateFields() {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _sectionTitle(tr('payment_method')),
-
-
-Container(
-  height: 50,
-  decoration: BoxDecoration(
-    borderRadius: BorderRadius.circular(12),
-    color: Colors.grey[900],
-    border: Border.all(color: Colors.orange, width: 1.5),
-  ),
-  child: Row(
-    children: [
-      Expanded(
-        child: GestureDetector(
-          onTap: () => setState(() => useMoMoNumber = true),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color: useMoMoNumber ? Colors.orange : Colors.transparent,
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              tr('use_momo_orange_number'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: useMoMoNumber ? Colors.black : Colors.white,
-                fontWeight: FontWeight.bold,
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(children: [
+                  Icon(Icons.account_balance_wallet, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 12),
+                  const Expanded(child: Text('Payment source: MYA wallet only. MTN and Orange APIs are not used for bank transfers.')),
+                ]),
               ),
             ),
-          ),
-        ),
-      ),
-      Expanded(
-        child: GestureDetector(
-          onTap: () => setState(() => useMoMoNumber = false),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color: !useMoMoNumber ? Colors.orange : Colors.transparent,
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              tr('use_fund_account'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: !useMoMoNumber ? Colors.black : Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ),
-      ),
-    ],
-  ),
-),
-
-
-            if (useMoMoNumber) ...[
-              _sectionTitle(tr('sender_phone_title')),
-              _buildInput(
-                phoneController,
-                tr('phone_number'),
-                keyboard: TextInputType.phone,
-                suffixIcon: carrierLogo != null
-                    ? Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Image.asset(carrierLogo!, width: 24, height: 24),
-                      )
-                    : null,
-              ),
-            ] else ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: StreamBuilder<DocumentSnapshot>(
-                  stream: FirebaseFirestore.instance
-                      .collection('users')
-                      .doc(user!.uid)
-                      .snapshots(),
-                  builder: (context, snapshot) {
-                    double balance = 0;
-                    if (snapshot.hasData && snapshot.data!.exists) {
-                      final data = snapshot.data!.data() as Map<String, dynamic>;
-                      balance = (data['account_balance'] ?? 0).toDouble();
-currentBalance = balance;
-                    }
-                    return Text(
-                      '${tr('available_balance')}: ${balance.toStringAsFixed(0)} XAF',
-                      style: const TextStyle(color: Colors.white, fontSize: 16),
-                    );
-                  },
-                ),
-              ),
-            ],
             _sectionTitle(tr('choose_bank')),
             _buildDropdown(bankTypes, selectedbank, (val) => setState(() => selectedbank = val)),
             _buildInput(
