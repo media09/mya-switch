@@ -22,6 +22,9 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
   String digits(String value) { var v = value.replaceAll(RegExp(r'\\D'), ''); if (v.startsWith('237')) v = v.substring(3); return v; }
 
   @override
+  void initState() { super.initState(); amount.addListener(() => setState(() {})); }
+
+  @override
   void dispose() { phone.dispose(); amount.dispose(); super.dispose(); }
 
   Future<String?> askPin() async {
