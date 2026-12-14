@@ -166,6 +166,10 @@ bool _validateFields() {
     _showSnackBar(tr('bankholder_name_required'));
     return false;
   }
+  if (phone.isEmpty) {
+    _showSnackBar(tr('phone_required'));
+    return false;
+  }
   if (amountText.isEmpty || double.tryParse(amountText) == null || double.parse(amountText) <= 0) {
     _showSnackBar(tr('enter_valid_amount'));
     return false;
@@ -237,6 +241,7 @@ bool _validateFields() {
               ],
             ),
             _buildInput(nameController, tr('bankholder_name')),
+            _buildInput(phoneController, tr('phone_number'), keyboard: TextInputType.phone),
 Column(
   crossAxisAlignment: CrossAxisAlignment.start,
   children: [
