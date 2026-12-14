@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mya_switch/user_data/transactionhistorypage.dart';
 import 'mtn_to_prepaid.dart';
+import 'local_transfer_screen.dart';
+import 'bank_transfer_screen.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:mya_switch/wu_trans/my_transactions_page.dart';
 import 'westernunionsendpage.dart';
@@ -598,7 +600,10 @@ _ServiceCardData(
   onTap: () {
     switch (item.id) {
       case 'mobile_money':
-        // Navigator.push(context, MaterialPageRoute(builder: (_) => const LocalTransferScreen()));
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const LocalTransferScreen()),
+        );
         break;
 
       case 'card_recharge':
@@ -607,12 +612,15 @@ _ServiceCardData(
         break;
 
       case 'bank_transfer':
-        // Navigator.push(context, MaterialPageRoute(builder: (_) => const BankTransferPage()));
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const BankTransferPage()),
+        );
         break;
 
       case 'western_union':
-      //  final dashboardState = context.findAncestorStateOfType<_DashboardPageState>();
-       // dashboardState?._showWesternUnionOptions();
+        final dashboardState = context.findAncestorStateOfType<_DashboardPageState>();
+        dashboardState?._showWesternUnionOptions();
         break;
 
       case 'support':
