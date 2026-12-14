@@ -359,8 +359,10 @@ module.exports = (admin) => {
       throw new HttpsError("invalid-argument", "Invalid MTN payment reference or amount.");
     }
     const service = String(data.service || "");
-    if (!["western_union_send", "bank_transfer", "mtn_bank_transfer", "local_transfer"].includes(service)) {
-      throw new HttpsError("invalid-argument", "Unsupported MTN service payment.");
+    // Direct provider collection is disabled for app services. MTN collection
+    // credentials are reserved exclusively for startWalletTopUp.
+    if (service !== "wallet_topup_disabled_legacy") {
+      throw new HttpsError("failed-precondition", "MTN/Orange collection is available only for MYA wallet top-ups.");
     }
 
     if (service === "western_union_send") {
@@ -467,8 +469,8 @@ module.exports = (admin) => {
     const requestId = String(data.requestId || "");
     const amount = Number(data.amount);
     const details = data.details || {};
-    if (String(data.service || "") !== "western_union_send") {
-      throw new HttpsError("invalid-argument", "Unsupported Western Union payment.");
+    if (String(data.service || "") !== "wallet_funded_western_union_disabled_legacy") {
+      throw new HttpsError("failed-precondition", "Provider collection is disabled for service payments. Use the MYA wallet.");
     }
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId) ||
         !Number.isFinite(amount) || amount < 10000 || amount > 100000000) {
