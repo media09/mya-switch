@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'legal_information_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mya_switch/user_data/transactionhistorypage.dart';
@@ -113,7 +115,7 @@ Future<void> _checkAuthAndFetchData() async {
                     ServicesSectionWrapper(),
 
                     SizedBox(height: 20),
-                    BottomPromoBanner(),
+                    BottomPromoBanner(onTap: _showWesternUnionOptions),
                     SizedBox(height: 26),
                     FooterNote(),
                     SizedBox(height: 24),
@@ -311,19 +313,28 @@ class TopBar extends StatelessWidget {
 
           const Spacer(),
 
-          // Chat / support icon _ServiceCardData
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Theme.of(context).dividerColor),
-            ),
-            child: const Icon(
-              Icons.chat_bubble_outline,
-              color: AppColors.orange,
-              size: 20,
+          // Open the same official support channel as the floating WhatsApp button.
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () async {
+              final uri = Uri.parse('https://wa.me/237695027805');
+              if (await canLaunchUrl(uri)) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              }
+            },
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Theme.of(context).dividerColor),
+              ),
+              child: const Icon(
+                Icons.chat_bubble_outline,
+                color: AppColors.orange,
+                size: 20,
+              ),
             ),
           ),
         ],
@@ -621,11 +632,19 @@ _ServiceCardData(
         break;
 
       case 'support':
-        // support logic here
+        launchUrl(
+          Uri.parse('https://wa.me/237695027805'),
+          mode: LaunchMode.externalApplication,
+        );
         break;
 
       case 'gdpr_security':
-        // RGPD logic here
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const LegalInformationPage(showPrivacy: true),
+          ),
+        );
         break;
     }
   },
@@ -706,11 +725,16 @@ class _ServiceCardData {
 }
 
 class BottomPromoBanner extends StatelessWidget {
-  const BottomPromoBanner({super.key});
+  final VoidCallback onTap;
+
+  const BottomPromoBanner({super.key, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
       decoration: BoxDecoration(
@@ -756,6 +780,7 @@ Text(
             size: 18,
           ),
         ],
+      ),
       ),
     );
   }
