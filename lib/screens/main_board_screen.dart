@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'login.dart';
 import 'mtn_to_prepaid.dart';
+import 'airtime_purchase_page.dart';
 import 'westernunionsendpage.dart';
 import 'westernunionreceivepage.dart';
 import 'withdrawpage.dart';
@@ -704,6 +705,13 @@ Text('prepaid_funds'.tr(), style: const TextStyle(color: Colors.black)),
   ),
 ),
 */
+                 _buildActionButton(
+  Icons.phone_android,
+  'Buy airtime',
+  Colors.white,
+  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AirtimePurchasePage())),
+),
+
                  _buildActionButton(
   null, // no IconData needed Widget _buildActionButton
   'send_money_prepaid'.tr(),
