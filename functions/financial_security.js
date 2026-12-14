@@ -894,10 +894,10 @@ module.exports = (admin) => {
     const pin = data.pin;
     const amount = Number(data.amount);
     const details = data.details && typeof data.details === "object" ? data.details : {};
-    if (!["prepaid_card", "bank_transfer", "western_union_send"].includes(operation)) {
+    if (!["prepaid_card", "bank_transfer", "western_union_send", "local_transfer", "airtime"].includes(operation)) {
       throw new HttpsError("invalid-argument", "Unsupported wallet operation.");
     }
-    const minimumAmount = operation === "prepaid_card" ? 5000 : 10000;
+    const minimumAmount = ({prepaid_card: 5000, bank_transfer: 10000, western_union_send: 10000, local_transfer: 100, airtime: 50})[operation];
     if (!/^[A-Za-z0-9_-]{16,100}$/.test(requestId) || !validatePin(pin) ||
         !Number.isSafeInteger(amount) || amount < minimumAmount || amount > 100000000) {
       throw new HttpsError("invalid-argument", "Transaction reference, PIN or amount is invalid.");
@@ -923,6 +923,14 @@ module.exports = (admin) => {
             String(existing.get("recipient_country") || "") === String(details.country || "").trim() &&
             String(existing.get("recipient_city") || "") === String(details.city || "").trim() &&
             String(existing.get("recipient_phone") || "") === String(details.phone || "").trim() :
+          operation === "local_transfer" ?
+            existing.get("service_type") === "local_transfer" &&
+              String(existing.get("receiver_phone") || "") === String(details.receiverPhone || "").trim() &&
+              String(existing.get("receiver_name") || "") === String(details.receiverName || "").trim() :
+          operation === "airtime" ?
+            existing.get("service_type") === "airtime" &&
+              String(existing.get("receiver_phone") || "") === String(details.phone || "").trim() &&
+              String(existing.get("carrier") || "") === String(details.carrier || "").toUpperCase() :
           existing.get("payment_method") === "fund_account" &&
             (operation === "prepaid_card" ?
               existing.get("card") === String(details.card || "") &&
@@ -943,9 +951,11 @@ module.exports = (admin) => {
       if (requiresKyc && kyc !== "approved") {
         throw new HttpsError("failed-precondition", "Approved KYC is required for this amount or service.");
       }
-      const fixedFee = Number(feeSnap.get("fixed") || 0);
-      const percentage = Number(operation === "western_union_send" ?
-        feeSnap.get("western_union") : feeSnap.get("access_uba"));
+      const fixedFee = ["local_transfer", "airtime"].includes(operation) ? 0 : Number(feeSnap.get("fixed") || 0);
+      const percentage = operation === "western_union_send" ?
+        Number(feeSnap.get("western_union")) :
+        operation === "local_transfer" ? Number(feeSnap.get("momo_om")) :
+        operation === "airtime" ? 0 : Number(feeSnap.get("access_uba"));
       if (!Number.isFinite(fixedFee) || fixedFee < 0 ||
           !Number.isFinite(percentage) || percentage < 0 || percentage >= 100) {
         throw new HttpsError("failed-precondition", "Fee configuration is invalid.");
@@ -960,7 +970,28 @@ module.exports = (admin) => {
       const fullName = String(userSnap.get("fullName") || "");
       const now = FieldValue.serverTimestamp();
       let record;
-      if (operation === "prepaid_card") {
+      if (operation === "local_transfer" || operation === "airtime") {
+        const isAirtime = operation === "airtime";
+        const receiverPhone = String(isAirtime ? details.phone : details.receiverPhone || "").replace(/[^0-9+]/g, "");
+        const receiverName = String(details.receiverName || "").trim();
+        const carrier = String(details.carrier || "").toUpperCase();
+        if (!/^\+?237[0-9]{9}$/.test(receiverPhone) ||
+            !["MTN", "ORANGE"].includes(carrier) ||
+            (!isAirtime && (!receiverName || receiverName.length > 120))) {
+          throw new HttpsError("invalid-argument", "Recipient phone, carrier or name is invalid.");
+        }
+        record = {
+          transactionId: requestId, user_id: uid,
+          userEmail: String(userSnap.get("email") || ""), fullName,
+          service_type: operation, type: operation,
+          receiver_phone: receiverPhone, receiver_name: receiverName,
+          carrier, amount, fixed_fee: fixedFee, percentage_fee: percentage,
+          fee, total, note: String(details.note || "").slice(0, 500),
+          status: "pending", payment_method: "wallet",
+          wallet_debited: true, refunded: false,
+          timestamp: now, created_at: now, updated_at: now,
+        };
+      } else if (operation === "prepaid_card") {
         const card = String(details.card || "");
         const cardNumber = String(details.cardNumber || "").replace(/\s/g, "");
         const holder = String(details.cardHolder || "");
