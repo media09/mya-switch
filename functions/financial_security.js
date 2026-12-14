@@ -671,7 +671,7 @@ module.exports = (admin) => {
       // A deterministic lock document makes the MTCN globally unique even when
       // two different receive requests are approved concurrently.
       const mtcnKey = crypto.createHash("sha256").update(mtcn).digest("hex");
-      const mtcnRef = db.collection("western_union_mtcns").doc(mtcnKey);
+      const mtcnRef = db.collection("withdrawal_payout_references").doc("wu-mtcn-" + mtcnKey);
       const mtcnLock = await tx.get(mtcnRef);
       if (mtcnLock.exists && mtcnLock.get("transaction_id") !== transactionId) {
         throw new HttpsError("already-exists", "This MTCN has already been credited or reserved.");
