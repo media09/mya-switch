@@ -213,6 +213,8 @@ Future<void> _processFundTransfer(double amount) async {
 }
 
 
+void _showError(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), backgroundColor: Colors.red));
+
 void _showLoading([String message = 'transaction_processing']) {
   showDialog(
     context: context,
