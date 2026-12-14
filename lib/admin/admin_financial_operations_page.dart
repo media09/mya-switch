@@ -229,6 +229,8 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${tx['service_type']} · ${tx['id']}', style: const TextStyle(fontWeight: FontWeight.bold)),
         Text('Network: ${tx['carrier'] ?? '-'} · Recipient: ${tx['receiver_name'] ?? '-'}'),
+        if (tx['bank'] != null && tx['bank'].toString().isNotEmpty)
+          Text('Bank: ${tx['bank']} · Account: ${tx['bank_number'] ?? '-'}'),
         Text('Phone: ${tx['receiver_phone'] ?? '-'}'),
         Text('Amount: ${tx['amount']} XAF · Fee: ${tx['fee']} XAF · Wallet debit: ${tx['total']} XAF'),
         Text('User: ${tx['user_id']} · Status: ${tx['status']}'),
