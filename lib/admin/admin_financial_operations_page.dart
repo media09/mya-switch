@@ -236,13 +236,13 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
         Text('User: ${tx['user_id']} · Status: ${tx['status']}'),
         Wrap(spacing: 8, children: [
           if (tx['status'] == 'pending')
-            ElevatedButton(onPressed: _busy ? null : () => _walletServiceAction(tx, 'approved'), child: const Text('Approve')),
+            ElevatedButton(onPressed: _busy ? null : () => _walletServiceAction(tx, 'approved'), child: const Text('Mark fulfilled')),
           if (tx['status'] == 'pending')
             OutlinedButton(onPressed: _busy ? null : () => _walletServiceAction(tx, 'rejected'), child: const Text('Reject & refund')),
           if (tx['status'] == 'rejected' && tx['refunded'] != true)
             ElevatedButton(onPressed: _busy ? null : () => _walletServiceAction(tx, 'rejected'), child: const Text('Reconcile refund')),
         ]),
-        const Text('Rejection refunds the wallet debit once through the server.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+        const Text('Complete the bank transfer, Mobile Money payout or airtime recharge outside the app first, then mark it fulfilled. Rejection refunds the wallet debit once.', style: TextStyle(fontSize: 11, color: Colors.grey)),
       ]),
     ),
   );
