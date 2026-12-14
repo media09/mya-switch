@@ -288,10 +288,10 @@ Future<void> _initiatePayment() async {
             TextField(
               controller: _receiverNameController,
               textCapitalization: TextCapitalization.words,
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
               decoration: InputDecoration(
                 hintText: 'enter_receiver_name'.tr(),
-                hintStyle: const TextStyle(color: Colors.white54),
+                hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.55)),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               ),
@@ -308,7 +308,7 @@ Future<void> _initiatePayment() async {
               ),
             ),
             const SizedBox(height: 24),
-             Text('amount_label1'.tr(), style: TextStyle(fontWeight: FontWeight.w500, color: Colors.white)),
+             Text('amount_label1'.tr(), style: TextStyle(fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface)),
             const SizedBox(height: 8),
             TextField(
               controller: _amountController,
@@ -327,7 +327,7 @@ Future<void> _initiatePayment() async {
   Row(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
-      Text('fee_label'.tr(), style: TextStyle(color: Colors.white70)),
+      Text('fee_label'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7))),
       Text('${calculatedFee.toStringAsFixed(0)} XAF', style: TextStyle(color: Colors.white)),
     ],
   ),
