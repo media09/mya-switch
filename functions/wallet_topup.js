@@ -588,5 +588,6 @@ module.exports = (admin) => {
     });
   });
 
-  return {startWalletTopUp, checkWalletTopUp, startMtnCollectionPayment, checkMtnCollectionPayment, completeMtnWesternUnionSend};
+  // Only wallet funding may initiate a provider collection. Legacy service-payment callables are not exported.
+  return {startWalletTopUp, checkWalletTopUp};
 };
