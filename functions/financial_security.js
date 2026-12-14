@@ -1047,7 +1047,8 @@ module.exports = (admin) => {
         }
         record = {
           transactionId: requestId, user_id: uid, userEmail: String(userSnap.get("email") || ""),
-          fullName, bank, bankNumber, bankHolder: holder, phone, amount,
+          fullName, service_type: "bank_transfer", type: "bank_transfer",
+          bank, bankNumber, bankHolder: holder, phone, amount,
           fixed_fee: fixedFee, percentage_fee: percentage, fee, total,
           note: String(details.note || "").slice(0, 500),
           status: "pending", payment_method: "fund_account",
