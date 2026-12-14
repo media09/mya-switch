@@ -200,13 +200,18 @@ test("concurrent Western Union approvals credit a wallet only once", async () =>
 
 test("the same Western Union MTCN cannot credit two different requests concurrently", async () => {
   await db.collection("users").doc("wallet-test-user").update({account_balance: 2000});
+  await db.collection("users").doc("wallet-test-user-2").set({
+    fullName: "Second Wallet Test User",
+    account_balance: 2000,
+  });
   const firstId = id("wu");
   const secondId = id("wu");
   const sharedMtcn = "987654321012345";
-  for (const transactionId of [firstId, secondId]) {
+  const owners = ["wallet-test-user", "wallet-test-user-2"];
+  for (const [index, transactionId] of [firstId, secondId].entries()) {
     await db.collection("west_union").doc(transactionId).set({
       type: "receive",
-      user_id: "wallet-test-user",
+      user_id: owners[index],
       status: "pending",
       credited: false,
       mtcn_code: sharedMtcn,
@@ -226,7 +231,11 @@ test("the same Western Union MTCN cannot credit two different requests concurren
   const outcomes = await Promise.allSettled([approve(firstId), approve(secondId)]);
   assert.equal(outcomes.filter((item) => item.status === "fulfilled").length, 1);
   assert.equal(outcomes.filter((item) => item.status === "rejected").length, 1);
-  assert.equal((await db.collection("users").doc("wallet-test-user").get()).get("account_balance"), 12000);
+  const [firstBalance, secondBalance] = await Promise.all([
+    db.collection("users").doc("wallet-test-user").get(),
+    db.collection("users").doc("wallet-test-user-2").get(),
+  ]).then((snapshots) => snapshots.map((snapshot) => snapshot.get("account_balance")));
+  assert.equal(firstBalance + secondBalance, 14000);
 
   const [first, second] = await Promise.all([
     db.collection("west_union").doc(firstId).get(),
