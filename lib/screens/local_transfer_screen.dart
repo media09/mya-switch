@@ -21,11 +21,9 @@ class LocalTransferScreen extends StatefulWidget {
 class _LocalTransferScreenState extends State<LocalTransferScreen> {
   final TextEditingController _receiverController = TextEditingController();
   final TextEditingController _receiverNameController = TextEditingController();
-  final TextEditingController _senderController = TextEditingController();
   final TextEditingController _amountController = TextEditingController();
 
   String? _receiverCarrier;
-  String? _senderCarrier;
   String _title = 'MYA PAY';
   String? _carrierWarning;
   double? momoOmFeePercentage;
@@ -38,7 +36,6 @@ void initState() {
   super.initState();
   _checkIfUserIsLoggedIn();
   _receiverController.addListener(_updateCarriersAndTitle);
-  _senderController.addListener(_updateCarriersAndTitle);
   _amountController.addListener(_calculateFeeAndTotal);
   _fetchMomoOmFee();
 }
@@ -67,7 +64,6 @@ void _checkIfUserIsLoggedIn() {
   void dispose() {
     _receiverController.dispose();
     _receiverNameController.dispose();
-    _senderController.dispose();
     _amountController.dispose();
     super.dispose();
   }
@@ -339,32 +335,16 @@ Future<void> _initiatePayment() async {
               ),
             ),
             const SizedBox(height: 16),
-            Text('sender_number'.tr(), style: TextStyle(fontWeight: FontWeight.w500, color: Colors.white)),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _senderController,
-              keyboardType: TextInputType.number,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                hintText: 'enter_sender_hint'.tr(),
-                hintStyle: const TextStyle(color: Colors.white54),
-                prefixIcon: IconButton(
-                  icon: Icon(Icons.add, color: Theme.of(context).colorScheme.primary),
-                  onPressed: () => _pickContact(_senderController),
-                ),
-                suffixIcon: _buildCarrierIcon(_senderCarrier),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(children: [
+                  Icon(Icons.account_balance_wallet, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 10),
+                  const Expanded(child: Text('The MYA wallet is the only payment source for this transfer.')),
+                ]),
               ),
             ),
-            if (_carrierWarning != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  _carrierWarning!,
-                  style: const TextStyle(color: Colors.red, fontSize: 13),
-                ),
-              ),
             const SizedBox(height: 24),
              Text('amount_label1'.tr(), style: TextStyle(fontWeight: FontWeight.w500, color: Colors.white)),
             const SizedBox(height: 8),
