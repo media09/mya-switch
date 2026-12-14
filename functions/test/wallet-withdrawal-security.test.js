@@ -50,7 +50,7 @@ before(async () => {
   if (!admin.apps.length) admin.initializeApp({projectId});
   db = admin.firestore();
   auth = admin.auth();
-  await db.collection("fees").doc("FiUJtTbIkhH9GFbMdssD").set({fund_local: 0});
+  await db.collection("fees").doc("FiUJtTbIkhH9GFbMdssD").set({fund_local: 0, momo_om: 0, fixed: 0, access_uba: 0});
   await db.collection("users").doc("wallet-test-user").set({
     fullName: "Wallet Test User",
     email: "wallet-test-user@example.test",
@@ -265,4 +265,51 @@ test("concurrent successful top-up confirmations credit the wallet only once", a
   assert.equal(results.every((result) => result.credited === true), true);
   assert.equal((await db.collection("users").doc("wallet-test-user").get()).get("account_balance"), 3500);
   assert.equal((await db.collection("fund_transactions").doc(requestId).get()).get("credited"), true);
+});
+
+
+test("wallet-funded local transfer is idempotent and rejection refunds once", async () => {
+  await db.collection("users").doc("wallet-test-user").update({account_balance: 5000});
+  const requestId = id("local_transfer");
+  const payload = {
+    operation: "local_transfer",
+    requestId,
+    pin: "2468",
+    amount: 1000,
+    details: {receiverPhone: "237670000000", receiverName: "Test Receiver", carrier: "MTN"},
+  };
+  await Promise.all([
+    call("createWalletFundDebit", payload),
+    call("createWalletFundDebit", payload),
+  ]);
+  assert.equal((await db.collection("users").doc("wallet-test-user").get()).get("account_balance"), 4000);
+  const request = await db.collection("mtn_payments").doc(requestId).get();
+  assert.equal(request.get("wallet_debited"), true);
+  assert.equal(request.get("service_type"), "local_transfer");
+  await Promise.all([
+    call("adminProcessWalletFundRequest", {collection: "mtn_payments", transactionId: requestId, status: "rejected", reason: "Test rejection"}, adminToken),
+    call("adminProcessWalletFundRequest", {collection: "mtn_payments", transactionId: requestId, status: "rejected", reason: "Test rejection"}, adminToken),
+  ]);
+  assert.equal((await db.collection("users").doc("wallet-test-user").get()).get("account_balance"), 5000);
+  assert.equal((await db.collection("mtn_payments").doc(requestId).get()).get("refunded"), true);
+});
+
+test("wallet-funded airtime request rejects carrier spoofing and duplicate debits", async () => {
+  await db.collection("users").doc("wallet-test-user").update({account_balance: 6000});
+  const requestId = id("airtime");
+  const badCarrier = {
+    operation: "airtime", requestId, pin: "2468", amount: 500,
+    details: {phone: "237670000000", carrier: "ORANGE"},
+  };
+  await assert.rejects(() => call("createWalletFundDebit", badCarrier));
+  assert.equal((await db.collection("users").doc("wallet-test-user").get()).get("account_balance"), 6000);
+  const payload = {...badCarrier, details: {...badCarrier.details, carrier: "MTN"}};
+  await Promise.all([
+    call("createWalletFundDebit", payload),
+    call("createWalletFundDebit", payload),
+  ]);
+  assert.equal((await db.collection("users").doc("wallet-test-user").get()).get("account_balance"), 5500);
+  const request = await db.collection("mtn_payments").doc(requestId).get();
+  assert.equal(request.get("wallet_debited"), true);
+  assert.equal(request.get("service_type"), "airtime");
 });
