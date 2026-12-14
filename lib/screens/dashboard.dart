@@ -104,7 +104,7 @@ Future<void> _checkAuthAndFetchData() async {
                   children:  [
                     WelcomeHeader(),
                     SizedBox(height: 18),
-                    QuickActionsRow(),
+                    QuickActionsRow(onRecharge: () => widget.onTabChange(2)),
                     SizedBox(height: 22),
                     SectionHeader(text: tr('available_services')),
                     SizedBox(height: 12),
@@ -365,7 +365,9 @@ class WelcomeHeader extends StatelessWidget {
 }
 
 class QuickActionsRow extends StatelessWidget {
-  const QuickActionsRow({super.key});
+  final VoidCallback onRecharge;
+
+  const QuickActionsRow({super.key, required this.onRecharge});
 
   @override
   Widget build(BuildContext context) {
@@ -385,13 +387,8 @@ class QuickActionsRow extends StatelessWidget {
 ),
         _QuickAction(
           icon: Icons.phone_android,
-          label: 'Recharge', 
-          onTap: () {
-          /*  Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const MtnToPrepaidCardPage()),
-            ); */
-          },
+          label: 'Recharge',
+          onTap: onRecharge,
         ),
         _QuickAction(
           icon: Icons.credit_card,
