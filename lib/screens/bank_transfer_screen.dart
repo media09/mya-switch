@@ -72,7 +72,7 @@ double currentBalance = 0.0;
 
 
   // Payment method choice: true = Use MoMo/Orange number, false = Use Fund Account
-  bool useMoMoNumber = true;
+  bool useMoMoNumber = false;
   String? _walletRequestId;
 
 @override
@@ -181,16 +181,7 @@ bool _validateFields() {
     return false;
   }
 
-  if (useMoMoNumber) {
-    if (phone.isEmpty) {
-      _showSnackBar(tr('phone_required'));
-      return false;
-    }
-    if (carrier != 'MTN') {
-      _showSnackBar(tr('only_mtn_supported'));
-      return false;
-    }
-  }
+  // Bank transfers are always funded from the MYA wallet.
 
   if (_kycStatus != 'approved' && amount > 10000) {
     _showDialogWarning(
