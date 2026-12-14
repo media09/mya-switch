@@ -667,6 +667,16 @@ module.exports = (admin) => {
       if (duplicates.docs.some((doc) => doc.id !== transactionId)) {
         throw new HttpsError("already-exists", "This MTCN is already attached to another transaction.");
       }
+
+      // A deterministic lock document makes the MTCN globally unique even when
+      // two different receive requests are approved concurrently.
+      const mtcnKey = crypto.createHash("sha256").update(mtcn).digest("hex");
+      const mtcnRef = db.collection("western_union_mtcns").doc(mtcnKey);
+      const mtcnLock = await tx.get(mtcnRef);
+      if (mtcnLock.exists && mtcnLock.get("transaction_id") !== transactionId) {
+        throw new HttpsError("already-exists", "This MTCN has already been credited or reserved.");
+      }
+
       const amount = Number(wuSnap.get("payout_amount") || wuSnap.get("amount"));
       if (!Number.isFinite(amount) || amount <= 0) {
         throw new HttpsError("failed-precondition", "Western Union payout amount is invalid.");
@@ -674,6 +684,14 @@ module.exports = (admin) => {
       const balance = Number(userSnap.get("account_balance") || 0);
       if (!Number.isFinite(balance)) {
         throw new HttpsError("failed-precondition", "Recipient wallet balance is invalid.");
+      }
+      if (!mtcnLock.exists) {
+        tx.create(mtcnRef, {
+          mtcn_code: mtcn,
+          transaction_id: transactionId,
+          user_id: uid,
+          created_at: FieldValue.serverTimestamp(),
+        });
       }
       tx.update(userRef, {account_balance: balance + amount});
       tx.update(wuRef, {
