@@ -211,157 +211,74 @@ if ((receiver.isNotEmpty && rCarrier == null) || (sender.isNotEmpty && sCarrier 
 }
 
 
+Future<String?> _askWalletPin() async {
+  final controller = TextEditingController();
+  final pin = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Confirm wallet payment'),
+      content: TextField(controller: controller, keyboardType: TextInputType.number,
+        obscureText: true, maxLength: 4,
+        decoration: const InputDecoration(labelText: '4-digit wallet PIN')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Confirm')),
+      ],
+    ),
+  );
+  controller.dispose();
+  return pin;
+}
+
 Future<void> _initiatePayment() async {
-  String normalizeNumber(String number) {
-    final digits = number.replaceAll(RegExp(r'\D'), '');
-    return digits.startsWith('237') ? digits.substring(3) : digits;
-  }
-
-  String formatNumberWithCountryCode(String number) {
-    if (!number.startsWith('237')) {
-      return '237$number';
-    }
-    return number;
-  }
-
-  final senderRaw = _senderController.text.trim();
-  final receiverRaw = _receiverController.text.trim();
+  final receiver = normalizeNumber(_receiverController.text.trim());
   final receiverName = _receiverNameController.text.trim();
   final amount = double.tryParse(_amountController.text.trim());
-
-  if (senderRaw.isEmpty || receiverRaw.isEmpty || receiverName.isEmpty || amount == null || amount <= 0) {
-    showAnimatedFeedbackDialog(context: context, success: false, message: "fill_all_fields".tr());
-    return;
-  }
-  if (amount != amount.roundToDouble()) {
-    showAnimatedFeedbackDialog(context: context, success: false, message: "enter_valid_amount".tr());
-    return;
-  }
-
-  // Normalize numbers (remove non-digit and country code if present)
-  final sender = normalizeNumber(senderRaw);
-  final receiver = normalizeNumber(receiverRaw);
-
-  if (sender == receiver) {
-    showAnimatedFeedbackDialog(context: context, success: false, message: "same_number_error".tr());
-    return;
-  }
-
-  final formattedSender = formatNumberWithCountryCode(sender);
-  final formattedReceiver = formatNumberWithCountryCode(receiver);
-
-final List<String> mtnPrefixes = ['67', '651', '652', '653', '654', '680', '681', '682', '683', '684'];
-final List<String> orangePrefixes = ['69', '655', '656', '657', '658', '659', '685', '686', '687', '688', '689'];
-
-bool startsWithAny(String number, List<String> prefixes) {
-  return prefixes.any((prefix) => number.startsWith(prefix));
-}
-
-final isMTN = startsWithAny(sender, mtnPrefixes);
-final isOrange = startsWithAny(sender, orangePrefixes);
-
-
-  if (!isMTN && !isOrange) {
-    showAnimatedFeedbackDialog(context: context, success: false, message: "only_supported_carriers".tr());
-    return;
-  }
-
-  if (isOrange) {
-    showAnimatedFeedbackDialog(context: context, success: false, message: "om_not_supported".tr());
-    return;
-  }
-
-if (momoOmFeePercentage == null) {
-  showAnimatedFeedbackDialog(context: context, success: false, message: "Fee info not loaded. Please try again.");
-  return;
-}
-
-final double fee = amount * (momoOmFeePercentage! / 100);
-final double total = amount + fee;
-
-
   final user = FirebaseAuth.instance.currentUser;
-  if (user == null) return;
-
-  final userDoc = await FirebaseFirestore.instance.collection("users").doc(user.uid).get();
-final userName = userDoc.data()?['fullName'] ?? 'Unknown';
-
-  final uuid = const Uuid().v4();
+  final validReceiver = receiver.length == 9;
+  if (user == null || !validReceiver || receiverName.isEmpty || amount == null ||
+      amount < 100 || amount != amount.roundToDouble() || _receiverCarrier == null) {
+    showAnimatedFeedbackDialog(context: context, success: false,
+      message: 'Enter a valid Cameroon recipient number, recipient name and whole XAF amount (minimum 100 XAF).');
+    return;
+  }
+  if (momoOmFeePercentage == null) {
+    showAnimatedFeedbackDialog(context: context, success: false, message: 'Transfer fee information is not available. Please try again.');
+    return;
+  }
+  final pin = await _askWalletPin();
+  if (pin == null || !mounted) return;
+  final requestId = const Uuid().v4();
   _showLoadingDialog();
-
   try {
-    final functions = FirebaseFunctions.instance;
-    await functions.httpsCallable('startMtnCollectionPayment').call({
-      'requestId': uuid,
-      'phone': formattedSender,
-      'amount': total.round(),
-      'baseAmount': amount,
-      'service': 'local_transfer',
-      'payerMessage': 'Local Transfer',
-      'payeeNote': 'Transfer via MYA',
+    final result = await FirebaseFunctions.instance.httpsCallable('createWalletFundDebit').call({
+      'operation': 'local_transfer',
+      'requestId': requestId,
+      'pin': pin,
+      'amount': amount,
+      'details': {
+        'receiverPhone': '237$receiver',
+        'receiverName': receiverName,
+        'carrier': _receiverCarrier!.toUpperCase(),
+      },
     });
-
-    final transactionRef = FirebaseFirestore.instance
-        .collection("momo")
-        .doc(uuid);
-    await transactionRef.set({
-      "user_id": user.uid,
-      "user_name": userName,
-      "sender_name": userName,
-      "receiver_name": receiverName,
-      "sender": formattedSender,
-      "receiver": formattedReceiver,
-      "amount": amount,
-      "fee": fee,
-      "total": total,
-      "timestamp": FieldValue.serverTimestamp(),
-      "status": "pending",
-      "transactionId": uuid,
-    });
-
-    var status = "PENDING";
-    var failReason = 'Payment failed or timed out.';
-    for (var attempt = 0; attempt < 6; attempt++) {
-      await Future.delayed(const Duration(seconds: 5));
-      final result = await functions
-          .httpsCallable('checkMtnCollectionPayment')
-          .call({'requestId': uuid});
-      final data = Map<String, dynamic>.from(result.data as Map);
-      status = (data['status'] ?? 'PENDING').toString().toUpperCase();
-      final reason = (data['reason'] ?? '').toString();
-      if (reason.isNotEmpty) failReason = reason;
-      if (status == "SUCCESSFUL" || status == "FAILED" ||
-          status == "REJECTED" || status == "TIMEOUT") {
-        break;
-      }
-    }
-
-    final paymentSuccess = status == "SUCCESSFUL";
-    if (paymentSuccess) {
-      await transactionRef.update({
-        "status": "successful",
-        "updatedAt": FieldValue.serverTimestamp(),
-      });
-    } else if (status == "FAILED" || status == "REJECTED" || status == "TIMEOUT") {
-      await transactionRef.update({
-        "status": "failed",
-        "updatedAt": FieldValue.serverTimestamp(),
-      });
-    }
-
-    if (mounted) Navigator.pop(context);
-    _showResultDialog(
-      success: paymentSuccess,
-      message: paymentSuccess
-          ? "Payment successful!"
-          : (status == "PENDING" ? "Payment confirmation is pending. Check your transaction status before trying again." : failReason),
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    if (!mounted) return;
+    final data = Map<String, dynamic>.from(result.data as Map);
+    await showAnimatedFeedbackDialog(
+      context: context,
+      success: true,
+      title: 'Transfer request submitted',
+      message: 'Your wallet was debited by ${(data['total'] as num? ?? amount).toStringAsFixed(0)} XAF. The transfer is pending processing. Reference: $requestId',
     );
+  } on FirebaseFunctionsException catch (e) {
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    if (mounted) showAnimatedFeedbackDialog(context: context, success: false, message: e.message ?? e.code);
   } catch (e) {
-    if (mounted) Navigator.pop(context);
-    _showResultDialog(success: false, message: e.toString());
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    if (mounted) showAnimatedFeedbackDialog(context: context, success: false, message: e.toString());
   }
 }
-
 
 
 
@@ -370,7 +287,7 @@ final userName = userDoc.data()?['fullName'] ?? 'Unknown';
     final screenWidth = MediaQuery.of(context).size.width;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.tertiary,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.primary,
         elevation: 0,
@@ -388,15 +305,15 @@ final userName = userDoc.data()?['fullName'] ?? 'Unknown';
           children: [
             _buildInfoCard(),
             const SizedBox(height: 24),
-             Text('receiver_number'.tr(), style: TextStyle(fontWeight: FontWeight.w500, color: Colors.white)),
+             Text('receiver_number'.tr(), style: TextStyle(fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface)),
             const SizedBox(height: 8),
             TextField(
               controller: _receiverController,
               keyboardType: TextInputType.number,
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
               decoration: InputDecoration(
                 hintText: 'enter_receiver_hint'.tr(),
-                hintStyle: const TextStyle(color: Colors.white54),
+                hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.55)),
                 prefixIcon: IconButton(
                   icon: Icon(Icons.add, color: Theme.of(context).colorScheme.primary),
                   onPressed: () => _pickContact(_receiverController),
@@ -408,7 +325,7 @@ final userName = userDoc.data()?['fullName'] ?? 'Unknown';
             ),
             const SizedBox(height: 16),
             const SizedBox(height: 12),
-            Text('receiver_name'.tr(), style: const TextStyle(fontWeight: FontWeight.w500, color: Colors.white)),
+            Text('receiver_name'.tr(), style: TextStyle(fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface)),
             const SizedBox(height: 8),
             TextField(
               controller: _receiverNameController,
@@ -523,12 +440,12 @@ final userName = userDoc.data()?['fullName'] ?? 'Unknown';
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
+        color: Theme.of(context).cardColor,
         border: Border(left: BorderSide(color: Theme.of(context).colorScheme.primary, width: 4)),
       ),
       child: Row(
         children:  [
-          Icon(Icons.attach_money, size: 30),
+          Icon(Icons.account_balance_wallet, size: 30, color: Theme.of(context).colorScheme.primary),
           SizedBox(width: 12),
           Expanded(
             child: Column(
