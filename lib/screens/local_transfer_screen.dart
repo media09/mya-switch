@@ -27,6 +27,8 @@ class _LocalTransferScreenState extends State<LocalTransferScreen> {
   String _title = 'MYA PAY';
   String? _carrierWarning;
   double? momoOmFeePercentage;
+  String? _walletRequestId;
+  bool _isSubmitting = false;
 double calculatedFee = 0;
 double totalWithFee = 0;
 
@@ -87,66 +89,21 @@ void _checkIfUserIsLoggedIn() {
 
 
 void _updateCarriersAndTitle() {
-  String normalize(String number) {
-    final digits = number.replaceAll(RegExp(r'\D'), '');
-    return digits.startsWith('237') ? digits.substring(3) : digits;
+  final digits = _receiverController.text.replaceAll(RegExp(r'\\D'), '');
+  final number = digits.startsWith('237') ? digits.substring(3) : digits;
+  String? carrier;
+  if (number.length >= 2 && ['67','650','651','652','653','654','680','681','682','683','684'].any(number.startsWith)) {
+    carrier = 'mtn';
+  } else if (number.length >= 2 && ['69','655','656','657','658','659','685','686','687','688','689'].any(number.startsWith)) {
+    carrier = 'orange';
   }
-
-  final receiver = normalize(_receiverController.text);
-  final sender = normalize(_senderController.text);
-
-  final List<String> mtnPrefixes = ['67', '650', '651', '652', '653', '654', '680', '681', '682', '683', '684'];
-  final List<String> orangePrefixes = ['69', '655', '656', '657', '658', '659', '685', '686', '687', '688', '689'];
-
-  String? rCarrier;
-  String? sCarrier;
-  String? warning;
-
-  bool isMtnPrefix(String number) => mtnPrefixes.any((prefix) => number.startsWith(prefix));
-  bool isOrangePrefix(String number) => orangePrefixes.any((prefix) => number.startsWith(prefix));
-
-  if (receiver.length >= 2) {
-    if (isMtnPrefix(receiver)) {
-      rCarrier = 'mtn';
-    } else if (isOrangePrefix(receiver)) {
-      rCarrier = 'orange';
-    }
-  }
-
-  if (sender.length >= 2) {
-    if (isMtnPrefix(sender)) {
-      sCarrier = 'mtn';
-    } else if (isOrangePrefix(sender)) {
-      sCarrier = 'orange';
-    }
-  }
-
-  String dynamicTitle = 'MYA PAY';
-  if (rCarrier != null && sCarrier != null) {
-    if (sCarrier == 'mtn' && rCarrier == 'orange') {
-      dynamicTitle = 'MoMo → OM';
-    } else if (sCarrier == 'orange' && rCarrier == 'mtn') {
-      dynamicTitle = 'OM → MoMo';
-    } else if (sCarrier == rCarrier && rCarrier == 'mtn') {
-      dynamicTitle = 'MoMo → MoMo';
-    } else if (sCarrier == rCarrier && rCarrier == 'orange') {
-      dynamicTitle = 'OM → OM';
-    }
-  }
-
-if ((receiver.isNotEmpty && rCarrier == null) || (sender.isNotEmpty && sCarrier == null)) {
-  warning = tr('invalid_number_warning');
-}
-
-
   setState(() {
-    _receiverCarrier = rCarrier;
-    _senderCarrier = sCarrier;
-    _title = dynamicTitle;
-    _carrierWarning = warning;
+    _receiverCarrier = carrier;
+    _title = carrier == null ? 'MYA PAY' : carrier == 'mtn' ? 'MTN Wallet Transfer' : 'Orange Wallet Transfer';
+    _carrierWarning = _receiverController.text.isNotEmpty && carrier == null
+        ? tr('invalid_number_warning') : null;
   });
 }
-
 
 
   Future<void> _pickContact(TextEditingController controller) async {
@@ -244,7 +201,9 @@ Future<void> _initiatePayment() async {
   }
   final pin = await _askWalletPin();
   if (pin == null || !mounted) return;
-  final requestId = const Uuid().v4();
+  if (_isSubmitting) return;
+  final requestId = _walletRequestId ??= const Uuid().v4();
+  setState(() => _isSubmitting = true);
   _showLoadingDialog();
   try {
     final result = await FirebaseFunctions.instance.httpsCallable('createWalletFundDebit').call({
@@ -258,6 +217,7 @@ Future<void> _initiatePayment() async {
         'carrier': _receiverCarrier!.toUpperCase(),
       },
     });
+    _walletRequestId = null;
     if (mounted) Navigator.of(context, rootNavigator: true).pop();
     if (!mounted) return;
     final data = Map<String, dynamic>.from(result.data as Map);
@@ -273,6 +233,8 @@ Future<void> _initiatePayment() async {
   } catch (e) {
     if (mounted) Navigator.of(context, rootNavigator: true).pop();
     if (mounted) showAnimatedFeedbackDialog(context: context, success: false, message: e.toString());
+  } finally {
+    if (mounted) setState(() => _isSubmitting = false);
   }
 }
 
@@ -389,7 +351,7 @@ Future<void> _initiatePayment() async {
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  onPressed: _initiatePayment,
+                  onPressed: _isSubmitting ? null : _initiatePayment,
                   child: Text('next_btn'.tr(), style: TextStyle(fontSize: 18)),
                 ),
               ),
