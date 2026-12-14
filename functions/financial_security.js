@@ -664,8 +664,12 @@ module.exports = (admin) => {
       }
       const duplicateQuery = db.collection("west_union").where("mtcn_code", "==", mtcn).limit(2);
       const duplicates = await tx.get(duplicateQuery);
-      if (duplicates.docs.some((doc) => doc.id !== transactionId)) {
-        throw new HttpsError("already-exists", "This MTCN is already attached to another transaction.");
+      if (duplicates.docs.some((doc) => {
+        if (doc.id === transactionId) return false;
+        const otherStatus = String(doc.get("status") || "pending").toLowerCase();
+        return doc.get("credited") === true || otherStatus === "approved";
+      })) {
+        throw new HttpsError("already-exists", "This MTCN has already been approved or credited on another transaction.");
       }
 
       // A deterministic lock document makes the MTCN globally unique even when
