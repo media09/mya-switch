@@ -2,18 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mya_switch/widgets/floating_whatsapp_button.dart';
 import 'package:mya_switch/screens/dashboard.dart';
-import 'package:mya_switch/screens/local_transfer_screen.dart';
 import 'package:mya_switch/screens/main_board_screen.dart';
 import 'package:mya_switch/verto_transfer/SendMoneyHomePage.dart';
 import 'package:mya_switch/screens/profile_screen.dart';
 import 'package:mya_switch/widgets/bottom_nav.dart';
-import 'package:mya_switch/screens/bank_transfer_screen.dart';
-// ignore: unused_import
-import 'package:mya_switch/screens/local_transfer_screen1.dart';
-// ignore: unused_import
-import 'package:mya_switch/screens/local_transfer_screen2.dart';
-// ignore: unused_import
-import 'package:mya_switch/screens/local_transfer_screen3.dart';
 
 class HomeController extends StatefulWidget {
   final int initialIndex;
