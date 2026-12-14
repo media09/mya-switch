@@ -613,8 +613,9 @@ module.exports = (admin) => {
         const value = doc.data();
         return {
           id: doc.id, user_id: value.user_id || "",
-          service_type: value.service_type, receiver_name: value.receiver_name || "",
-          receiver_phone: value.receiver_phone || "", carrier: value.carrier || "",
+          service_type: value.service_type, receiver_name: value.receiver_name || value.bankHolder || "",
+          receiver_phone: value.receiver_phone || value.phone || "", carrier: value.carrier || "",
+          bank: value.bank || "", bank_number: value.bankNumber || "",
           amount: Number(value.amount || 0), fee: Number(value.fee || 0),
           total: Number(value.total || 0), note: value.note || "",
           status: String(value.status || "pending").toLowerCase(),
