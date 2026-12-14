@@ -499,11 +499,12 @@ module.exports = (admin) => {
 
   const listAdminFinancialQueue = callable(async (data, context) => {
     requireAdmin(context);
-    const [wuPending, wuSends, withdrawals, vertoTransfers] = await Promise.all([
+    const [wuPending, wuSends, withdrawals, vertoTransfers, walletServiceRequests] = await Promise.all([
       db.collection("west_union").where("type", "==", "receive").limit(200).get(),
       db.collection("west_union").where("type", "==", "send").limit(200).get(),
       db.collection("withdrawals").where("status", "in", ["pending", "approved", "processing", "rejected", "failed"]).limit(100).get(),
       db.collection("transactions").where("transfer_type", "==", "verto").get(),
+      db.collection("mtn_payments").where("wallet_debited", "==", true).limit(200).get(),
     ]);
     const wu = {docs: wuPending.docs.filter((doc) => {
       const status = String(doc.get("status") || "").toLowerCase();
@@ -600,11 +601,32 @@ module.exports = (admin) => {
           refunded: value.refunded === true,
         };
       });
+    const walletServices = walletServiceRequests.docs
+      .filter((doc) => ["bank_transfer", "local_transfer", "airtime"].includes(String(doc.get("service_type") || "")) &&
+        (["pending", "processing", "rejected", "failed"].includes(String(doc.get("status") || "").toLowerCase()) &&
+          (String(doc.get("status") || "").toLowerCase() !== "rejected" || doc.get("refunded") !== true)))
+      .sort((a, b) => {
+        const at = a.get("timestamp") && typeof a.get("timestamp").toMillis === "function" ? a.get("timestamp").toMillis() : 0;
+        const bt = b.get("timestamp") && typeof b.get("timestamp").toMillis === "function" ? b.get("timestamp").toMillis() : 0;
+        return bt - at;
+      }).slice(0, 100).map((doc) => {
+        const value = doc.data();
+        return {
+          id: doc.id, user_id: value.user_id || "",
+          service_type: value.service_type, receiver_name: value.receiver_name || "",
+          receiver_phone: value.receiver_phone || "", carrier: value.carrier || "",
+          amount: Number(value.amount || 0), fee: Number(value.fee || 0),
+          total: Number(value.total || 0), note: value.note || "",
+          status: String(value.status || "pending").toLowerCase(),
+          refunded: value.refunded === true,
+        };
+      });
     return {
       westernUnion: wu.docs.map(queueItem),
       westernUnionSends,
       withdrawals: withdrawalQueue.docs.map(queueItem),
       vertoTransfers: vertoQueue,
+      walletServices,
     };
   });
 
@@ -975,8 +997,14 @@ module.exports = (admin) => {
         const receiverPhone = String(isAirtime ? details.phone : details.receiverPhone || "").replace(/[^0-9+]/g, "");
         const receiverName = String(details.receiverName || "").trim();
         const carrier = String(details.carrier || "").toUpperCase();
+        const nationalNumber = receiverPhone.replace(/^\+?237/, "");
+        const mtnPrefixes = ["67", "650", "651", "652", "653", "654", "680", "681", "682", "683", "684"];
+        const orangePrefixes = ["69", "655", "656", "657", "658", "659", "685", "686", "687", "688", "689"];
+        const prefixMatchesCarrier = carrier === "MTN" ?
+          mtnPrefixes.some((prefix) => nationalNumber.startsWith(prefix)) :
+          orangePrefixes.some((prefix) => nationalNumber.startsWith(prefix));
         if (!/^\+?237[0-9]{9}$/.test(receiverPhone) ||
-            !["MTN", "ORANGE"].includes(carrier) ||
+            !["MTN", "ORANGE"].includes(carrier) || !prefixMatchesCarrier ||
             (!isAirtime && (!receiverName || receiverName.length > 120))) {
           throw new HttpsError("invalid-argument", "Recipient phone, carrier or name is invalid.");
         }
