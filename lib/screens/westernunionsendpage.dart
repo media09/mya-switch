@@ -129,7 +129,7 @@ void _submit() {
 
   final amount = double.tryParse(amountController.text) ?? 0;
   if (useMoMo) {
-    _processMoMoPayment(amount);
+    _processFundTransfer(amount);
   } else {
     if (amount + amount * (westernUnionPercentFee / 100) > balance) {
       _showError(tr('insufficient_funds'));
