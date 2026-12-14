@@ -412,122 +412,41 @@ Future<String?> _askWalletPin() async {
 }
 
 Future<void> _sendPayment() async {
-  final rawNumber = phoneController.text.trim();
-  final normalizedNumber = _normalizePhoneNumber(rawNumber);
-
+  if (user == null) return;
   final amountValue = double.tryParse(amountController.text.trim()) ?? 0;
-  final feeValue = fixedFee + (amountValue * (percentageFee / 100));
-  final totalValue = amountValue + feeValue;
-
-  if (!useMoMoNumber) {
-    // Wallet-funded bank transfer: PIN verification and debit are server-side.
-    final pin = await _askWalletPin();
-    if (pin == null) return;
-    final uuid = _walletRequestId ??= const Uuid().v4();
-    _showLoadingDialog();
-    try {
-      await FirebaseFunctions.instance.httpsCallable('createWalletFundDebit').call({
-        'operation': 'bank_transfer',
-        'requestId': uuid,
-        'pin': pin,
-        'amount': amountValue,
-        'details': {
-          'bank': selectedbank,
-          'bankNumber': bankNumberController.text,
-          'bankHolder': nameController.text.trim(),
-          'phone': normalizedNumber,
-          'note': noteController.text.trim(),
-        },
-      });
-      _walletRequestId = null;
-      if (mounted) Navigator.pop(context);
-      if (!mounted) return;
-      await showAnimatedFeedbackDialog(context: context, success: true,
-        message: tr('transfer_success'),
-        onAction: () {
-          if (mounted) Navigator.pushReplacement(context,
-            MaterialPageRoute(builder: (_) => const WaitingPage()));
-        });
-    } catch (e) {
-      if (mounted) Navigator.pop(context);
-      if (mounted) _showResultDialog(success: false, message: e.toString());
-    }
-
-    return;
-  }
-
-  // Use MTN MoMo path
-  final profileSnapshot = await FirebaseFirestore.instance
-      .collection('users')
-      .doc(user!.uid)
-      .get();
-  final userFullName = profileSnapshot.data()?['fullName']?.toString() ?? '';
-  final uuid = const Uuid().v4();
-
+  final pin = await _askWalletPin();
+  if (pin == null || !mounted) return;
+  final uuid = _walletRequestId ??= const Uuid().v4();
   _showLoadingDialog();
-
   try {
-    final functions = FirebaseFunctions.instance;
-    await functions.httpsCallable('startMtnCollectionPayment').call({
+    await FirebaseFunctions.instance.httpsCallable('createWalletFundDebit').call({
+      'operation': 'bank_transfer',
       'requestId': uuid,
-      'phone': normalizedNumber,
-      'amount': totalValue.round(),
-      'baseAmount': amountValue,
-      'service': 'bank_transfer',
-      'payerMessage': 'Payment to MY AFRIQUE',
-      'payeeNote': 'Payment to MY AFRIQUE',
+      'pin': pin,
+      'amount': amountValue,
+      'details': {
+        'bank': selectedbank,
+        'bankNumber': bankNumberController.text,
+        'bankHolder': nameController.text.trim(),
+        'phone': normalizePhoneNumber(phoneController.text.trim()),
+        'note': noteController.text.trim(),
+      },
     });
-
-    var status = 'PENDING';
-    String? failReason;
-    for (var attempt = 0; attempt < 6; attempt++) {
-      await Future.delayed(const Duration(seconds: 5));
-      final result = await functions
-          .httpsCallable('checkMtnCollectionPayment')
-          .call({'requestId': uuid});
-      final data = Map<String, dynamic>.from(result.data as Map);
-      status = (data['status'] ?? 'PENDING').toString().toUpperCase();
-      final reason = (data['reason'] ?? '').toString();
-      if (reason.isNotEmpty) failReason = reason;
-      if (status == 'SUCCESSFUL' || status == 'FAILED' ||
-          status == 'REJECTED' || status == 'TIMEOUT') {
-        break;
-      }
-    }
-
-    final success = status == 'SUCCESSFUL';
-    if (mounted) Navigator.pop(context);
-
-    if (success) {
-      await FirebaseFirestore.instance.collection("mtn_payments").doc(uuid).set({
-        "transactionId": uuid,
-        "user_id": user!.uid,
-        "user_name": userFullName,
-        "sender_name": userFullName,
-        "receiver_name": nameController.text.trim(),
-        "phone": normalizedNumber,
-        "bank": selectedbank,
-        "bankNumber": bankNumberController.text,
-        "bankHolder": nameController.text,
-        "amount": amountValue,
-        "fixed_fee": fixedFee,
-        "percentage_fee": percentageFee,
-        "fee": feeValue,
-        "total": totalValue,
-        "note": noteController.text,
-        "status": "successful",
-        "payment_method": "mtn_momo",
-        "timestamp": FieldValue.serverTimestamp(),
+    _walletRequestId = null;
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    if (!mounted) return;
+    await showAnimatedFeedbackDialog(context: context, success: true,
+      message: tr('transfer_success'),
+      onAction: () {
+        if (mounted) Navigator.pushReplacement(context,
+          MaterialPageRoute(builder: (_) => const WaitingPage()));
       });
-
-      if (!mounted) return;
-      await showAnimatedFeedbackDialog(context: context, success: true, message: tr('transfer_success'), onAction: () { if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WaitingPage())); });
-    } else {
-      _showResultDialog(success: false, message: failReason ?? tr('payment_failed'));
-    }
+  } on FirebaseFunctionsException catch (e) {
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    if (mounted) _showResultDialog(success: false, message: e.message ?? e.code);
   } catch (e) {
-    Navigator.pop(context);
-    _showResultDialog(success: false, message: e.toString());
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    if (mounted) _showResultDialog(success: false, message: e.toString());
   }
 }
 
