@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:mya_switch/screens/local_transfer_screen.dart';
+import 'package:mya_switch/screens/airtime_purchase_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -401,6 +402,29 @@ Future<void> _loadRecentRecipients() async {
 },
                     ),
                   ],
+                ),
+
+                const SizedBox(height: 16),
+
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const AirtimePurchasePage(),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.phone_android),
+                    label: const Text('Buy airtime'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: accentOrange,
+                      side: BorderSide(color: accentOrange.withOpacity(0.7)),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
                 ),
 
                 const SizedBox(height: 24),
