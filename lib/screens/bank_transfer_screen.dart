@@ -72,7 +72,7 @@ double currentBalance = 0.0;
 
 
   // Payment method choice: true = Use MoMo/Orange number, false = Use Fund Account
-  bool useMoMoNumber = true;
+  bool useMoMoNumber = false;
   String? _walletRequestId;
 
 @override
@@ -166,6 +166,10 @@ bool _validateFields() {
     _showSnackBar(tr('bankholder_name_required'));
     return false;
   }
+  if (phone.isEmpty) {
+    _showSnackBar(tr('phone_required'));
+    return false;
+  }
   if (amountText.isEmpty || double.tryParse(amountText) == null || double.parse(amountText) <= 0) {
     _showSnackBar(tr('enter_valid_amount'));
     return false;
@@ -181,16 +185,7 @@ bool _validateFields() {
     return false;
   }
 
-  if (useMoMoNumber) {
-    if (phone.isEmpty) {
-      _showSnackBar(tr('phone_required'));
-      return false;
-    }
-    if (carrier != 'MTN') {
-      _showSnackBar(tr('only_mtn_supported'));
-      return false;
-    }
-  }
+  // Bank transfers are always funded from the MYA wallet.
 
   if (_kycStatus != 'approved' && amount > 10000) {
     _showDialogWarning(
@@ -223,101 +218,16 @@ bool _validateFields() {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _sectionTitle(tr('payment_method')),
-
-
-Container(
-  height: 50,
-  decoration: BoxDecoration(
-    borderRadius: BorderRadius.circular(12),
-    color: Colors.grey[900],
-    border: Border.all(color: Colors.orange, width: 1.5),
-  ),
-  child: Row(
-    children: [
-      Expanded(
-        child: GestureDetector(
-          onTap: () => setState(() => useMoMoNumber = true),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color: useMoMoNumber ? Colors.orange : Colors.transparent,
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              tr('use_momo_orange_number'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: useMoMoNumber ? Colors.black : Colors.white,
-                fontWeight: FontWeight.bold,
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(children: [
+                  Icon(Icons.account_balance_wallet, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 12),
+                  const Expanded(child: Text('Payment source: MYA wallet only. MTN and Orange APIs are not used for bank transfers.')),
+                ]),
               ),
             ),
-          ),
-        ),
-      ),
-      Expanded(
-        child: GestureDetector(
-          onTap: () => setState(() => useMoMoNumber = false),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color: !useMoMoNumber ? Colors.orange : Colors.transparent,
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              tr('use_fund_account'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: !useMoMoNumber ? Colors.black : Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ),
-      ),
-    ],
-  ),
-),
-
-
-            if (useMoMoNumber) ...[
-              _sectionTitle(tr('sender_phone_title')),
-              _buildInput(
-                phoneController,
-                tr('phone_number'),
-                keyboard: TextInputType.phone,
-                suffixIcon: carrierLogo != null
-                    ? Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Image.asset(carrierLogo!, width: 24, height: 24),
-                      )
-                    : null,
-              ),
-            ] else ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: StreamBuilder<DocumentSnapshot>(
-                  stream: FirebaseFirestore.instance
-                      .collection('users')
-                      .doc(user!.uid)
-                      .snapshots(),
-                  builder: (context, snapshot) {
-                    double balance = 0;
-                    if (snapshot.hasData && snapshot.data!.exists) {
-                      final data = snapshot.data!.data() as Map<String, dynamic>;
-                      balance = (data['account_balance'] ?? 0).toDouble();
-currentBalance = balance;
-                    }
-                    return Text(
-                      '${tr('available_balance')}: ${balance.toStringAsFixed(0)} XAF',
-                      style: const TextStyle(color: Colors.white, fontSize: 16),
-                    );
-                  },
-                ),
-              ),
-            ],
             _sectionTitle(tr('choose_bank')),
             _buildDropdown(bankTypes, selectedbank, (val) => setState(() => selectedbank = val)),
             _buildInput(
@@ -331,6 +241,7 @@ currentBalance = balance;
               ],
             ),
             _buildInput(nameController, tr('bankholder_name')),
+            _buildInput(phoneController, tr('phone_number'), keyboard: TextInputType.phone),
 Column(
   crossAxisAlignment: CrossAxisAlignment.start,
   children: [
@@ -506,122 +417,41 @@ Future<String?> _askWalletPin() async {
 }
 
 Future<void> _sendPayment() async {
-  final rawNumber = phoneController.text.trim();
-  final normalizedNumber = _normalizePhoneNumber(rawNumber);
-
+  if (user == null) return;
   final amountValue = double.tryParse(amountController.text.trim()) ?? 0;
-  final feeValue = fixedFee + (amountValue * (percentageFee / 100));
-  final totalValue = amountValue + feeValue;
-
-  if (!useMoMoNumber) {
-    // Wallet-funded bank transfer: PIN verification and debit are server-side.
-    final pin = await _askWalletPin();
-    if (pin == null) return;
-    final uuid = _walletRequestId ??= const Uuid().v4();
-    _showLoadingDialog();
-    try {
-      await FirebaseFunctions.instance.httpsCallable('createWalletFundDebit').call({
-        'operation': 'bank_transfer',
-        'requestId': uuid,
-        'pin': pin,
-        'amount': amountValue,
-        'details': {
-          'bank': selectedbank,
-          'bankNumber': bankNumberController.text,
-          'bankHolder': nameController.text.trim(),
-          'phone': normalizedNumber,
-          'note': noteController.text.trim(),
-        },
-      });
-      _walletRequestId = null;
-      if (mounted) Navigator.pop(context);
-      if (!mounted) return;
-      await showAnimatedFeedbackDialog(context: context, success: true,
-        message: tr('transfer_success'),
-        onAction: () {
-          if (mounted) Navigator.pushReplacement(context,
-            MaterialPageRoute(builder: (_) => const WaitingPage()));
-        });
-    } catch (e) {
-      if (mounted) Navigator.pop(context);
-      if (mounted) _showResultDialog(success: false, message: e.toString());
-    }
-
-    return;
-  }
-
-  // Use MTN MoMo path
-  final profileSnapshot = await FirebaseFirestore.instance
-      .collection('users')
-      .doc(user!.uid)
-      .get();
-  final userFullName = profileSnapshot.data()?['fullName']?.toString() ?? '';
-  final uuid = const Uuid().v4();
-
+  final pin = await _askWalletPin();
+  if (pin == null || !mounted) return;
+  final uuid = _walletRequestId ??= const Uuid().v4();
   _showLoadingDialog();
-
   try {
-    final functions = FirebaseFunctions.instance;
-    await functions.httpsCallable('startMtnCollectionPayment').call({
+    await FirebaseFunctions.instance.httpsCallable('createWalletFundDebit').call({
+      'operation': 'bank_transfer',
       'requestId': uuid,
-      'phone': normalizedNumber,
-      'amount': totalValue.round(),
-      'baseAmount': amountValue,
-      'service': 'bank_transfer',
-      'payerMessage': 'Payment to MY AFRIQUE',
-      'payeeNote': 'Payment to MY AFRIQUE',
+      'pin': pin,
+      'amount': amountValue,
+      'details': {
+        'bank': selectedbank,
+        'bankNumber': bankNumberController.text,
+        'bankHolder': nameController.text.trim(),
+        'phone': normalizePhoneNumber(phoneController.text.trim()),
+        'note': noteController.text.trim(),
+      },
     });
-
-    var status = 'PENDING';
-    String? failReason;
-    for (var attempt = 0; attempt < 6; attempt++) {
-      await Future.delayed(const Duration(seconds: 5));
-      final result = await functions
-          .httpsCallable('checkMtnCollectionPayment')
-          .call({'requestId': uuid});
-      final data = Map<String, dynamic>.from(result.data as Map);
-      status = (data['status'] ?? 'PENDING').toString().toUpperCase();
-      final reason = (data['reason'] ?? '').toString();
-      if (reason.isNotEmpty) failReason = reason;
-      if (status == 'SUCCESSFUL' || status == 'FAILED' ||
-          status == 'REJECTED' || status == 'TIMEOUT') {
-        break;
-      }
-    }
-
-    final success = status == 'SUCCESSFUL';
-    if (mounted) Navigator.pop(context);
-
-    if (success) {
-      await FirebaseFirestore.instance.collection("mtn_payments").doc(uuid).set({
-        "transactionId": uuid,
-        "user_id": user!.uid,
-        "user_name": userFullName,
-        "sender_name": userFullName,
-        "receiver_name": nameController.text.trim(),
-        "phone": normalizedNumber,
-        "bank": selectedbank,
-        "bankNumber": bankNumberController.text,
-        "bankHolder": nameController.text,
-        "amount": amountValue,
-        "fixed_fee": fixedFee,
-        "percentage_fee": percentageFee,
-        "fee": feeValue,
-        "total": totalValue,
-        "note": noteController.text,
-        "status": "successful",
-        "payment_method": "mtn_momo",
-        "timestamp": FieldValue.serverTimestamp(),
+    _walletRequestId = null;
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    if (!mounted) return;
+    await showAnimatedFeedbackDialog(context: context, success: true,
+      message: tr('transfer_success'),
+      onAction: () {
+        if (mounted) Navigator.pushReplacement(context,
+          MaterialPageRoute(builder: (_) => const WaitingPage()));
       });
-
-      if (!mounted) return;
-      await showAnimatedFeedbackDialog(context: context, success: true, message: tr('transfer_success'), onAction: () { if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WaitingPage())); });
-    } else {
-      _showResultDialog(success: false, message: failReason ?? tr('payment_failed'));
-    }
+  } on FirebaseFunctionsException catch (e) {
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    if (mounted) _showResultDialog(success: false, message: e.message ?? e.code);
   } catch (e) {
-    Navigator.pop(context);
-    _showResultDialog(success: false, message: e.toString());
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    if (mounted) _showResultDialog(success: false, message: e.toString());
   }
 }
 

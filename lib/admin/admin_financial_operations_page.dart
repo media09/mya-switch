@@ -17,6 +17,7 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
   List<Map<String, dynamic>> _westernUnionSends = [];
   List<Map<String, dynamic>> _withdrawals = [];
   List<Map<String, dynamic>> _vertoTransfers = [];
+  List<Map<String, dynamic>> _walletServices = [];
 
   @override
   void initState() {
@@ -38,6 +39,8 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
         _withdrawals = (data['withdrawals'] as List? ?? [])
             .map((item) => Map<String, dynamic>.from(item as Map)).toList();
         _vertoTransfers = (data['vertoTransfers'] as List? ?? [])
+            .map((item) => Map<String, dynamic>.from(item as Map)).toList();
+        _walletServices = (data['walletServices'] as List? ?? [])
             .map((item) => Map<String, dynamic>.from(item as Map)).toList();
         _loading = false;
       });
@@ -201,6 +204,48 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
       ),
     );
   }
+
+  Future<void> _walletServiceAction(Map<String, dynamic> tx, String status) async {
+    var reason = '';
+    if (status == 'rejected') {
+      final value = await _askValue('Rejection reason', 'Explain why this request cannot be completed');
+      if (value == null) return;
+      reason = value;
+    }
+    await _perform(() async {
+      await _functions.httpsCallable('adminProcessWalletFundRequest').call({
+        'collection': 'mtn_payments',
+        'transactionId': tx['id'],
+        'status': status,
+        'reason': reason,
+      });
+    });
+  }
+
+  Widget _walletServiceCard(Map<String, dynamic> tx) => Card(
+    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('${tx['service_type']} · ${tx['id']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text('Network: ${tx['carrier'] ?? '-'} · Recipient: ${tx['receiver_name'] ?? '-'}'),
+        if (tx['bank'] != null && tx['bank'].toString().isNotEmpty)
+          Text('Bank: ${tx['bank']} · Account: ${tx['bank_number'] ?? '-'}'),
+        Text('Phone: ${tx['receiver_phone'] ?? '-'}'),
+        Text('Amount: ${tx['amount']} XAF · Fee: ${tx['fee']} XAF · Wallet debit: ${tx['total']} XAF'),
+        Text('User: ${tx['user_id']} · Status: ${tx['status']}'),
+        Wrap(spacing: 8, children: [
+          if (tx['status'] == 'pending')
+            ElevatedButton(onPressed: _busy ? null : () => _walletServiceAction(tx, 'approved'), child: const Text('Mark fulfilled')),
+          if (tx['status'] == 'pending')
+            OutlinedButton(onPressed: _busy ? null : () => _walletServiceAction(tx, 'rejected'), child: const Text('Reject & refund')),
+          if (tx['status'] == 'rejected' && tx['refunded'] != true)
+            ElevatedButton(onPressed: _busy ? null : () => _walletServiceAction(tx, 'rejected'), child: const Text('Reconcile refund')),
+        ]),
+        const Text('Complete the bank transfer, Mobile Money payout or airtime recharge outside the app first, then mark it fulfilled. Rejection refunds the wallet debit once.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+      ]),
+    ),
+  );
 
   Future<void> _vertoAction(Map<String, dynamic> tx, String status) async {
     String note = '';
@@ -419,6 +464,11 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
                           const Padding(padding: EdgeInsets.all(16), child: Text('No pending Western Union sends.'))
                         else
                           ..._westernUnionSends.map(_westernUnionSendCard),
+                        _sectionTitle('Wallet-funded bank, Mobile Money & airtime requests', _walletServices.length),
+                        if (_walletServices.isEmpty)
+                          const Padding(padding: EdgeInsets.all(16), child: Text('No pending wallet-funded service requests.'))
+                        else
+                          ..._walletServices.map(_walletServiceCard),
                         _sectionTitle('Verto transfers · Manual payout', _vertoTransfers.length),
                         if (_vertoTransfers.isEmpty)
                           const Padding(padding: EdgeInsets.all(16), child: Text('No pending Verto transfers.'))

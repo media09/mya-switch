@@ -27,7 +27,7 @@ class _WesternUnionSendPageState extends State<WesternUnionSendPage> {
   final emailController = TextEditingController();
   String? selectedReason;
   String? selectedRelation;
-  bool useMoMo = true;
+  bool useMoMo = false;
   double balance = 0;
   String? kycStatus;
   String? carrier;
@@ -129,7 +129,7 @@ void _submit() {
 
   final amount = double.tryParse(amountController.text) ?? 0;
   if (useMoMo) {
-    _processMoMoPayment(amount);
+    _processFundTransfer(amount);
   } else {
     if (amount + amount * (westernUnionPercentFee / 100) > balance) {
       _showError(tr('insufficient_funds'));
@@ -213,176 +213,7 @@ Future<void> _processFundTransfer(double amount) async {
 }
 
 
-Future<void> _processMoMoPayment(double amount) async {
-  final currentUser = user;
-  if (currentUser == null) {
-    _showError('login_required'.tr());
-    if (mounted) setState(() => _isSubmitting = false);
-    return;
-  }
-
-  final uuid = const Uuid().v4();
-  final fee = amount * (westernUnionPercentFee / 100);
-  final total = amount + fee;
-  String? userName;
-  Map<String, dynamic> profile = <String, dynamic>{};
-  try {
-    userName = await _getUserFullName();
-    final profileSnapshot = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(currentUser.uid)
-        .get();
-    profile = profileSnapshot.data() ?? <String, dynamic>{};
-  } catch (error) {
-    debugPrint('Optional sender profile lookup failed: $error');
-  }
-
-  _showLoading('momo_transaction_processing');
-  var loadingOpen = true;
-  void closeLoading() {
-    if (loadingOpen && mounted) {
-      loadingOpen = false;
-      Navigator.of(context, rootNavigator: true).pop();
-    }
-  }
-
-  try {
-    final functions = FirebaseFunctions.instance;
-    final startResult = await functions
-        .httpsCallable('startMtnCollectionPayment')
-        .call({
-      'requestId': uuid,
-      'phone': phoneController.text.trim(),
-      'amount': total,
-      'service': 'western_union_send',
-      'baseAmount': amount,
-      'payerMessage': 'Western Union Send',
-      'payeeNote': 'Western Union Transfer',
-    });
-
-    var status = ((startResult.data as Map)['status'] ?? 'PENDING').toString()
-        .toUpperCase();
-    var failReason = '';
-
-    for (var attempt = 0;
-        attempt < 6 && !['SUCCESSFUL', 'FAILED', 'REJECTED', 'TIMEOUT'].contains(status);
-        attempt++) {
-      await Future.delayed(const Duration(seconds: 5));
-      try {
-        final checkResult = await functions
-            .httpsCallable('checkMtnCollectionPayment')
-            .call({'requestId': uuid});
-        final result = Map<String, dynamic>.from(checkResult.data as Map);
-        status = (result['status'] ?? 'PENDING').toString().toUpperCase();
-        failReason = (result['reason'] ?? '').toString();
-      } catch (error) {
-        debugPrint('MTN service payment status is still pending: $error');
-        status = 'PENDING';
-      }
-    }
-
-    closeLoading();
-    if (!mounted) return;
-
-    if (status == 'SUCCESSFUL') {
-      final transactionData = {
-        'transactionId': uuid,
-        'user_id': currentUser.uid,
-        'user_name': userName ?? '',
-        'sender_name': userName ?? '',
-        'sender_phone': profile['phone']?.toString() ?? '',
-        'sender_email': currentUser.email ?? '',
-        'recipient_name': nameController.text.trim(),
-        'receiver_name': nameController.text.trim(),
-        'recipient_country': countryController.text,
-        'recipient_city': cityController.text,
-        'recipient_phone': phoneController.text,
-        'recipient_email': emailController.text,
-        'reason': selectedReason,
-        'relation': selectedRelation,
-        'type': 'send',
-        'amount': amount,
-        'fee': fee,
-        'total': total,
-        'currency': 'XAF',
-        'fee_percent': westernUnionPercentFee,
-        'payment_method': 'momo',
-        'payment_status': 'successful',
-        'payment_reference': uuid,
-        'payout_amount': amount,
-        'payout_currency': 'XAF',
-        'timestamp': FieldValue.serverTimestamp(),
-        'created_at': FieldValue.serverTimestamp(),
-        'updated_at': FieldValue.serverTimestamp(),
-        'status': 'pending',
-      };
-
-      final completion = await FirebaseFunctions.instance
-          .httpsCallable('completeMtnWesternUnionSend')
-          .call({
-        'requestId': uuid,
-        'service': 'western_union_send',
-        'amount': amount,
-        'total': total,
-        'details': {
-          'recipientName': nameController.text.trim(),
-          'country': countryController.text,
-          'city': cityController.text,
-          'phone': phoneController.text.trim(),
-          'email': emailController.text.trim(),
-          'reason': selectedReason,
-          'relation': selectedRelation,
-        },
-      });
-      final completionData =
-          Map<String, dynamic>.from(completion.data as Map);
-      transactionData['fee'] = completionData['fee'] ?? fee;
-      transactionData['total'] = completionData['total'] ?? total;
-      transactionData['fee_percent'] = westernUnionPercentFee;
-
-      if (completionData['duplicateRequest'] != true) {
-        try {
-          final emailHtml = westernUnionSendEmailTemplate(
-          userName: userName ?? 'User',
-          transactionData: transactionData,
-        );
-        await FirebaseFirestore.instance.collection('mail').add({
-          'to': currentUser.email,
-          'message': {
-            'subject': 'Western Union Send - Transaction Submitted',
-            'html': emailHtml,
-          },
-        });
-        } catch (error) {
-          debugPrint('Western Union notification email failed: $error');
-        }
-      }
-
-      if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const WaitingPage()),
-      );
-    } else if (['FAILED', 'REJECTED', 'TIMEOUT'].contains(status)) {
-      _showError(failReason.isNotEmpty ? failReason : 'transaction_failed'.tr());
-    } else {
-      _showError('Payment confirmation is pending. Do not submit the payment again until its status is confirmed.');
-    }
-  } on FirebaseFunctionsException catch (error) {
-    closeLoading();
-    if (mounted) _showError(error.message ?? 'payment_request_failed'.tr());
-  } catch (error) {
-    closeLoading();
-    if (mounted) _showError('payment_request_failed'.tr());
-    debugPrint('Western Union MTN payment error: $error');
-  } finally {
-    if (mounted) setState(() => _isSubmitting = false);
-  }
-}
-
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), backgroundColor: Colors.red));
-  }
+void _showError(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), backgroundColor: Colors.red));
 
 void _showLoading([String message = 'transaction_processing']) {
   showDialog(
@@ -435,7 +266,7 @@ void _showLoading([String message = 'transaction_processing']) {
           key: _formKey,
          child: Column(
   children: [
-    _buildRadioSwitch(),
+    Card(child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [Icon(Icons.account_balance_wallet, color: Theme.of(context).colorScheme.primary), const SizedBox(width: 10), const Expanded(child: Text('All Western Union sends are paid from your MYA wallet.'))]))),
     if (!useMoMo)
   Padding(
     padding: const EdgeInsets.symmetric(vertical: 12),

@@ -188,7 +188,7 @@
   "login_error_generic": "Login error. Please try again.",
   "no_user_found_phone": "No user found with this phone number.",
   "no_email_linked_phone": "No email linked to this phone number.",
-  "phone_verification_failed": "Phone verification failed: {{message}}",
+  "phone_verification_failed": "Phone verification failed: {}",
   "incorrect_password_auth_failed": "Incorrect password or authentication failed.",
   "phone_login_error": "Phone login error. Please try again.",
   "google_sign_in_error": "Google sign-in error: {{error}}",

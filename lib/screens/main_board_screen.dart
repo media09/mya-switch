@@ -88,8 +88,9 @@ Future<void> _secureAccessCheck() async {
     if (user != null) {
       final doc =
           await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      if (!mounted) return;
       final data = doc.data();
-      if (data != null && data.containsKey('account_balance')) {
+      if (data != null && data['account_balance'] is num) {
         setState(() {
           accountBalance = (data['account_balance'] as num).toDouble();
         });
@@ -168,7 +169,7 @@ void _detectCarrier(String number) {
 
   final feePercentage = await _getMoMoFeePercentage();
 
-  await showDialog(
+  final topUpDetails = await showDialog<Map<String, dynamic>>(
     context: context,
     barrierDismissible: true,
     builder: (context) {
@@ -312,8 +313,10 @@ void _detectCarrier(String number) {
                           return;
                         }
 
-                        Navigator.pop(context);
-                        _processMoMoPayment(phone, parsedAmount);
+                        Navigator.pop(context, {
+                          'phone': phone,
+                          'amount': parsedAmount,
+                        });
                       },
                       child: Text("fund".tr()),
                     ),
@@ -326,6 +329,17 @@ void _detectCarrier(String number) {
         },
       );
     },
+  );
+
+  numberController.dispose();
+  amountController.dispose();
+
+  // Start provider processing after the input dialog has completely closed.
+  // Avoid replacing a route while its dialog subtree is deactivating.
+  if (!mounted || topUpDetails == null) return;
+  await _processMoMoPayment(
+    topUpDetails['phone'] as String,
+    (topUpDetails['amount'] as num).toDouble(),
   );
 }
 
@@ -616,11 +630,25 @@ Text('prepaid_funds'.tr(), style: const TextStyle(color: Colors.black)),
                           style:
                               TextStyle(color: Colors.white70, fontSize: 16)),
                       const SizedBox(height: 4),
-                      Text('${accountBalance.toStringAsFixed(0)} XAF',
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '${accountBalance.toStringAsFixed(0)} XAF',
+                              maxLines: 1,
+                              softWrap: false,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 28,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 20),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
