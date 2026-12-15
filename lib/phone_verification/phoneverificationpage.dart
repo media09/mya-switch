@@ -107,8 +107,16 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
 
         verificationFailed: (e) {
           if (!mounted) return;
+          final detail = e.message?.trim().isNotEmpty == true
+              ? e.message!.trim()
+              : 'No additional details from Firebase Authentication.';
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('phone_verification_failed'.tr(args: [e.message ?? '']))),
+            SnackBar(
+              content: Text(
+                'phone_verification_failed'.tr(args: ['${e.code}: $detail']),
+              ),
+              duration: const Duration(seconds: 7),
+            ),
           );
           setState(() => _verifying = false);
         },
