@@ -19,7 +19,7 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
   String? requestId;
   static const mtn = ['67','650','651','652','653','654','680','681','682','683','684'];
   static const orange = ['69','655','656','657','658','659','685','686','687','688','689'];
-  String digits(String value) { var v = value.replaceAll(RegExp(r'\\D'), ''); if (v.startsWith('237')) v = v.substring(3); return v; }
+  String digits(String value) { var v = value.replaceAll(RegExp(r'\D'), ''); if (v.startsWith('237')) v = v.substring(3); return v; }
 
   @override
   void initState() { super.initState(); amount.addListener(() => setState(() {})); }
