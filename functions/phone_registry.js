@@ -100,7 +100,7 @@ exports.lookupVerifiedPhone = functions
   });
 
 exports.registerVerifiedPhone = functions
-  .runWith({ enforceAppCheck: true })
+  .runWith({ enforceAppCheck: true, secrets: ["PHONE_REGISTRY_HMAC_KEY"] })
   .https.onCall(async (data, context) => {
     requireAppCheck(context);
     const uid = requireAuth(context);
@@ -147,11 +147,13 @@ exports.registerVerifiedPhone = functions
 
       const role = alreadyOwnsPrimary ? "secondary" : "primary";
 
-      if (!primaryAlreadyRegistered && phone !== primaryPhone) {
+      // The first verified number must match the unverified phone saved at sign-up.
+      // Secondary numbers are allowed only after the primary ownership record exists.
+      if (!alreadyOwnsPrimary && (!primaryPhone || phone !== primaryPhone)) {
         throw new functions.https.HttpsError("failed-precondition", "Verify the primary phone number saved during registration first.");
       }
-      if (primaryAlreadyRegistered && phone === primaryPhone && !existing.includes(primaryPhone)) {
-        throw new functions.https.HttpsError("failed-precondition", "The primary phone ownership record is inconsistent. Contact support.");
+      if (alreadyOwnsPrimary && phone === primaryPhone) {
+        throw new functions.https.HttpsError("already-exists", "The primary phone number is already verified on this account.");
       }
 
       transaction.set(ownershipRef, {
@@ -178,7 +180,7 @@ exports.registerVerifiedPhone = functions
   });
 
 exports.removeVerifiedPhone = functions
-  .runWith({ enforceAppCheck: true })
+  .runWith({ enforceAppCheck: true, secrets: ["PHONE_REGISTRY_HMAC_KEY"] })
   .https.onCall(async (data, context) => {
     requireAppCheck(context);
     const uid = requireAuth(context);
@@ -218,7 +220,7 @@ exports.removeVerifiedPhone = functions
   });
 
 exports.loginWithVerifiedPhone = functions
-  .runWith({ enforceAppCheck: true })
+  .runWith({ enforceAppCheck: true, secrets: ["PHONE_REGISTRY_HMAC_KEY"] })
   .https.onCall(async (data, context) => {
     requireAppCheck(context);
     const phone = normalizePhone(data && data.phoneNumber);
