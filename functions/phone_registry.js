@@ -80,69 +80,14 @@ async function enforceLookupRateLimit(context, phone) {
   });
 }
 
-async function resolvePhoneOwner(phone) {
-  const ownershipRef = db().collection("phone_ownership").doc(phoneDocId(phone));
-  const existing = await ownershipRef.get();
-  if (existing.exists && existing.data().active === true) return existing.data();
-
-  const localCameroon = phone.startsWith("+237") ? phone.substring(4) : phone;
-  const [e164Matches, localMatches] = await Promise.all([
-    db().collection("users").where("verifiedPhones", "array-contains", phone).get(),
-    db().collection("users").where("verifiedPhones", "array-contains", localCameroon).get(),
-  ]);
-  const candidates = new Map();
-  [...e164Matches.docs, ...localMatches.docs].forEach((doc) => candidates.set(doc.id, doc));
-  if (candidates.size > 1) {
-    throw new functions.https.HttpsError("failed-precondition", "This phone number has conflicting legacy ownership records. Contact support.");
-  }
-  if (candidates.size === 0) return null;
-
-  const [uid, profileDoc] = [...candidates.entries()][0];
-  const profile = profileDoc.data() || {};
-  const storedNumbers = Array.isArray(profile.verifiedPhones) ? profile.verifiedPhones : [];
-  const isVerified = storedNumbers.some((stored) => {
-    try { return normalizePhone(stored) === phone; } catch (_) { return false; }
-  });
-  if (!isVerified) return null;
-  let role = "secondary";
-  if (profile.phone) {
-    try { if (normalizePhone(profile.phone) === phone) role = "primary"; } catch (_) {}
-  }
-
-  return db().runTransaction(async (transaction) => {
-    const userRef = db().collection("users").doc(uid);
-    const [current, freshProfile] = await Promise.all([
-      transaction.get(ownershipRef),
-      transaction.get(userRef),
-    ]);
-    if (current.exists && current.data().active === true) return current.data();
-    if (!freshProfile.exists) return null;
-    const freshNumbers = Array.isArray(freshProfile.data().verifiedPhones) ?
-      freshProfile.data().verifiedPhones : [];
-    const stillVerified = freshNumbers.some((stored) => {
-      try { return normalizePhone(stored) === phone; } catch (_) { return false; }
-    });
-    if (!stillVerified) return null;
-    transaction.set(ownershipRef, {
-      userId: uid,
-      phone,
-      role,
-      active: true,
-      verifiedAt: require("firebase-admin").firestore.FieldValue.serverTimestamp(),
-      updatedAt: require("firebase-admin").firestore.FieldValue.serverTimestamp(),
-      migratedFromLegacyProfile: true,
-    });
-    return { userId: uid, phone, role, active: true };
-  });
-}
-
 exports.lookupVerifiedPhone = functions
   .runWith({ enforceAppCheck: true })
   .https.onCall(async (data, context) => {
     requireAppCheck(context);
     const phone = normalizePhone(data && data.phoneNumber);
     await enforceLookupRateLimit(context, phone);
-    const record = await resolvePhoneOwner(phone);
+    const snap = await db().collection("phone_ownership").doc(phoneDocId(phone)).get();
+    const record = snap.exists ? snap.data() : null;
     return { registered: !!(record && record.active === true) };
   });
 
@@ -168,43 +113,25 @@ exports.registerVerifiedPhone = functions
         throw new functions.https.HttpsError("not-found", "MYA SWITCH profile not found.");
       }
       const profile = userSnap.data() || {};
-      const existing = Array.isArray(profile.verifiedPhones) ? profile.verifiedPhones.map(normalizePhone) : [];
       const primaryPhone = profile.phone ? normalizePhone(profile.phone) : "";
       const currentOwner = ownershipSnap.exists ? ownershipSnap.data() : null;
-
-      // Reject legacy profile ownership as well as claims already present in
-      // the central registry. The registry transaction serializes new claims.
-      const legacyVerified = await transaction.get(
-        db().collection("users").where("verifiedPhones", "array-contains", phone)
+      const ownedQuery = await transaction.get(
+        db().collection("phone_ownership").where("userId", "==", uid)
       );
-      const legacyPrimary = await transaction.get(
-        db().collection("users").where("phone", "==", phone)
-      );
-      const localCameroon = phone.startsWith("+237") ? phone.substring(4) : phone;
-      const legacyLocalPrimary = await transaction.get(
-        db().collection("users").where("phone", "==", localCameroon)
-      );
-      const legacyLocalVerified = await transaction.get(
-        db().collection("users").where("verifiedPhones", "array-contains", localCameroon)
-      );
-      if ([...legacyVerified.docs, ...legacyPrimary.docs, ...legacyLocalPrimary.docs,
-        ...legacyLocalVerified.docs].some((doc) => doc.id !== uid)) {
-        throw new functions.https.HttpsError("already-exists", "This phone number is already associated with another account.");
-      }
+      const activeOwned = ownedQuery.docs.filter((doc) => doc.data().active === true);
+      const alreadyOwnsPrimary = activeOwned.some((doc) => doc.data().role === "primary");
 
       if (currentOwner && currentOwner.active === true && currentOwner.userId !== uid) {
         throw new functions.https.HttpsError("already-exists", "This phone number is already associated with another account.");
       }
-      if (existing.includes(phone) && currentOwner && currentOwner.userId === uid) {
+      if (currentOwner && currentOwner.active === true && currentOwner.userId === uid) {
         return;
       }
-      if (existing.length >= MAX_VERIFIED_PHONES) {
+      if (activeOwned.length >= MAX_VERIFIED_PHONES) {
         throw new functions.https.HttpsError("resource-exhausted", "A maximum of three verified phone numbers is allowed.");
       }
 
-      const primaryAlreadyRegistered = existing.some((number) => number === primaryPhone) ||
-        (currentOwner && currentOwner.userId === uid && currentOwner.role === "primary");
-      const role = primaryAlreadyRegistered ? "secondary" : "primary";
+      const role = alreadyOwnsPrimary ? "secondary" : "primary";
 
       if (!primaryAlreadyRegistered && phone !== primaryPhone) {
         throw new functions.https.HttpsError("failed-precondition", "Verify the primary phone number saved during registration first.");
@@ -283,7 +210,8 @@ exports.loginWithVerifiedPhone = functions
     const phone = normalizePhone(data && data.phoneNumber);
     const proof = await verifyPhoneProof(data && data.phoneAuthIdToken, phone);
 
-    const ownership = await resolvePhoneOwner(phone);
+    const ownershipSnap = await db().collection("phone_ownership").doc(phoneDocId(phone)).get();
+    const ownership = ownershipSnap.exists ? ownershipSnap.data() : null;
     if (!ownership || ownership.active !== true || !ownership.userId) {
       throw new functions.https.HttpsError("not-found", "No MYA SWITCH account is associated with this verified number.");
     }
@@ -325,16 +253,15 @@ exports.getVerifiedPhoneStatus = functions
     if (!profileSnap.exists) {
       throw new functions.https.HttpsError("not-found", "MYA SWITCH profile not found.");
     }
-    const profile = profileSnap.data() || {};
-    const phones = Array.isArray(profile.verifiedPhones) ? profile.verifiedPhones : [];
-    const primaryPhone = String(profile.phone || "");
-    const primaryVerified = !!primaryPhone && (phones.includes(primaryPhone) ||
-      phones.some((phone) => normalizePhone(phone) === normalizePhone(primaryPhone)));
+    const owned = await db().collection("phone_ownership").where("userId", "==", uid).get();
+    const records = owned.docs.map((doc) => doc.data()).filter((record) => record.active === true);
+    const primaryPhone = String(profileSnap.data().phone || "");
+    const primaryVerified = records.some((record) => record.role === "primary");
     return {
       primaryPhone,
-      primaryVerified: !!primaryVerified,
-      verifiedPhones: phones,
-      remainingSlots: Math.max(0, MAX_VERIFIED_PHONES - phones.length),
+      primaryVerified,
+      verifiedPhones: records.map((record) => record.phone),
+      remainingSlots: Math.max(0, MAX_VERIFIED_PHONES - records.length),
     };
   });
 
