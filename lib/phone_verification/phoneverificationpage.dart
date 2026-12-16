@@ -178,7 +178,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
             title: Text(number, style: const TextStyle(color: Colors.white)),
             subtitle: Text(_normalizePhone(number) == _normalizePhone(primaryPhone) ? 'Primary number' : 'Secondary number',
               style: const TextStyle(color: Colors.white60)),
-            trailing: number == primaryPhone ? const Icon(Icons.lock, color: Colors.white54) :
+            trailing: _normalizePhone(number) == _normalizePhone(primaryPhone) ? const Icon(Icons.lock, color: Colors.white54) :
               IconButton(icon: const Icon(Icons.delete, color: Colors.red),
                 onPressed: _verifying ? null : () => _removeNumber(number)),
           )),
