@@ -340,7 +340,9 @@ exports.getVerifiedPhoneStatus = functions
     let normalizedPrimaryPhone = "";
     try {
       if (primaryPhone) normalizedPrimaryPhone = normalizePhone(primaryPhone);
-    } catch (_) {}
+    } catch (_) {
+      // Invalid legacy profile values remain unverified until corrected.
+    }
     const primaryVerified = records.some((record) => {
       if (record.role !== "primary") return false;
       try { return normalizePhone(record.phone) === normalizedPrimaryPhone; } catch (_) { return false; }
