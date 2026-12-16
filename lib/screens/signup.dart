@@ -144,7 +144,7 @@ Future<void> _handleGoogleSignup() async {
                   ),
                   validator: (value) {
                     if (value == null || value.isEmpty) return tr('enter_email');
-                    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}.hasMatch(value)) {
+                    if (!RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$').hasMatch(value)) {
                       return tr('invalid_email');
                     }
                     return null;
