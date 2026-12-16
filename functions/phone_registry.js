@@ -52,6 +52,23 @@ function requireAuth(context) {
   return context.auth.uid;
 }
 
+function validatePhoneTokenClaims(decoded, expectedPhone, nowSeconds = Date.now() / 1000) {
+  const tokenPhone = normalizePhone(decoded.phone_number);
+  const signInProvider = decoded.firebase && decoded.firebase.sign_in_provider;
+  if (signInProvider !== "phone") {
+    throw new functions.https.HttpsError("permission-denied", "A fresh phone authentication is required.");
+  }
+  const authTime = Number(decoded.auth_time || 0);
+  const authAgeSeconds = nowSeconds - authTime;
+  if (!authTime || authAgeSeconds < -60 || authAgeSeconds > 300) {
+    throw new functions.https.HttpsError("permission-denied", "The phone verification proof is too old. Request a new code.");
+  }
+  if (tokenPhone !== expectedPhone) {
+    throw new functions.https.HttpsError("permission-denied", "The verified phone does not match the requested number.");
+  }
+  return decoded;
+}
+
 async function verifyPhoneProof(idToken, expectedPhone) {
   if (typeof idToken !== "string" || idToken.length < 20) {
     throw new functions.https.HttpsError("invalid-argument", "A verified phone session is required.");
@@ -62,20 +79,7 @@ async function verifyPhoneProof(idToken, expectedPhone) {
   } catch (_) {
     throw new functions.https.HttpsError("permission-denied", "The phone verification session is invalid or expired.");
   }
-  const tokenPhone = normalizePhone(decoded.phone_number);
-  const signInProvider = decoded.firebase && decoded.firebase.sign_in_provider;
-  if (signInProvider !== "phone") {
-    throw new functions.https.HttpsError("permission-denied", "A fresh phone authentication is required.");
-  }
-  const authTime = Number(decoded.auth_time || 0);
-  const authAgeSeconds = (Date.now() / 1000) - authTime;
-  if (!authTime || authAgeSeconds < -60 || authAgeSeconds > 300) {
-    throw new functions.https.HttpsError("permission-denied", "The phone verification proof is too old. Request a new code.");
-  }
-  if (tokenPhone !== expectedPhone) {
-    throw new functions.https.HttpsError("permission-denied", "The verified phone does not match the requested number.");
-  }
-  return decoded;
+  return validatePhoneTokenClaims(decoded, expectedPhone);
 }
 
 function isEmailPasswordAccount(userRecord) {
@@ -316,6 +320,6 @@ exports.getVerifiedPhoneStatus = functions
   });
 
 Object.defineProperty(exports, "_phoneRegistryTestUtils", {
-  value: { normalizePhone, phoneDocId, getPhoneRegistrationRole },
+  value: { normalizePhone, phoneDocId, getPhoneRegistrationRole, validatePhoneTokenClaims },
   enumerable: false,
 });
