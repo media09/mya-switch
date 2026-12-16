@@ -55,6 +55,31 @@ function isEmailPasswordAccount(userRecord) {
   return (userRecord.providerData || []).some((provider) => provider.providerId === "password");
 }
 
+async function enforceLookupRateLimit(context, phone) {
+  const ip = String(context.rawRequest && context.rawRequest.ip || "");
+  if (!ip) {
+    throw new functions.https.HttpsError("failed-precondition", "Unable to validate this request. Please try again.");
+  }
+  const hour = Math.floor(Date.now() / 3600000);
+  const collection = db().collection("phone_lookup_limits");
+  const ipRef = collection.doc(crypto.createHash("sha256").update("ip:" + ip + ":" + hour).digest("hex"));
+  const phoneRef = collection.doc(crypto.createHash("sha256").update("phone:" + phone + ":" + hour).digest("hex"));
+  await db().runTransaction(async (transaction) => {
+    const [ipSnap, phoneSnap] = await Promise.all([
+      transaction.get(ipRef),
+      transaction.get(phoneRef),
+    ]);
+    const ipCount = ipSnap.exists ? Number(ipSnap.data().count || 0) : 0;
+    const phoneCount = phoneSnap.exists ? Number(phoneSnap.data().count || 0) : 0;
+    if (ipCount >= 20 || phoneCount >= 4) {
+      throw new functions.https.HttpsError("resource-exhausted", "Too many phone checks. Please try again later.");
+    }
+    const expiresAt = new Date((hour + 2) * 3600000);
+    transaction.set(ipRef, { count: ipCount + 1, expiresAt });
+    transaction.set(phoneRef, { count: phoneCount + 1, expiresAt });
+  });
+}
+
 async function resolvePhoneOwner(phone) {
   const ownershipRef = db().collection("phone_ownership").doc(phoneDocId(phone));
   const existing = await ownershipRef.get();
@@ -105,6 +130,7 @@ exports.lookupVerifiedPhone = functions
   .https.onCall(async (data, context) => {
     requireAppCheck(context);
     const phone = normalizePhone(data && data.phoneNumber);
+    await enforceLookupRateLimit(context, phone);
     const record = await resolvePhoneOwner(phone);
     return { registered: !!(record && record.active === true) };
   });
