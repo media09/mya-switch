@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 process.env.PHONE_REGISTRY_HMAC_KEY = "test-only-phone-registry-key-32-characters-minimum";
 const { _phoneRegistryTestUtils } = require("../phone_registry");
+const { getPhoneRegistrationRole } = _phoneRegistryTestUtils;
 
 test("normalizes Cameroon local numbers to E.164", () => {
   assert.equal(_phoneRegistryTestUtils.normalizePhone("677123456"), "+237677123456");
@@ -26,4 +27,33 @@ test("uses a deterministic HMAC registry document id", () => {
   const second = _phoneRegistryTestUtils.phoneDocId("677123456");
   assert.equal(first, second);
   assert.match(first, /^[a-f0-9]{64}$/);
+});
+
+test("requires the sign-up primary number to be verified first", () => {
+  assert.equal(getPhoneRegistrationRole("+237677123456", "+237677123456", []), "primary");
+  assert.throws(
+    () => getPhoneRegistrationRole("+237677123456", "+237699999999", []),
+    /Verify the primary phone number saved during registration first/,
+  );
+});
+
+test("allows secondary numbers only after the primary is registered", () => {
+  const owned = [{ role: "primary" }];
+  assert.equal(getPhoneRegistrationRole("+237677123456", "+237699999999", owned), "secondary");
+});
+
+test("enforces three verified numbers including the primary", () => {
+  const owned = [{ role: "primary" }, { role: "secondary" }, { role: "secondary" }];
+  assert.throws(
+    () => getPhoneRegistrationRole("+237677123456", "+237688888888", owned),
+    /maximum of three verified phone numbers/,
+  );
+});
+
+test("does not allow re-registering the primary as a secondary", () => {
+  const owned = [{ role: "primary" }];
+  assert.throws(
+    () => getPhoneRegistrationRole("+237677123456", "+237677123456", owned),
+    /primary phone number is already verified/,
+  );
 });
