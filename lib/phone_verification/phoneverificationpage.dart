@@ -44,8 +44,9 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
       setState(() {
         verifiedNumbers = numbers;
         primaryPhone = primary;
-        primaryVerified = primary.isNotEmpty && numbers.contains(primary);
+        primaryVerified = primary.isNotEmpty && numbers.any((number) => _normalizePhone(number) == _normalizePhone(primary));
         _loading = false;
+        _verifying = false;
         if (!primaryVerified && primary.isNotEmpty && _phoneController.text.isEmpty) {
           final country = primary.startsWith('+') ? Country.tryParse(primary) : null;
           if (country != null) {
@@ -64,16 +65,23 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
   String get _fullPhone => '+' + _selectedCountry.phoneCode +
       _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
 
+  String _normalizePhone(String value) {
+    var digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length == 9) digits = '237' + digits;
+    if (digits.startsWith('237')) return '+' + digits;
+    return value.startsWith('+') ? '+' + digits : value;
+  }
+
   Future<void> _checkAndSendCode() async {
     final digits = _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
     final phone = _fullPhone;
     if (digits.length < 6 || digits.length > 14) {
       setState(() => _error = 'phone_number_invalid'.tr()); return;
     }
-    if (!primaryVerified && phone != primaryPhone) {
+    if (!primaryVerified && _normalizePhone(phone) != _normalizePhone(primaryPhone)) {
       setState(() => _error = 'Verify your primary phone number first.'); return;
     }
-    if (primaryVerified && verifiedNumbers.contains(phone)) {
+    if (primaryVerified && verifiedNumbers.any((number) => _normalizePhone(number) == _normalizePhone(phone))) {
       setState(() => _error = 'phone_number_already_verified'.tr()); return;
     }
     if (primaryVerified && verifiedNumbers.length >= 3) {
@@ -164,7 +172,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
           ...verifiedNumbers.map((number) => ListTile(
             leading: const Icon(Icons.verified, color: Colors.green),
             title: Text(number, style: const TextStyle(color: Colors.white)),
-            subtitle: Text(number == primaryPhone ? 'Primary number' : 'Secondary number',
+            subtitle: Text(_normalizePhone(number) == _normalizePhone(primaryPhone) ? 'Primary number' : 'Secondary number',
               style: const TextStyle(color: Colors.white60)),
             trailing: number == primaryPhone ? const Icon(Icons.lock, color: Colors.white54) :
               IconButton(icon: const Icon(Icons.delete, color: Colors.red),
