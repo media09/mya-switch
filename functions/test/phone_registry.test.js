@@ -17,7 +17,7 @@ test("normalizes international E.164 numbers", () => {
 });
 
 test("rejects malformed phone numbers", () => {
-  assert.throws(() => _phoneRegistryTestUtils.normalizePhone("12345"), {code: "functions/invalid-argument",});
+  assert.throws(() => _phoneRegistryTestUtils.normalizePhone("12345"), {code: "invalid-argument",});
 });
 
 test("uses a deterministic HMAC registry document id", () => {
@@ -36,12 +36,12 @@ test("requires the sign-up primary number to be verified first", () => {
 });
 
 test("allows secondary numbers only after the primary is registered", () => {
-  const owned = [{role: "primary"}];
+  const owned = [{role: "primary", phone: "+237677123456"}];
   assert.equal(getPhoneRegistrationRole("+237677123456", "+237699999999", owned), "secondary");
 });
 
 test("enforces three verified numbers including the primary", () => {
-  const owned = [{role: "primary"}, {role: "secondary"}, {role: "secondary"}];
+  const owned = [{role: "primary", phone: "+237677123456"}, {role: "secondary"}, {role: "secondary"}];
   assert.throws(
     () => getPhoneRegistrationRole("+237677123456", "+237688888888", owned),
     /maximum of three verified phone numbers/,
