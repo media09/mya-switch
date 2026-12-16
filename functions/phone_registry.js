@@ -109,6 +109,12 @@ exports.registerVerifiedPhone = functions
     }
 
     const proof = await verifyPhoneProof(data && data.phoneAuthIdToken, phone);
+    if (proof.uid !== uid) {
+      const phoneIdentityProfile = await db().collection("users").doc(proof.uid).get();
+      if (phoneIdentityProfile.exists) {
+        throw new functions.https.HttpsError("already-exists", "This phone identity is already attached to another MYA SWITCH account.");
+      }
+    }
 
     await db().runTransaction(async (transaction) => {
       const userSnap = await transaction.get(userRef);
@@ -223,6 +229,12 @@ exports.loginWithVerifiedPhone = functions
     const userRecord = await auth().getUser(ownership.userId);
     if (isEmailPasswordAccount(userRecord) && !userRecord.emailVerified) {
       throw new functions.https.HttpsError("failed-precondition", "Verify your account email before signing in.");
+    }
+    if (proof.uid !== ownership.userId) {
+      const phoneIdentityProfile = await db().collection("users").doc(proof.uid).get();
+      if (phoneIdentityProfile.exists) {
+        throw new functions.https.HttpsError("failed-precondition", "This phone identity is attached to a different MYA SWITCH account. Contact support.");
+      }
     }
     const profileSnap = await db().collection("users").doc(ownership.userId).get();
     if (!profileSnap.exists) {
