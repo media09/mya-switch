@@ -157,6 +157,18 @@ Future<void> _loginWithPhoneAndPassword() async {
       onFailed: (error) {
         if (mounted) _showMessage(error.message ?? 'Phone verification failed.');
       },
+      onAutoVerified: (credential) async {
+        try {
+          final result = await PhoneAuthService.loginWithCredential(
+            credential: credential,
+            phoneNumber: phoneNumber,
+          );
+          final user = result.user;
+          if (user != null) await _checkUserProfileAndNavigate(user);
+        } catch (error) {
+          if (mounted) _showMessage(error.toString());
+        }
+      },
       onCodeSent: (verificationId) {
         if (!mounted) return;
         Navigator.push(context, MaterialPageRoute(builder: (_) => _PhoneLoginCodeScreen(
