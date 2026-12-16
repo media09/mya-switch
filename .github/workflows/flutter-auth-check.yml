@@ -71,35 +71,8 @@ jobs:
         run: |
           npm audit --json > npm-audit.json || true
           node -e 'const report = require("./npm-audit.json"); const entries = Object.entries(report.vulnerabilities || {}); const counts = {}; for (const [, item] of entries) counts[item.severity] = (counts[item.severity] || 0) + 1; console.log("Dependency advisories:", counts); for (const [name, item] of entries) console.log(item.severity.toUpperCase(), name, "range:", item.range, "fix:", JSON.stringify(item.fixAvailable));'
-      - name: Apply compatible dependency fixes
-        if: github.event.pull_request.head.ref == 'feature/wallet-financial-integrity'
-        run: npm audit fix --no-fund --no-progress || true
       - name: Lint Firebase Functions
         run: npm run lint
-      - name: Commit compatible dependency updates
-        if: github.event.pull_request.head.ref == 'feature/wallet-financial-integrity'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json
-          if git diff --cached --quiet; then
-            echo "No compatible dependency changes to commit."
-            exit 0
-          fi
-          git commit -m "Apply compatible Functions dependency security updates"
-          git fetch origin "${{ github.event.pull_request.head.ref }}"
-          git rebase "origin/${{ github.event.pull_request.head.ref }}"
-          git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
-      - name: Upload compatible dependency updates
-        if: github.event.pull_request.head.ref == 'feature/wallet-financial-integrity'
-        uses: actions/upload-artifact@v4
-        with:
-          name: functions-dependency-updates
-          path: |
-            functions/package.json
-            functions/package-lock.json
-          if-no-files-found: error
-
   wallet-security-emulator:
     runs-on: ubuntu-latest
     timeout-minutes: 30
