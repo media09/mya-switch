@@ -807,5 +807,6 @@
   "primary_phone_verification_required": "Vérifiez d’abord le numéro principal enregistré lors de votre inscription avant de gérer d’autres numéros.",
   "verify_primary_phone_first": "Vous devez d’abord vérifier votre numéro principal.",
   "primary_number": "Numéro principal",
-  "secondary_number": "Numéro secondaire"
+  "secondary_number": "Numéro secondaire",
+  "phone_saved_unverified_note": "Ce numéro sera enregistré sans vérification SMS. Vous pourrez le vérifier plus tard dans les paramètres du compte."
 }
