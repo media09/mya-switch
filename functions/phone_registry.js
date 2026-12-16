@@ -99,7 +99,15 @@ exports.registerVerifiedPhone = functions
       const legacyPrimary = await transaction.get(
         db().collection("users").where("phone", "==", phone)
       );
-      if ([...legacyVerified.docs, ...legacyPrimary.docs].some((doc) => doc.id !== uid)) {
+      const localCameroon = phone.startsWith("+237") ? phone.substring(4) : phone;
+      const legacyLocalPrimary = await transaction.get(
+        db().collection("users").where("phone", "==", localCameroon)
+      );
+      const legacyLocalVerified = await transaction.get(
+        db().collection("users").where("verifiedPhones", "array-contains", localCameroon)
+      );
+      if ([...legacyVerified.docs, ...legacyPrimary.docs, ...legacyLocalPrimary.docs,
+        ...legacyLocalVerified.docs].some((doc) => doc.id !== uid)) {
         throw new functions.https.HttpsError("already-exists", "This phone number is already associated with another account.");
       }
 
