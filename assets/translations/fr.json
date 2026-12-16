@@ -803,5 +803,9 @@
   "wallet_topup_pending": "MTN n’a pas encore confirmé ce paiement. Ne lancez pas une deuxième recharge pour le même paiement. Votre demande est enregistrée ; vérifiez de nouveau son statut dans quelques instants.",
   "wallet_topup_failed": "MTN n’a pas confirmé ce paiement. Votre portefeuille n’a pas été crédité.",
   "wallet_topup_check_again": "Vérifier à nouveau",
-  "wallet_credit_amount": "Montant crédité au portefeuille"
+  "wallet_credit_amount": "Montant crédité au portefeuille",
+  "primary_phone_verification_required": "Vérifiez d’abord le numéro principal enregistré lors de votre inscription avant de gérer d’autres numéros.",
+  "verify_primary_phone_first": "Vous devez d’abord vérifier votre numéro principal.",
+  "primary_number": "Numéro principal",
+  "secondary_number": "Numéro secondaire"
 }
