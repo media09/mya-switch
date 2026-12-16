@@ -247,7 +247,7 @@ hintText: 'phone'.tr(),
             alignment: Alignment.center,
             child: TextButton(
               onPressed: _isLoading ? null : () => Navigator.pushNamed(context, '/signup'),
-              child: Text('create_account'.tr()),
+              child: Text('sign_up'.tr()),
             ),
           ),
         ],
@@ -482,9 +482,9 @@ Padding(
 
 class _PhoneLoginCodeScreen extends StatefulWidget {
   final String verificationId, phoneNumber;
-  final Future<void> Function(PhoneAuthCredential credential) onCredential;
+  final Future<void> Function(String code) onCode;
   const _PhoneLoginCodeScreen({required this.verificationId, required this.phoneNumber,
-    required this.onCredential});
+    required this.onCode});
   @override
   State<_PhoneLoginCodeScreen> createState() => _PhoneLoginCodeScreenState();
 }
@@ -496,18 +496,20 @@ class _PhoneLoginCodeScreenState extends State<_PhoneLoginCodeScreen> {
   void dispose() { _codeController.dispose(); super.dispose(); }
   Future<void> _verify() async {
     final code = _codeController.text.trim();
-    if (code.length != 6 || _loading) { setState(() => _error = 'Enter the 6-digit SMS code.'); return; }
+    if (code.length != 6 || _loading) {
+      setState(() => _error = 'Enter the 6-digit SMS code.');
+      return;
+    }
     setState(() { _loading = true; _error = null; });
     try {
-      final credential = PhoneAuthProvider.credential(
-        verificationId: widget.verificationId, smsCode: code,
-      );
-      await widget.onCredential(credential);
+      await widget.onCode(code);
     } on FirebaseAuthException catch (e) {
       if (mounted) setState(() => _error = e.message ?? 'Invalid or expired SMS code.');
     } catch (_) {
       if (mounted) setState(() => _error = 'Unable to complete phone sign-in.');
-    } finally { if (mounted) setState(() => _loading = false); }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
   @override
   Widget build(BuildContext context) => Scaffold(
