@@ -35,6 +35,12 @@ function getPhoneRegistrationRole(primaryPhone, phone, activeOwned) {
   return alreadyOwnsPrimary ? "secondary" : "primary";
 }
 
+function phoneProofDocId(idToken) {
+  return crypto.createHmac("sha256", process.env.PHONE_REGISTRY_HMAC_KEY)
+    .update("proof:" + idToken)
+    .digest("hex");
+}
+
 function phoneDocId(phone) {
   const secret = process.env.PHONE_REGISTRY_HMAC_KEY;
   if (!secret || secret.length < 32) {
@@ -83,7 +89,23 @@ async function verifyPhoneProof(idToken, expectedPhone) {
   } catch (_) {
     throw new functions.https.HttpsError("permission-denied", "The phone verification session is invalid or expired.");
   }
-  return validatePhoneTokenClaims(decoded, expectedPhone);
+  validatePhoneTokenClaims(decoded, expectedPhone);
+  const proofRef = db().collection("phone_proof_uses").doc(phoneProofDocId(idToken));
+  await db().runTransaction(async (transaction) => {
+    const proofSnap = await transaction.get(proofRef);
+    if (proofSnap.exists) {
+      throw new functions.https.HttpsError("failed-precondition", "This phone verification proof has already been used. Request a new code.");
+    }
+    const timestamp = require("firebase-admin").firestore.FieldValue.serverTimestamp();
+    const expiresAt = new Date((Number(decoded.exp) || (Date.now() / 1000 + 600)) * 1000);
+    transaction.create(proofRef, {
+      uid: decoded.uid,
+      phone: expectedPhone,
+      usedAt: timestamp,
+      expiresAt,
+    });
+  });
+  return decoded;
 }
 
 function isEmailPasswordAccount(userRecord) {
@@ -368,6 +390,6 @@ exports.getVerifiedPhoneStatus = functions
   });
 
 Object.defineProperty(exports, "_phoneRegistryTestUtils", {
-  value: {normalizePhone, phoneDocId, getPhoneRegistrationRole, validatePhoneTokenClaims},
+  value: {normalizePhone, phoneDocId, phoneProofDocId, getPhoneRegistrationRole, validatePhoneTokenClaims},
   enumerable: false,
 });
