@@ -242,45 +242,47 @@ exports.loginWithVerifiedPhone = functions
     requireAppCheck(context);
     const phone = normalizePhone(data && data.phoneNumber);
     const proof = await verifyPhoneProof(data && data.phoneAuthIdToken, phone);
+    const phoneIdentityProfile = await db().collection("users").doc(proof.uid).get();
+    const deleteTemporaryIdentity = !phoneIdentityProfile.exists;
 
-    const ownershipSnap = await db().collection("phone_ownership").doc(phoneDocId(phone)).get();
-    const ownership = ownershipSnap.exists ? ownershipSnap.data() : null;
-    if (!ownership || ownership.active !== true || !ownership.userId) {
-      throw new functions.https.HttpsError("not-found", "No MYA SWITCH account is associated with this verified number.");
-    }
+    try {
+      const ownershipSnap = await db().collection("phone_ownership").doc(phoneDocId(phone)).get();
+      const ownership = ownershipSnap.exists ? ownershipSnap.data() : null;
+      if (!ownership || ownership.active !== true || !ownership.userId) {
+        throw new functions.https.HttpsError("not-found", "No MYA SWITCH account is associated with this verified number.");
+      }
 
-    const userRecord = await auth().getUser(ownership.userId);
-    if (isEmailPasswordAccount(userRecord) && !userRecord.emailVerified) {
-      throw new functions.https.HttpsError("failed-precondition", "Verify your account email before signing in.");
-    }
-    if (proof.uid !== ownership.userId) {
-      const phoneIdentityProfile = await db().collection("users").doc(proof.uid).get();
-      if (phoneIdentityProfile.exists) {
+      if (proof.uid !== ownership.userId && phoneIdentityProfile.exists) {
         throw new functions.https.HttpsError("failed-precondition", "This phone identity is attached to a different MYA SWITCH account. Contact support.");
       }
-    }
-    const profileSnap = await db().collection("users").doc(ownership.userId).get();
-    if (!profileSnap.exists) {
-      throw new functions.https.HttpsError("not-found", "The MYA SWITCH profile for this number is unavailable.");
-    }
-    const verifiedPhones = Array.isArray(profileSnap.data().verifiedPhones) ? profileSnap.data().verifiedPhones : [];
-    const phoneIsVerified = verifiedPhones.some((stored) => {
-      try { return normalizePhone(stored) === phone; } catch (_) { return false; }
-    });
-    if (!phoneIsVerified) {
-      throw new functions.https.HttpsError("permission-denied", "This phone number is not marked as verified on the account.");
-    }
-
-    const customToken = await auth().createCustomToken(ownership.userId, {
-      phoneLogin: true,
-      phoneLoginAt: Date.now(),
-    });
-    if (proof.uid !== ownership.userId) {
-      await auth().deleteUser(proof.uid).catch((error) => {
-        console.warn("Temporary phone-auth identity cleanup failed:", error.code || error.message);
+      const userRecord = await auth().getUser(ownership.userId);
+      if (isEmailPasswordAccount(userRecord) && !userRecord.emailVerified) {
+        throw new functions.https.HttpsError("failed-precondition", "Verify your account email before signing in.");
+      }
+      const profileSnap = await db().collection("users").doc(ownership.userId).get();
+      if (!profileSnap.exists) {
+        throw new functions.https.HttpsError("not-found", "The MYA SWITCH profile for this number is unavailable.");
+      }
+      const verifiedPhones = Array.isArray(profileSnap.data().verifiedPhones) ? profileSnap.data().verifiedPhones : [];
+      const phoneIsVerified = verifiedPhones.some((stored) => {
+        try { return normalizePhone(stored) === phone; } catch (_) { return false; }
       });
+      if (!phoneIsVerified) {
+        throw new functions.https.HttpsError("permission-denied", "This phone number is not marked as verified on the account.");
+      }
+
+      const customToken = await auth().createCustomToken(ownership.userId, {
+        phoneLogin: true,
+        phoneLoginAt: Date.now(),
+      });
+      return { customToken };
+    } finally {
+      if (deleteTemporaryIdentity) {
+        await auth().deleteUser(proof.uid).catch((error) => {
+          console.warn("Temporary phone-auth identity cleanup failed:", error.code || error.message);
+        });
+      }
     }
-    return { customToken };
   });
 
 exports.getVerifiedPhoneStatus = functions
