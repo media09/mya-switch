@@ -54,13 +54,20 @@ class PhoneAuthService {
     required String phoneNumber,
   }) async {
     final auth = await _secondaryAuth();
-    final result = await auth.signInWithCredential(credential);
-    final token = await result.user?.getIdToken(true);
-    if (token == null) throw FirebaseAuthException(code: 'phone-verification-token-missing');
-    await FirebaseFunctions.instance.httpsCallable('registerVerifiedPhone').call(
-      <String, dynamic>{'phoneNumber': phoneNumber, 'phoneAuthIdToken': token},
-    );
-    await auth.signOut();
+    try {
+      final result = await auth.signInWithCredential(credential);
+      final token = await result.user?.getIdToken(true);
+      if (token == null) {
+        throw FirebaseAuthException(code: 'phone-verification-token-missing');
+      }
+      await FirebaseFunctions.instance.httpsCallable('registerVerifiedPhone').call(
+        <String, dynamic>{'phoneNumber': phoneNumber, 'phoneAuthIdToken': token},
+      );
+    } finally {
+      // Keep the app's main Firebase Auth session untouched and do not leave
+      // the isolated phone-auth session active after success or failure.
+      await auth.signOut().catchError((_) {});
+    }
   }
 
   static Future<UserCredential> loginWithCredential({
@@ -68,18 +75,23 @@ class PhoneAuthService {
     required String phoneNumber,
   }) async {
     final auth = await _secondaryAuth();
-    final result = await auth.signInWithCredential(credential);
-    final token = await result.user?.getIdToken(true);
-    if (token == null) throw FirebaseAuthException(code: 'phone-verification-token-missing');
-    final response = await FirebaseFunctions.instance.httpsCallable('loginWithVerifiedPhone').call(
-      <String, dynamic>{'phoneNumber': phoneNumber, 'phoneAuthIdToken': token},
-    );
-    final customToken = response.data is Map ? response.data['customToken'] as String? : null;
-    if (customToken == null || customToken.isEmpty) {
-      throw FirebaseAuthException(code: 'phone-login-token-missing');
+    try {
+      final result = await auth.signInWithCredential(credential);
+      final token = await result.user?.getIdToken(true);
+      if (token == null) {
+        throw FirebaseAuthException(code: 'phone-verification-token-missing');
+      }
+      final response = await FirebaseFunctions.instance.httpsCallable('loginWithVerifiedPhone').call(
+        <String, dynamic>{'phoneNumber': phoneNumber, 'phoneAuthIdToken': token},
+      );
+      final customToken = response.data is Map ? response.data['customToken'] as String? : null;
+      if (customToken == null || customToken.isEmpty) {
+        throw FirebaseAuthException(code: 'phone-login-token-missing');
+      }
+      return await FirebaseAuth.instance.signInWithCustomToken(customToken);
+    } finally {
+      await auth.signOut().catchError((_) {});
     }
-    await auth.signOut();
-    return FirebaseAuth.instance.signInWithCustomToken(customToken);
   }
 
   static Future<void> registerVerifiedNumber({
@@ -87,26 +99,11 @@ class PhoneAuthService {
     required String smsCode,
     required String phoneNumber,
   }) async {
-    final auth = await _secondaryAuth();
     final credential = PhoneAuthProvider.credential(
       verificationId: verificationId,
       smsCode: smsCode,
     );
-    final result = await auth.signInWithCredential(credential);
-    final token = await result.user?.getIdToken(true);
-    if (token == null) {
-      throw FirebaseAuthException(
-        code: 'phone-verification-token-missing',
-        message: 'Phone verification could not be completed.',
-      );
-    }
-    await FirebaseFunctions.instance.httpsCallable('registerVerifiedPhone').call(
-      <String, dynamic>{
-        'phoneNumber': phoneNumber,
-        'phoneAuthIdToken': token,
-      },
-    );
-    await auth.signOut();
+    await registerCredential(credential: credential, phoneNumber: phoneNumber);
   }
 
   static Future<UserCredential> loginWithVerifiedNumber({
@@ -114,37 +111,10 @@ class PhoneAuthService {
     required String smsCode,
     required String phoneNumber,
   }) async {
-    final auth = await _secondaryAuth();
     final credential = PhoneAuthProvider.credential(
       verificationId: verificationId,
       smsCode: smsCode,
     );
-    final result = await auth.signInWithCredential(credential);
-    final token = await result.user?.getIdToken(true);
-    if (token == null) {
-      throw FirebaseAuthException(
-        code: 'phone-verification-token-missing',
-        message: 'Phone verification could not be completed.',
-      );
-    }
-
-    final response = await FirebaseFunctions.instance
-        .httpsCallable('loginWithVerifiedPhone')
-        .call(<String, dynamic>{
-      'phoneNumber': phoneNumber,
-      'phoneAuthIdToken': token,
-    });
-    final customToken = response.data is Map
-        ? response.data['customToken'] as String?
-        : null;
-    if (customToken == null || customToken.isEmpty) {
-      throw FirebaseAuthException(
-        code: 'phone-login-token-missing',
-        message: 'Phone sign-in could not be completed.',
-      );
-    }
-
-    await auth.signOut();
-    return FirebaseAuth.instance.signInWithCustomToken(customToken);
+    return loginWithCredential(credential: credential, phoneNumber: phoneNumber);
   }
 }
