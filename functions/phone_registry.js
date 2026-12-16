@@ -86,7 +86,7 @@ exports.registerVerifiedPhone = functions
       }
       const profile = userSnap.data() || {};
       const existing = Array.isArray(profile.verifiedPhones) ? profile.verifiedPhones.map(normalizePhone) : [];
-      const primaryPhone = normalizePhone(profile.phone);
+      const primaryPhone = profile.phone ? normalizePhone(profile.phone) : "";
       const currentOwner = ownershipSnap.exists ? ownershipSnap.data() : null;
 
       if (currentOwner && currentOwner.active === true && currentOwner.userId !== uid) {
@@ -148,7 +148,7 @@ exports.removeVerifiedPhone = functions
       if (ownership.userId !== uid || ownership.active !== true) {
         throw new functions.https.HttpsError("permission-denied", "You do not own this phone number.");
       }
-      if (ownership.role === "primary" || normalizePhone(profile.phone) === phone) {
+      if (ownership.role === "primary" || (profile.phone && normalizePhone(profile.phone) === phone)) {
         throw new functions.https.HttpsError("failed-precondition", "The primary phone cannot be removed. Replace it through account recovery first.");
       }
       const verifiedPhones = Array.isArray(profile.verifiedPhones) ? profile.verifiedPhones : [];
@@ -210,8 +210,8 @@ exports.getVerifiedPhoneStatus = functions
     const profile = profileSnap.data() || {};
     const phones = Array.isArray(profile.verifiedPhones) ? profile.verifiedPhones : [];
     const primaryPhone = String(profile.phone || "");
-    const primaryVerified = phones.includes(primaryPhone) ||
-      (primaryPhone && phones.some((phone) => normalizePhone(phone) === normalizePhone(primaryPhone)));
+    const primaryVerified = !!primaryPhone && (phones.includes(primaryPhone) ||
+      phones.some((phone) => normalizePhone(phone) === normalizePhone(primaryPhone)));
     return {
       primaryPhone,
       primaryVerified: !!primaryVerified,
