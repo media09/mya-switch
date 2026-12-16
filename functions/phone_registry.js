@@ -69,14 +69,14 @@ exports.registerVerifiedPhone = functions
     requireAppCheck(context);
     const uid = requireAuth(context);
     const phone = normalizePhone(data && data.phoneNumber);
-    await verifyPhoneProof(data && data.phoneAuthIdToken, phone);
-
     const userRef = db().collection("users").doc(uid);
     const ownershipRef = db().collection("phone_ownership").doc(phoneDocId(phone));
     const userRecord = await auth().getUser(uid);
     if (isEmailPasswordAccount(userRecord) && !userRecord.emailVerified) {
       throw new functions.https.HttpsError("failed-precondition", "Verify your email before managing phone numbers.");
     }
+
+    const proof = await verifyPhoneProof(data && data.phoneAuthIdToken, phone);
 
     await db().runTransaction(async (transaction) => {
       const userSnap = await transaction.get(userRef);
@@ -125,6 +125,11 @@ exports.registerVerifiedPhone = functions
       }, { merge: true });
     });
 
+    if (proof.uid !== uid) {
+      await auth().deleteUser(proof.uid).catch((error) => {
+        console.warn("Temporary phone-auth identity cleanup failed:", error.code || error.message);
+      });
+    }
     return { success: true, phoneNumber: phone };
   });
 
@@ -170,7 +175,7 @@ exports.loginWithVerifiedPhone = functions
   .https.onCall(async (data, context) => {
     requireAppCheck(context);
     const phone = normalizePhone(data && data.phoneNumber);
-    await verifyPhoneProof(data && data.phoneAuthIdToken, phone);
+    const proof = await verifyPhoneProof(data && data.phoneAuthIdToken, phone);
 
     const ownershipSnap = await db().collection("phone_ownership").doc(phoneDocId(phone)).get();
     const ownership = ownershipSnap.exists ? ownershipSnap.data() : null;
@@ -195,6 +200,11 @@ exports.loginWithVerifiedPhone = functions
       phoneLogin: true,
       phoneLoginAt: Date.now(),
     });
+    if (proof.uid !== ownership.userId) {
+      await auth().deleteUser(proof.uid).catch((error) => {
+        console.warn("Temporary phone-auth identity cleanup failed:", error.code || error.message);
+      });
+    }
     return { customToken };
   });
 
