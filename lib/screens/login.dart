@@ -492,6 +492,21 @@ Padding(
 }
 
 
+class _PhoneLoginCodeScreen extends StatefulWidget {
+  final String verificationId;
+  final String phoneNumber;
+  final Future<void> Function(String code) onCode;
+
+  const _PhoneLoginCodeScreen({
+    required this.verificationId,
+    required this.phoneNumber,
+    required this.onCode,
+  });
+
+  @override
+  State<_PhoneLoginCodeScreen> createState() => _PhoneLoginCodeScreenState();
+}
+
 class _PhoneLoginCodeScreenState extends State<_PhoneLoginCodeScreen> {
   final _codeController = TextEditingController();
   bool _loading = false;
