@@ -49,6 +49,10 @@ async function verifyPhoneProof(idToken, expectedPhone) {
     throw new functions.https.HttpsError("permission-denied", "The phone verification session is invalid or expired.");
   }
   const tokenPhone = normalizePhone(decoded.phone_number);
+  const authTime = Number(decoded.auth_time || 0);
+  if (!authTime || (Date.now() / 1000) - authTime > 300) {
+    throw new functions.https.HttpsError("permission-denied", "The phone verification proof is too old. Request a new code.");
+  }
   if (tokenPhone !== expectedPhone) {
     throw new functions.https.HttpsError("permission-denied", "The verified phone does not match the requested number.");
   }
