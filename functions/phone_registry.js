@@ -18,7 +18,11 @@ function normalizePhone(value) {
 }
 
 function getPhoneRegistrationRole(primaryPhone, phone, activeOwned) {
-  const alreadyOwnsPrimary = activeOwned.some((record) => record.role === "primary");
+  const primaryRecord = activeOwned.find((record) => record.role === "primary");
+  const alreadyOwnsPrimary = !!primaryRecord;
+  if (primaryRecord && normalizePhone(primaryRecord.phone) !== primaryPhone) {
+    throw new functions.https.HttpsError("failed-precondition", "The primary phone ownership record does not match your profile. Contact support.");
+  }
   if (activeOwned.length >= MAX_VERIFIED_PHONES) {
     throw new functions.https.HttpsError("resource-exhausted", "A maximum of three verified phone numbers is allowed.");
   }
@@ -310,7 +314,14 @@ exports.getVerifiedPhoneStatus = functions
     const owned = await db().collection("phone_ownership").where("userId", "==", uid).get();
     const records = owned.docs.map((doc) => doc.data()).filter((record) => record.active === true);
     const primaryPhone = String(profileSnap.data().phone || "");
-    const primaryVerified = records.some((record) => record.role === "primary");
+    let normalizedPrimaryPhone = "";
+    try {
+      if (primaryPhone) normalizedPrimaryPhone = normalizePhone(primaryPhone);
+    } catch (_) {}
+    const primaryVerified = records.some((record) => {
+      if (record.role !== "primary") return false;
+      try { return normalizePhone(record.phone) === normalizedPrimaryPhone; } catch (_) { return false; }
+    });
     return {
       primaryPhone,
       primaryVerified,
