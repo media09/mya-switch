@@ -60,9 +60,22 @@ class PhoneAuthService {
       if (token == null) {
         throw FirebaseAuthException(code: 'phone-verification-token-missing');
       }
-      await FirebaseFunctions.instance.httpsCallable('registerVerifiedPhone').call(
-        <String, dynamic>{'phoneNumber': phoneNumber, 'phoneAuthIdToken': token},
-      );
+      try {
+        await FirebaseFunctions.instance.httpsCallable('registerVerifiedPhone').call(
+          <String, dynamic>{'phoneNumber': phoneNumber, 'phoneAuthIdToken': token},
+        );
+      } on FirebaseFunctionsException {
+        // A response can be lost after the server commits the claim. Confirm
+        // ownership before showing an error or asking the user to repeat SMS.
+        final status = await FirebaseFunctions.instance
+            .httpsCallable('getVerifiedPhoneStatus')
+            .call();
+        final data = status.data;
+        final phones = data is Map ? data['verifiedPhones'] : null;
+        if (phones is! List || !phones.map((value) => value.toString()).contains(phoneNumber)) {
+          rethrow;
+        }
+      }
     } finally {
       // Keep the app's main Firebase Auth session untouched and do not leave
       // the isolated phone-auth session active after success or failure.
