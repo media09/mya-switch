@@ -55,13 +55,57 @@ function isEmailPasswordAccount(userRecord) {
   return (userRecord.providerData || []).some((provider) => provider.providerId === "password");
 }
 
+async function resolvePhoneOwner(phone) {
+  const ownershipRef = db().collection("phone_ownership").doc(phoneDocId(phone));
+  const existing = await ownershipRef.get();
+  if (existing.exists && existing.data().active === true) return existing.data();
+
+  const localCameroon = phone.startsWith("+237") ? phone.substring(4) : phone;
+  const [e164Matches, localMatches] = await Promise.all([
+    db().collection("users").where("verifiedPhones", "array-contains", phone).get(),
+    db().collection("users").where("verifiedPhones", "array-contains", localCameroon).get(),
+  ]);
+  const candidates = new Map();
+  [...e164Matches.docs, ...localMatches.docs].forEach((doc) => candidates.set(doc.id, doc));
+  if (candidates.size > 1) {
+    throw new functions.https.HttpsError("failed-precondition", "This phone number has conflicting legacy ownership records. Contact support.");
+  }
+  if (candidates.size === 0) return null;
+
+  const [uid, profileDoc] = [...candidates.entries()][0];
+  const profile = profileDoc.data() || {};
+  const storedNumbers = Array.isArray(profile.verifiedPhones) ? profile.verifiedPhones : [];
+  const isVerified = storedNumbers.some((stored) => {
+    try { return normalizePhone(stored) === phone; } catch (_) { return false; }
+  });
+  if (!isVerified) return null;
+  let role = "secondary";
+  if (profile.phone) {
+    try { if (normalizePhone(profile.phone) === phone) role = "primary"; } catch (_) {}
+  }
+
+  return db().runTransaction(async (transaction) => {
+    const current = await transaction.get(ownershipRef);
+    if (current.exists && current.data().active === true) return current.data();
+    transaction.set(ownershipRef, {
+      userId: uid,
+      phone,
+      role,
+      active: true,
+      verifiedAt: require("firebase-admin").firestore.FieldValue.serverTimestamp(),
+      updatedAt: require("firebase-admin").firestore.FieldValue.serverTimestamp(),
+      migratedFromLegacyProfile: true,
+    });
+    return { userId: uid, phone, role, active: true };
+  });
+}
+
 exports.lookupVerifiedPhone = functions
   .runWith({ enforceAppCheck: true })
   .https.onCall(async (data, context) => {
     requireAppCheck(context);
     const phone = normalizePhone(data && data.phoneNumber);
-    const snap = await db().collection("phone_ownership").doc(phoneDocId(phone)).get();
-    const record = snap.exists ? snap.data() : null;
+    const record = await resolvePhoneOwner(phone);
     return { registered: !!(record && record.active === true) };
   });
 
@@ -199,8 +243,7 @@ exports.loginWithVerifiedPhone = functions
     const phone = normalizePhone(data && data.phoneNumber);
     const proof = await verifyPhoneProof(data && data.phoneAuthIdToken, phone);
 
-    const ownershipSnap = await db().collection("phone_ownership").doc(phoneDocId(phone)).get();
-    const ownership = ownershipSnap.exists ? ownershipSnap.data() : null;
+    const ownership = await resolvePhoneOwner(phone);
     if (!ownership || ownership.active !== true || !ownership.userId) {
       throw new functions.https.HttpsError("not-found", "No MYA SWITCH account is associated with this verified number.");
     }
