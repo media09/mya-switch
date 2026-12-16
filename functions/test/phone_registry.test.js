@@ -27,6 +27,14 @@ test("uses a deterministic HMAC registry document id", () => {
   assert.match(first, /^[a-f0-9]{64}$/);
 });
 
+test("stores only a keyed digest for one-time phone proof identifiers", () => {
+  const first = _phoneRegistryTestUtils.phoneProofDocId("test-phone-id-token");
+  const second = _phoneRegistryTestUtils.phoneProofDocId("test-phone-id-token");
+  assert.equal(first, second);
+  assert.match(first, /^[a-f0-9]{64}$/);
+  assert.notEqual(first, _phoneRegistryTestUtils.phoneDocId("+237677123456"));
+});
+
 test("requires the sign-up primary number to be verified first", () => {
   assert.equal(getPhoneRegistrationRole("+237677123456", "+237677123456", []), "primary");
   assert.throws(
