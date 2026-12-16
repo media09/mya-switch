@@ -57,3 +57,48 @@ test("does not allow re-registering the primary as a secondary", () => {
     /primary phone number is already verified/,
   );
 });
+
+test("accepts a fresh phone-provider token for the requested number", () => {
+  const decoded = {
+    phone_number: "+237677123456",
+    auth_time: 1000,
+    firebase: { sign_in_provider: "phone" },
+  };
+  assert.equal(
+    _phoneRegistryTestUtils.validatePhoneTokenClaims(decoded, "+237677123456", 1100),
+    decoded,
+  );
+});
+
+test("rejects tokens authenticated with a provider other than phone", () => {
+  assert.throws(
+    () => _phoneRegistryTestUtils.validatePhoneTokenClaims({
+      phone_number: "+237677123456",
+      auth_time: 1000,
+      firebase: { sign_in_provider: "password" },
+    }, "+237677123456", 1100),
+    /fresh phone authentication is required/,
+  );
+});
+
+test("rejects stale phone proof", () => {
+  assert.throws(
+    () => _phoneRegistryTestUtils.validatePhoneTokenClaims({
+      phone_number: "+237677123456",
+      auth_time: 1000,
+      firebase: { sign_in_provider: "phone" },
+    }, "+237677123456", 1401),
+    /proof is too old/,
+  );
+});
+
+test("rejects phone token claims that do not match the requested number", () => {
+  assert.throws(
+    () => _phoneRegistryTestUtils.validatePhoneTokenClaims({
+      phone_number: "+237677123456",
+      auth_time: 1000,
+      firebase: { sign_in_provider: "phone" },
+    }, "+237699999999", 1100),
+    /does not match the requested number/,
+  );
+});
