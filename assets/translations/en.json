@@ -737,7 +737,7 @@
   "sms_code_sent_to": "Enter the SMS code sent to {}.",
   "sms_verification_code": "SMS verification code",
   "verify_link_phone": "Verify and link phone",
-  "phone_not_linked_use_link": "This number is not linked to your existing MYA account yet. Use the one-time phone-link option below and sign in with your email and password.",
+  "phone_not_linked_use_link": "No MYA SWITCH account is associated with this verified phone number. Create an account with your email to continue.",
   "verify_phone_title": "Verify {}",
   "verify_and_sign_in": "Verify and sign in",
   "receiver_name": "Receiver name",
