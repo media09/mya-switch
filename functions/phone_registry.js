@@ -223,12 +223,15 @@ exports.removeVerifiedPhone = functions
         throw new functions.https.HttpsError("failed-precondition", "The primary phone cannot be removed. Replace it through account recovery first.");
       }
       const verifiedPhones = Array.isArray(profile.verifiedPhones) ? profile.verifiedPhones : [];
-      if (!verifiedPhones.includes(phone)) {
+      const storedPhone = verifiedPhones.find((stored) => {
+        try { return normalizePhone(stored) === phone; } catch (_) { return false; }
+      });
+      if (!storedPhone) {
         throw new functions.https.HttpsError("failed-precondition", "The phone ownership record is inconsistent.");
       }
       transaction.delete(ownershipRef);
       transaction.set(userRef, {
-        verifiedPhones: require("firebase-admin").firestore.FieldValue.arrayRemove(phone),
+        verifiedPhones: require("firebase-admin").firestore.FieldValue.arrayRemove(storedPhone),
         phoneVerificationUpdatedAt: require("firebase-admin").firestore.FieldValue.serverTimestamp(),
       }, { merge: true });
     });
@@ -257,7 +260,10 @@ exports.loginWithVerifiedPhone = functions
       throw new functions.https.HttpsError("not-found", "The MYA SWITCH profile for this number is unavailable.");
     }
     const verifiedPhones = Array.isArray(profileSnap.data().verifiedPhones) ? profileSnap.data().verifiedPhones : [];
-    if (!verifiedPhones.includes(phone)) {
+    const phoneIsVerified = verifiedPhones.some((stored) => {
+      try { return normalizePhone(stored) === phone; } catch (_) { return false; }
+    });
+    if (!phoneIsVerified) {
       throw new functions.https.HttpsError("permission-denied", "This phone number is not marked as verified on the account.");
     }
 
