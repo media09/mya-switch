@@ -1,0 +1,223 @@
+"use strict";
+
+const crypto = require("crypto");
+const functions = require("firebase-functions");
+
+const db = () => require("firebase-admin").firestore();
+const auth = () => require("firebase-admin").auth();
+const MAX_VERIFIED_PHONES = 3;
+
+function normalizePhone(value) {
+  const phone = String(value || "").trim().replace(/[()\s.-]/g, "");
+  if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
+    throw new functions.https.HttpsError("invalid-argument", "Enter a valid phone number in international format.");
+  }
+  return phone;
+}
+
+function phoneDocId(phone) {
+  return crypto.createHash("sha256").update(normalizePhone(phone)).digest("hex");
+}
+
+function requireAppCheck(context) {
+  if (!context.app) {
+    throw new functions.https.HttpsError("failed-precondition", "App verification is required.");
+  }
+}
+
+function requireAuth(context) {
+  if (!context.auth || !context.auth.uid) {
+    throw new functions.https.HttpsError("unauthenticated", "Sign in to manage phone numbers.");
+  }
+  return context.auth.uid;
+}
+
+async function verifyPhoneProof(idToken, expectedPhone) {
+  if (typeof idToken !== "string" || idToken.length < 20) {
+    throw new functions.https.HttpsError("invalid-argument", "A verified phone session is required.");
+  }
+  let decoded;
+  try {
+    decoded = await auth().verifyIdToken(idToken, true);
+  } catch (_) {
+    throw new functions.https.HttpsError("permission-denied", "The phone verification session is invalid or expired.");
+  }
+  const tokenPhone = normalizePhone(decoded.phone_number);
+  if (tokenPhone !== expectedPhone) {
+    throw new functions.https.HttpsError("permission-denied", "The verified phone does not match the requested number.");
+  }
+  return decoded;
+}
+
+function isEmailPasswordAccount(userRecord) {
+  return (userRecord.providerData || []).some((provider) => provider.providerId === "password");
+}
+
+exports.lookupVerifiedPhone = functions
+  .runWith({ enforceAppCheck: true })
+  .https.onCall(async (data, context) => {
+    requireAppCheck(context);
+    const phone = normalizePhone(data && data.phoneNumber);
+    const snap = await db().collection("phone_ownership").doc(phoneDocId(phone)).get();
+    const record = snap.exists ? snap.data() : null;
+    return { registered: !!(record && record.active === true) };
+  });
+
+exports.registerVerifiedPhone = functions
+  .runWith({ enforceAppCheck: true })
+  .https.onCall(async (data, context) => {
+    requireAppCheck(context);
+    const uid = requireAuth(context);
+    const phone = normalizePhone(data && data.phoneNumber);
+    await verifyPhoneProof(data && data.phoneAuthIdToken, phone);
+
+    const userRef = db().collection("users").doc(uid);
+    const ownershipRef = db().collection("phone_ownership").doc(phoneDocId(phone));
+    const userRecord = await auth().getUser(uid);
+    if (isEmailPasswordAccount(userRecord) && !userRecord.emailVerified) {
+      throw new functions.https.HttpsError("failed-precondition", "Verify your email before managing phone numbers.");
+    }
+
+    await db().runTransaction(async (transaction) => {
+      const userSnap = await transaction.get(userRef);
+      const ownershipSnap = await transaction.get(ownershipRef);
+      if (!userSnap.exists) {
+        throw new functions.https.HttpsError("not-found", "MYA SWITCH profile not found.");
+      }
+      const profile = userSnap.data() || {};
+      const existing = Array.isArray(profile.verifiedPhones) ? profile.verifiedPhones.map(normalizePhone) : [];
+      const primaryPhone = normalizePhone(profile.phone);
+      const currentOwner = ownershipSnap.exists ? ownershipSnap.data() : null;
+
+      if (currentOwner && currentOwner.active === true && currentOwner.userId !== uid) {
+        throw new functions.https.HttpsError("already-exists", "This phone number is already associated with another account.");
+      }
+      if (existing.includes(phone) && currentOwner && currentOwner.userId === uid) {
+        return;
+      }
+      if (existing.length >= MAX_VERIFIED_PHONES) {
+        throw new functions.https.HttpsError("resource-exhausted", "A maximum of three verified phone numbers is allowed.");
+      }
+
+      const primaryAlreadyRegistered = existing.some((number) => number === primaryPhone) ||
+        (currentOwner && currentOwner.userId === uid && currentOwner.role === "primary");
+      const role = primaryAlreadyRegistered ? "secondary" : "primary";
+
+      if (!primaryAlreadyRegistered && phone !== primaryPhone) {
+        throw new functions.https.HttpsError("failed-precondition", "Verify the primary phone number saved during registration first.");
+      }
+      if (primaryAlreadyRegistered && phone === primaryPhone && !existing.includes(primaryPhone)) {
+        throw new functions.https.HttpsError("failed-precondition", "The primary phone ownership record is inconsistent. Contact support.");
+      }
+
+      transaction.set(ownershipRef, {
+        userId: uid,
+        phone,
+        role,
+        active: true,
+        verifiedAt: require("firebase-admin").firestore.FieldValue.serverTimestamp(),
+        updatedAt: require("firebase-admin").firestore.FieldValue.serverTimestamp(),
+      });
+      transaction.set(userRef, {
+        verifiedPhones: require("firebase-admin").firestore.FieldValue.arrayUnion(phone),
+        primaryPhoneVerified: role === "primary" ? true : (profile.primaryPhoneVerified === true),
+        phoneVerificationUpdatedAt: require("firebase-admin").firestore.FieldValue.serverTimestamp(),
+      }, { merge: true });
+    });
+
+    return { success: true, phoneNumber: phone };
+  });
+
+exports.removeVerifiedPhone = functions
+  .runWith({ enforceAppCheck: true })
+  .https.onCall(async (data, context) => {
+    requireAppCheck(context);
+    const uid = requireAuth(context);
+    const phone = normalizePhone(data && data.phoneNumber);
+    const userRef = db().collection("users").doc(uid);
+    const ownershipRef = db().collection("phone_ownership").doc(phoneDocId(phone));
+
+    await db().runTransaction(async (transaction) => {
+      const userSnap = await transaction.get(userRef);
+      const ownershipSnap = await transaction.get(ownershipRef);
+      if (!userSnap.exists || !ownershipSnap.exists) {
+        throw new functions.https.HttpsError("not-found", "This phone number is not registered to your account.");
+      }
+      const profile = userSnap.data() || {};
+      const ownership = ownershipSnap.data() || {};
+      if (ownership.userId !== uid || ownership.active !== true) {
+        throw new functions.https.HttpsError("permission-denied", "You do not own this phone number.");
+      }
+      if (ownership.role === "primary" || normalizePhone(profile.phone) === phone) {
+        throw new functions.https.HttpsError("failed-precondition", "The primary phone cannot be removed. Replace it through account recovery first.");
+      }
+      const verifiedPhones = Array.isArray(profile.verifiedPhones) ? profile.verifiedPhones : [];
+      if (!verifiedPhones.includes(phone)) {
+        throw new functions.https.HttpsError("failed-precondition", "The phone ownership record is inconsistent.");
+      }
+      transaction.delete(ownershipRef);
+      transaction.set(userRef, {
+        verifiedPhones: require("firebase-admin").firestore.FieldValue.arrayRemove(phone),
+        phoneVerificationUpdatedAt: require("firebase-admin").firestore.FieldValue.serverTimestamp(),
+      }, { merge: true });
+    });
+
+    return { success: true };
+  });
+
+exports.loginWithVerifiedPhone = functions
+  .runWith({ enforceAppCheck: true })
+  .https.onCall(async (data, context) => {
+    requireAppCheck(context);
+    const phone = normalizePhone(data && data.phoneNumber);
+    await verifyPhoneProof(data && data.phoneAuthIdToken, phone);
+
+    const ownershipSnap = await db().collection("phone_ownership").doc(phoneDocId(phone)).get();
+    const ownership = ownershipSnap.exists ? ownershipSnap.data() : null;
+    if (!ownership || ownership.active !== true || !ownership.userId) {
+      throw new functions.https.HttpsError("not-found", "No MYA SWITCH account is associated with this verified number.");
+    }
+
+    const userRecord = await auth().getUser(ownership.userId);
+    if (isEmailPasswordAccount(userRecord) && !userRecord.emailVerified) {
+      throw new functions.https.HttpsError("failed-precondition", "Verify your account email before signing in.");
+    }
+    const profileSnap = await db().collection("users").doc(ownership.userId).get();
+    if (!profileSnap.exists) {
+      throw new functions.https.HttpsError("not-found", "The MYA SWITCH profile for this number is unavailable.");
+    }
+    const verifiedPhones = Array.isArray(profileSnap.data().verifiedPhones) ? profileSnap.data().verifiedPhones : [];
+    if (!verifiedPhones.includes(phone)) {
+      throw new functions.https.HttpsError("permission-denied", "This phone number is not marked as verified on the account.");
+    }
+
+    const customToken = await auth().createCustomToken(ownership.userId, {
+      phoneLogin: true,
+      phoneLoginAt: Date.now(),
+    });
+    return { customToken };
+  });
+
+exports.getVerifiedPhoneStatus = functions
+  .runWith({ enforceAppCheck: true })
+  .https.onCall(async (_data, context) => {
+    requireAppCheck(context);
+    const uid = requireAuth(context);
+    const profileSnap = await db().collection("users").doc(uid).get();
+    if (!profileSnap.exists) {
+      throw new functions.https.HttpsError("not-found", "MYA SWITCH profile not found.");
+    }
+    const profile = profileSnap.data() || {};
+    const phones = Array.isArray(profile.verifiedPhones) ? profile.verifiedPhones : [];
+    const primaryPhone = String(profile.phone || "");
+    const primaryVerified = phones.includes(primaryPhone) ||
+      (primaryPhone && phones.some((phone) => normalizePhone(phone) === normalizePhone(primaryPhone)));
+    return {
+      primaryPhone,
+      primaryVerified: !!primaryVerified,
+      verifiedPhones: phones,
+      remainingSlots: Math.max(0, MAX_VERIFIED_PHONES - phones.length),
+    };
+  });
+
+exports._phoneRegistryTestUtils = { normalizePhone, phoneDocId };
