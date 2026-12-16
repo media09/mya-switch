@@ -806,5 +806,6 @@
   "primary_phone_verification_required": "Verify the primary phone number saved during sign-up before managing additional numbers.",
   "verify_primary_phone_first": "You must verify your primary phone number first.",
   "primary_number": "Primary number",
-  "secondary_number": "Secondary number"
+  "secondary_number": "Secondary number",
+  "phone_saved_unverified_note": "This number will be saved without SMS verification. You can verify it later in your account settings."
 }
