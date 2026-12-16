@@ -126,13 +126,16 @@ exports.registerVerifiedPhone = functions
     }
 
     const proof = await verifyPhoneProof(data && data.phoneAuthIdToken, phone);
+    let deleteTemporaryIdentity = false;
     if (proof.uid !== uid) {
       const phoneIdentityProfile = await db().collection("users").doc(proof.uid).get();
       if (phoneIdentityProfile.exists) {
         throw new functions.https.HttpsError("already-exists", "This phone identity is already attached to another MYA SWITCH account.");
       }
+      deleteTemporaryIdentity = true;
     }
 
+    try {
     await db().runTransaction(async (transaction) => {
       const userSnap = await transaction.get(userRef);
       const ownershipSnap = await transaction.get(ownershipRef);
@@ -183,13 +186,14 @@ exports.registerVerifiedPhone = functions
         phoneVerificationUpdatedAt: require("firebase-admin").firestore.FieldValue.serverTimestamp(),
       }, { merge: true });
     });
-
-    if (proof.uid !== uid) {
-      await auth().deleteUser(proof.uid).catch((error) => {
-        console.warn("Temporary phone-auth identity cleanup failed:", error.code || error.message);
-      });
-    }
     return { success: true, phoneNumber: phone };
+    } finally {
+      if (deleteTemporaryIdentity) {
+        await auth().deleteUser(proof.uid).catch((error) => {
+          console.warn("Temporary phone-auth identity cleanup failed:", error.code || error.message);
+        });
+      }
+    }
   });
 
 exports.removeVerifiedPhone = functions
