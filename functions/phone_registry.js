@@ -18,7 +18,11 @@ function normalizePhone(value) {
 }
 
 function phoneDocId(phone) {
-  return crypto.createHash("sha256").update(normalizePhone(phone)).digest("hex");
+  const secret = process.env.PHONE_REGISTRY_HMAC_KEY;
+  if (!secret || secret.length < 32) {
+    throw new functions.https.HttpsError("failed-precondition", "Phone registry secret is not configured.");
+  }
+  return crypto.createHmac("sha256", secret).update(normalizePhone(phone)).digest("hex");
 }
 
 function requireAppCheck(context) {
@@ -62,8 +66,8 @@ async function enforceLookupRateLimit(context, phone) {
   }
   const hour = Math.floor(Date.now() / 3600000);
   const collection = db().collection("phone_lookup_limits");
-  const ipRef = collection.doc(crypto.createHash("sha256").update("ip:" + ip + ":" + hour).digest("hex"));
-  const phoneRef = collection.doc(crypto.createHash("sha256").update("phone:" + phone + ":" + hour).digest("hex"));
+  const ipRef = collection.doc(crypto.createHmac("sha256", process.env.PHONE_REGISTRY_HMAC_KEY).update("ip:" + ip + ":" + hour).digest("hex"));
+  const phoneRef = collection.doc(crypto.createHmac("sha256", process.env.PHONE_REGISTRY_HMAC_KEY).update("phone:" + phone + ":" + hour).digest("hex"));
   await db().runTransaction(async (transaction) => {
     const [ipSnap, phoneSnap] = await Promise.all([
       transaction.get(ipRef),
@@ -81,7 +85,7 @@ async function enforceLookupRateLimit(context, phone) {
 }
 
 exports.lookupVerifiedPhone = functions
-  .runWith({ enforceAppCheck: true })
+  .runWith({ enforceAppCheck: true, secrets: ["PHONE_REGISTRY_HMAC_KEY"] })
   .https.onCall(async (data, context) => {
     requireAppCheck(context);
     const phone = normalizePhone(data && data.phoneNumber);
