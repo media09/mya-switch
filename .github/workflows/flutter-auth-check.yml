@@ -95,6 +95,14 @@ jobs:
       - name: Install Functions dependencies
         working-directory: functions
         run: npm ci
+      - name: Configure test-only emulator secrets
+        run: |
+          cat > functions/.secret.local <<'EOF'
+          PHONE_REGISTRY_HMAC_KEY=test-only-phone-registry-secret-key-at-least-32-chars
+          MTN_MOMO_API_USER=test-only-user
+          MTN_MOMO_API_KEY=test-only-key
+          MTN_MOMO_SUBSCRIPTION_KEY=test-only-subscription-key
+          EOF
       - name: Install Firebase CLI
         run: npm install --global firebase-tools
       - name: Run wallet and withdrawal security tests in isolated emulators
