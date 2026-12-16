@@ -189,13 +189,23 @@ exports.registerVerifiedPhone = functions
         activeOwned.map((doc) => doc.data()),
       );
 
+      const timestamp = require("firebase-admin").firestore.FieldValue.serverTimestamp();
       transaction.set(ownershipRef, {
         userId: uid,
         phone,
         role,
         active: true,
-        verifiedAt: require("firebase-admin").firestore.FieldValue.serverTimestamp(),
-        updatedAt: require("firebase-admin").firestore.FieldValue.serverTimestamp(),
+        verifiedAt: timestamp,
+        updatedAt: timestamp,
+        releasedAt: null,
+        releasedBy: null,
+      });
+      transaction.set(ownershipRef.collection("history").doc(), {
+        userId: uid,
+        phone,
+        role,
+        action: "claimed",
+        createdAt: timestamp,
       });
       transaction.set(userRef, {
         verifiedPhones: require("firebase-admin").firestore.FieldValue.arrayUnion(phone),
@@ -243,10 +253,23 @@ exports.removeVerifiedPhone = functions
       if (!storedPhone) {
         throw new functions.https.HttpsError("failed-precondition", "The phone ownership record is inconsistent.");
       }
-      transaction.delete(ownershipRef);
+      const timestamp = require("firebase-admin").firestore.FieldValue.serverTimestamp();
+      transaction.set(ownershipRef, {
+        active: false,
+        releasedAt: timestamp,
+        releasedBy: uid,
+        updatedAt: timestamp,
+      }, { merge: true });
+      transaction.set(ownershipRef.collection("history").doc(), {
+        userId: uid,
+        phone,
+        role: ownership.role,
+        action: "released",
+        createdAt: timestamp,
+      });
       transaction.set(userRef, {
         verifiedPhones: require("firebase-admin").firestore.FieldValue.arrayRemove(storedPhone),
-        phoneVerificationUpdatedAt: require("firebase-admin").firestore.FieldValue.serverTimestamp(),
+        phoneVerificationUpdatedAt: timestamp,
       }, { merge: true });
     });
 
