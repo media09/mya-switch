@@ -269,4 +269,7 @@ exports.getVerifiedPhoneStatus = functions
     };
   });
 
-exports._phoneRegistryTestUtils = { normalizePhone, phoneDocId };
+Object.defineProperty(exports, "_phoneRegistryTestUtils", {
+  value: { normalizePhone, phoneDocId },
+  enumerable: false,
+});
