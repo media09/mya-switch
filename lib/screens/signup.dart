@@ -53,52 +53,46 @@ class _SignupScreenState extends State<SignupScreen> {
   final GoogleSignIn googleSignIn = GoogleSignIn();
 
 Future<String?> _collectGoogleSignupPhone() async {
-  String fullPhone = '';
-  String? error;
-  return showDialog<String>(
+  var fullPhone = '';
+  final result = await showDialog<String>(
     context: context,
     barrierDismissible: false,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (dialogContext, setDialogState) => AlertDialog(
-        title: Text('phone_number'.tr()),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('phone_saved_unverified_note'.tr()),
-            const SizedBox(height: 12),
-            IntlPhoneField(
-              initialCountryCode: 'CM',
-              decoration: InputDecoration(
-                labelText: 'phone_number'.tr(),
-                errorText: error,
-              ),
-              onChanged: (phone) {
-                fullPhone = phone.completeNumber;
-                error = null;
-              },
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text('cancel'.tr()),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final digits = fullPhone.replaceAll(RegExp(r'[^0-9]'), '');
-              if (digits.length < 8 || digits.length > 15) {
-                setDialogState(() => error = 'phone_number_invalid'.tr());
-                return;
-              }
-              Navigator.pop(dialogContext, fullPhone);
-            },
-            child: Text('continue'.tr()),
+    builder: (dialogContext) => AlertDialog(
+      title: Text(tr('phone_number')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(tr('phone_saved_unverified_note')),
+          const SizedBox(height: 12),
+          IntlPhoneField(
+            initialCountryCode: 'CM',
+            decoration: InputDecoration(labelText: tr('phone_number')),
+            onChanged: (phone) => fullPhone = phone.completeNumber,
           ),
         ],
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: Text(tr('cancel')),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            final digits = fullPhone.replaceAll(RegExp(r'[^0-9]'), '');
+            if (digits.length < 8 || digits.length > 15) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(tr('phone_number_invalid'))),
+              );
+              return;
+            }
+            Navigator.pop(dialogContext, fullPhone);
+          },
+          child: Text(tr('continue')),
+        ),
+      ],
     ),
   );
+  return result;
 }
 
 Future<void> _handleGoogleSignup() async {
