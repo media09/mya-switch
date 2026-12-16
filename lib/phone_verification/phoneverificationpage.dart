@@ -89,6 +89,20 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
             _error = error.message ?? 'phone_verification_failed'.tr();
           });
         },
+        onAutoVerified: (credential) async {
+          try {
+            await PhoneAuthService.registerCredential(
+              credential: credential,
+              phoneNumber: phone,
+            );
+            await _loadUserPhones();
+          } catch (error) {
+            if (mounted) setState(() {
+              _verifying = false;
+              _error = error.toString();
+            });
+          }
+        },
         onCodeSent: (verificationId) {
           if (!mounted) return;
           setState(() => _verifying = false);
