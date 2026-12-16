@@ -2,6 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+process.env.PHONE_REGISTRY_HMAC_KEY = "test-only-phone-registry-key-32-characters-minimum";
 const { _phoneRegistryTestUtils } = require("../phone_registry");
 
 test("normalizes Cameroon local numbers to E.164", () => {
@@ -20,7 +21,7 @@ test("rejects malformed phone numbers", () => {
   });
 });
 
-test("uses a deterministic non-plaintext registry document id", () => {
+test("uses a deterministic HMAC registry document id", () => {
   const first = _phoneRegistryTestUtils.phoneDocId("+237677123456");
   const second = _phoneRegistryTestUtils.phoneDocId("677123456");
   assert.equal(first, second);
