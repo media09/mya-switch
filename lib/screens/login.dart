@@ -287,7 +287,256 @@ hintText: 'phone'.tr(),
             ),
             validator: (value) {
               if (value == null || value.isEmpty) return 'enter_email'.tr();
-              final emailRegex = RegExp(r'^[\w\.-]+@([\w-]+\.)+[\w-]{2,4}$');
+              final emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}
+              if (!emailRegex.hasMatch(value)) return 'invalid_email'.tr();
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+          Text('password'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _passwordController,
+            obscureText: _obscurePassword,
+            style: TextStyle(color: Theme.of(context).colorScheme.primary),
+            decoration: InputDecoration(
+              hintText: 'password'.tr(),
+              filled: true,
+              fillColor: darkSurface,
+              border: const UnderlineInputBorder(),
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscurePassword ? Icons.visibility : Icons.visibility_off,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+              ),
+            ),
+            validator: (value) {
+              if (value == null || value.length < 6) return 'password_min_length'.tr();
+              return null;
+            },
+          ),
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton(
+              onPressed: _isLoading ? null : _loginWithEmailPassword,
+              child: _isLoading
+                  ? const CircularProgressIndicator()
+                  : Text('login'.tr(), style: const TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+  onPressed: _loginWithGoogle,
+  icon: Image.asset('assets/images/Google__G__logo.png', height: 20),
+  label: Text('login_with_google'.tr(), style: const TextStyle(fontWeight: FontWeight.w600)),
+
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: Colors.black87,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: darkBackground,
+      appBar: AppBar(
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        leading: const BackButton(color: Colors.black),
+        title: Text('login'.tr(), style: const TextStyle(color: Colors.black)),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.help_outline, color: Colors.black),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const HomeController(initialIndex: 2),
+                ),
+              );
+            },
+          ),
+        ],
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        elevation: 0,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ChoiceChip(
+                    label: Text('phone'.tr()),
+                    selected: _loginMode == LoginMode.phone,
+                    selectedColor: Theme.of(context).colorScheme.primary,
+                    backgroundColor: Colors.white,
+                    onSelected: (selected) {
+                      if (selected) {
+                        setState(() {
+                          _loginMode = LoginMode.phone;
+                          _emailController.clear();
+                          _passwordController.clear();
+                          _phoneController.clear();
+                          _fullPhone = '';
+                        });
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 12),
+                  ChoiceChip(
+                    label: Text('email'.tr()),
+                    selected: _loginMode == LoginMode.email,
+                    selectedColor: Theme.of(context).colorScheme.primary,
+                    backgroundColor: Colors.white,
+                    onSelected: (selected) {
+                      if (selected) {
+                        setState(() {
+                          _loginMode = LoginMode.email;
+                          _emailController.clear();
+                          _passwordController.clear();
+                          _phoneController.clear();
+                          _fullPhone = '';
+                        });
+                      }
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              if (_loginMode == LoginMode.phone) _buildPhoneLogin(),
+              if (_loginMode == LoginMode.email) _buildEmailLogin(),
+              const SizedBox(height: 24),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+  onPressed: () {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ResetPasswordPage()),
+    );
+  },
+  child: Text(
+    'forgot_password'.tr(),
+    style: TextStyle(
+      decoration: TextDecoration.underline,
+      color: Theme.of(context).colorScheme.primary,
+    ),
+  ),
+),
+
+              ),
+              const SizedBox(height: 24),
+Padding(
+  padding: const EdgeInsets.symmetric(horizontal: 8),
+  child: RichText(
+    textAlign: TextAlign.center,
+    text: TextSpan(
+      style: TextStyle(
+        color: Theme.of(context).colorScheme.primary,
+        fontSize: 14,
+      ),
+      children: [
+        TextSpan(text: tr('agree_terms_start')),
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: GestureDetector(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const TermsAndConditionsPage(),
+                ),
+              );
+            },
+            child: Text(
+              tr('agree_terms_link'),
+              style: const TextStyle(
+                decoration: TextDecoration.underline,
+                color: Colors.blue, // Make it clearly blue
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ),
+        TextSpan(text: tr('agree_terms_end')),
+      ],
+    ),
+  ),
+),
+
+
+
+
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class _PhoneLoginCodeScreen extends StatefulWidget {
+  final String verificationId, phoneNumber;
+  final Future<void> Function(String code) onCode;
+  const _PhoneLoginCodeScreen({required this.verificationId, required this.phoneNumber,
+    required this.onCode});
+  @override
+  State<_PhoneLoginCodeScreen> createState() => _PhoneLoginCodeScreenState();
+}
+class _PhoneLoginCodeScreenState extends State<_PhoneLoginCodeScreen> {
+  final _codeController = TextEditingController();
+  bool _loading = false;
+  String? _error;
+  @override
+  void dispose() { _codeController.dispose(); super.dispose(); }
+  Future<void> _verify() async {
+    final code = _codeController.text.trim();
+    if (code.length != 6 || _loading) {
+      setState(() => _error = 'Enter the 6-digit SMS code.');
+      return;
+    }
+    setState(() { _loading = true; _error = null; });
+    try {
+      await widget.onCode(code);
+    } on FirebaseAuthException catch (e) {
+      if (mounted) setState(() => _error = e.message ?? 'Invalid or expired SMS code.');
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to complete phone sign-in.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(tr('verify_phone_title', args: [widget.phoneNumber]))),
+    body: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
+      Text(tr('sms_code_sent_to', args: [widget.phoneNumber])),
+      TextField(controller: _codeController, keyboardType: TextInputType.number, maxLength: 6,
+        decoration: InputDecoration(labelText: 'sms_verification_code'.tr(), errorText: _error)),
+      const SizedBox(height: 16),
+      SizedBox(width: double.infinity, child: ElevatedButton(onPressed: _loading ? null : _verify,
+        child: _loading ? const CircularProgressIndicator() : Text('verify_and_sign_in'.tr()))),
+    ])),
+  );
+}
+);
               if (!emailRegex.hasMatch(value)) return 'invalid_email'.tr();
               return null;
             },
