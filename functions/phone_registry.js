@@ -96,7 +96,20 @@ exports.lookupVerifiedPhone = functions
     await enforceLookupRateLimit(context, phone);
     const snap = await db().collection("phone_ownership").doc(phoneDocId(phone)).get();
     const record = snap.exists ? snap.data() : null;
-    return { registered: !!(record && record.active === true) };
+    if (!record || record.active !== true || !record.userId) {
+      return { registered: false };
+    }
+    // Do not send an SMS to an account that cannot yet sign in because its
+    // email/password registration has not been verified.
+    try {
+      const userRecord = await auth().getUser(record.userId);
+      if (isEmailPasswordAccount(userRecord) && !userRecord.emailVerified) {
+        return { registered: false };
+      }
+    } catch (_) {
+      return { registered: false };
+    }
+    return { registered: true };
   });
 
 exports.registerVerifiedPhone = functions
