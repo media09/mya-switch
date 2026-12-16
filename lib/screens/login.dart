@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:mya_switch/services/phone_auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -116,29 +117,17 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-Future<void> _completePhoneSignIn(PhoneAuthCredential credential) async {
-  final result = await FirebaseAuth.instance.signInWithCredential(credential);
+Future<void> _completePhoneSignIn(String smsCode, String verificationId, String phoneNumber) async {
+  final result = await PhoneAuthService.loginWithVerifiedNumber(
+    verificationId: verificationId,
+    smsCode: smsCode,
+    phoneNumber: phoneNumber,
+  );
   final user = result.user;
   if (user == null) throw FirebaseAuthException(code: 'phone-user-null');
-  DocumentSnapshot<Map<String, dynamic>> profile;
-  try {
-    profile = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
-  } catch (_) {
-    await FirebaseAuth.instance.signOut();
-    rethrow;
-  }
+  final profile = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
   if (!profile.exists) {
-    if (result.additionalUserInfo?.isNewUser == true) {
-      // Firebase Phone Auth creates an Auth user for an unregistered number.
-      // Remove only that just-created account; never delete an existing account.
-      try {
-        await user.delete();
-      } catch (_) {
-        await FirebaseAuth.instance.signOut();
-      }
-    } else {
-      await FirebaseAuth.instance.signOut();
-    }
+    await FirebaseAuth.instance.signOut();
     throw FirebaseAuthException(
       code: 'phone-profile-not-found',
       message: tr('phone_not_linked_use_link'),
@@ -150,33 +139,32 @@ Future<void> _completePhoneSignIn(PhoneAuthCredential credential) async {
 Future<void> _loginWithPhoneAndPassword() async {
   if (!_formKey.currentState!.validate() || _isLoading) return;
   final phoneNumber = _fullPhone.trim();
-  if (!_isValidPhoneNumber(phoneNumber)) { _showMessage('enter_phone_number'.tr()); return; }
+  if (!_isValidPhoneNumber(phoneNumber)) {
+    _showMessage('enter_phone_number'.tr());
+    return;
+  }
   setState(() => _isLoading = true);
   try {
-    await FirebaseAuth.instance.verifyPhoneNumber(
+    final registered = await PhoneAuthService.isRegistered(phoneNumber);
+    if (!registered) {
+      if (mounted) {
+        _showMessage('phone_not_linked_use_link'.tr());
+      }
+      return;
+    }
+    await PhoneAuthService.startVerification(
       phoneNumber: phoneNumber,
-      verificationCompleted: (credential) async {
-        try {
-          await _completePhoneSignIn(credential);
-        } on FirebaseAuthException catch (e) {
-          _showMessage(e.message ?? 'Phone sign-in failed.');
-        } catch (_) {
-          await FirebaseAuth.instance.signOut();
-          _showMessage('login_error'.tr());
-        }
+      onFailed: (error) {
+        if (mounted) _showMessage(error.message ?? 'Phone verification failed.');
       },
-      verificationFailed: (e) {
-        if (mounted) _showMessage(e.message ?? 'Phone verification failed.');
-      },
-      codeSent: (verificationId, resendToken) {
+      onCodeSent: (verificationId) {
         if (!mounted) return;
         Navigator.push(context, MaterialPageRoute(builder: (_) => _PhoneLoginCodeScreen(
           verificationId: verificationId,
           phoneNumber: phoneNumber,
-          onCredential: _completePhoneSignIn,
+          onCode: (code) => _completePhoneSignIn(code, verificationId, phoneNumber),
         )));
       },
-      codeAutoRetrievalTimeout: (_) {},
     );
   } on FirebaseAuthException catch (e) {
     _showMessage(e.message ?? 'Phone sign-in failed.');
@@ -214,137 +202,6 @@ Future<void> _loginWithGoogle() async {
       if (mounted) setState(() => _isLoading = false);
     }
   }
-
-  Future<void> _linkPhoneCredential(PhoneAuthCredential credential) async {
-    final currentUser = FirebaseAuth.instance.currentUser;
-    if (currentUser == null) {
-      throw FirebaseAuthException(
-        code: 'link-account-session-missing',
-        message: 'Please sign in with your email and password again.',
-      );
-    }
-
-    try {
-      final linked = await currentUser.linkWithCredential(credential);
-      final user = linked.user;
-      if (user == null) throw FirebaseAuthException(code: 'phone-link-user-null');
-      await _checkUserProfileAndNavigate(user);
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'provider-already-linked' &&
-          currentUser.phoneNumber == _fullPhone.trim()) {
-        await _checkUserProfileAndNavigate(currentUser);
-        return;
-      }
-      if (e.code == 'credential-already-in-use') {
-        await FirebaseAuth.instance.signOut();
-      }
-      rethrow;
-    }
-  }
-
-  Future<void> _startPhoneLinking() async {
-    final phoneNumber = _fullPhone.trim();
-    if (!_isValidPhoneNumber(phoneNumber)) {
-      _showMessage('enter_phone_number'.tr());
-      return;
-    }
-
-    final emailController = TextEditingController();
-    final passwordController = TextEditingController();
-    final credentials = await showDialog<Map<String, String>>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('link_phone_title'.tr()),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: emailController,
-            keyboardType: TextInputType.emailAddress,
-            decoration: InputDecoration(labelText: 'email'.tr()),
-          ),
-          TextField(
-            controller: passwordController,
-            obscureText: true,
-            decoration: InputDecoration(labelText: 'password'.tr()),
-          ),
-          const SizedBox(height: 8),
-          Text('link_phone_description'.tr()),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text('cancel'.tr())),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, {
-              'email': emailController.text.trim(),
-              'password': passwordController.text,
-            }),
-            child: Text('continue'.tr()),
-          ),
-        ],
-      ),
-    );
-    emailController.dispose();
-    passwordController.dispose();
-    if (credentials == null || !mounted) return;
-
-    setState(() => _isLoading = true);
-    try {
-      final signedIn = await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: credentials['email']!,
-        password: credentials['password']!,
-      );
-      final initialUser = signedIn.user;
-      if (initialUser == null) throw FirebaseAuthException(code: 'email-user-null');
-      await initialUser.reload();
-      final user = FirebaseAuth.instance.currentUser ?? initialUser;
-      if (!user.emailVerified) {
-        try { await user.sendEmailVerification(); } catch (_) {}
-        await FirebaseAuth.instance.signOut();
-        throw FirebaseAuthException(
-          code: 'email-not-verified',
-          message: 'Verify your email using the link sent to your inbox, then try again.',
-        );
-      }
-
-      final profile = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
-      if (!profile.exists) {
-        await FirebaseAuth.instance.signOut();
-        throw FirebaseAuthException(
-          code: 'profile-not-found',
-          message: 'The existing MYA profile could not be found. Please contact support.',
-        );
-      }
-
-      await FirebaseAuth.instance.verifyPhoneNumber(
-        phoneNumber: phoneNumber,
-        verificationCompleted: (credential) async {
-          try {
-            await _linkPhoneCredential(credential);
-          } on FirebaseAuthException catch (e) {
-            if (mounted) _showMessage(e.message ?? 'Phone linking failed.');
-          }
-        },
-        verificationFailed: (e) {
-          FirebaseAuth.instance.signOut();
-          if (mounted) _showMessage(e.message ?? 'Phone verification failed.');
-        },
-        codeSent: (verificationId, resendToken) {
-          if (!mounted) return;
-          Navigator.push(context, MaterialPageRoute(builder: (_) => _PhoneLinkCodeScreen(
-            verificationId: verificationId,
-            phoneNumber: phoneNumber,
-            onCredential: _linkPhoneCredential,
-          )));
-        },
-        codeAutoRetrievalTimeout: (_) {},
-      );
-    } on FirebaseAuthException catch (e) {
-      if (mounted) _showMessage(e.message ?? 'Phone linking failed.');
-    } catch (_) {
-      if (mounted) _showMessage('login_error'.tr());
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
 
   Widget _buildPhoneLogin() {
     return Form(
@@ -389,8 +246,8 @@ hintText: 'phone'.tr(),
           Align(
             alignment: Alignment.center,
             child: TextButton(
-              onPressed: _isLoading ? null : _startPhoneLinking,
-              child: Text('link_phone_first_time'.tr()),
+              onPressed: _isLoading ? null : () => Navigator.pushNamed(context, '/signup'),
+              child: Text('create_account'.tr()),
             ),
           ),
         ],
