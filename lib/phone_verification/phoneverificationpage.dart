@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -15,7 +14,6 @@ class PhoneVerificationPage extends StatefulWidget {
 
 class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
   final _auth = FirebaseAuth.instance;
-  final _firestore = FirebaseFirestore.instance;
   final _phoneController = TextEditingController();
   Country _selectedCountry = Country.parse('CM');
   List<String> verifiedNumbers = [];
@@ -35,16 +33,17 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
       return;
     }
     try {
-      final snap = await _firestore.collection('users').doc(user.uid).get();
-      if (!snap.exists) throw StateError('Missing user profile');
-      final data = snap.data() ?? <String, dynamic>{};
+      final response = await FirebaseFunctions.instance
+          .httpsCallable('getVerifiedPhoneStatus')
+          .call();
+      final data = Map<String, dynamic>.from(response.data as Map);
       final numbers = List<String>.from(data['verifiedPhones'] ?? const <String>[]);
-      final primary = (data['phone'] ?? '').toString().trim();
+      final primary = (data['primaryPhone'] ?? '').toString().trim();
       if (!mounted) return;
       setState(() {
         verifiedNumbers = numbers;
         primaryPhone = primary;
-        primaryVerified = primary.isNotEmpty && numbers.any((number) => _normalizePhone(number) == _normalizePhone(primary));
+        primaryVerified = data['primaryVerified'] == true;
         _loading = false;
         _verifying = false;
         if (!primaryVerified && primary.isNotEmpty && _phoneController.text.isEmpty) {
