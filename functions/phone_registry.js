@@ -17,6 +17,20 @@ function normalizePhone(value) {
   return phone;
 }
 
+function getPhoneRegistrationRole(primaryPhone, phone, activeOwned) {
+  const alreadyOwnsPrimary = activeOwned.some((record) => record.role === "primary");
+  if (activeOwned.length >= MAX_VERIFIED_PHONES) {
+    throw new functions.https.HttpsError("resource-exhausted", "A maximum of three verified phone numbers is allowed.");
+  }
+  if (!alreadyOwnsPrimary && (!primaryPhone || phone !== primaryPhone)) {
+    throw new functions.https.HttpsError("failed-precondition", "Verify the primary phone number saved during registration first.");
+  }
+  if (alreadyOwnsPrimary && phone === primaryPhone) {
+    throw new functions.https.HttpsError("already-exists", "The primary phone number is already verified on this account.");
+  }
+  return alreadyOwnsPrimary ? "secondary" : "primary";
+}
+
 function phoneDocId(phone) {
   const secret = process.env.PHONE_REGISTRY_HMAC_KEY;
   if (!secret || secret.length < 32) {
@@ -149,28 +163,18 @@ exports.registerVerifiedPhone = functions
         db().collection("phone_ownership").where("userId", "==", uid)
       );
       const activeOwned = ownedQuery.docs.filter((doc) => doc.data().active === true);
-      const alreadyOwnsPrimary = activeOwned.some((doc) => doc.data().role === "primary");
-
       if (currentOwner && currentOwner.active === true && currentOwner.userId !== uid) {
         throw new functions.https.HttpsError("already-exists", "This phone number is already associated with another account.");
       }
       if (currentOwner && currentOwner.active === true && currentOwner.userId === uid) {
         return;
       }
-      if (activeOwned.length >= MAX_VERIFIED_PHONES) {
-        throw new functions.https.HttpsError("resource-exhausted", "A maximum of three verified phone numbers is allowed.");
-      }
 
-      const role = alreadyOwnsPrimary ? "secondary" : "primary";
-
-      // The first verified number must match the unverified phone saved at sign-up.
-      // Secondary numbers are allowed only after the primary ownership record exists.
-      if (!alreadyOwnsPrimary && (!primaryPhone || phone !== primaryPhone)) {
-        throw new functions.https.HttpsError("failed-precondition", "Verify the primary phone number saved during registration first.");
-      }
-      if (alreadyOwnsPrimary && phone === primaryPhone) {
-        throw new functions.https.HttpsError("already-exists", "The primary phone number is already verified on this account.");
-      }
+      const role = getPhoneRegistrationRole(
+        primaryPhone,
+        phone,
+        activeOwned.map((doc) => doc.data()),
+      );
 
       transaction.set(ownershipRef, {
         userId: uid,
@@ -307,6 +311,6 @@ exports.getVerifiedPhoneStatus = functions
   });
 
 Object.defineProperty(exports, "_phoneRegistryTestUtils", {
-  value: { normalizePhone, phoneDocId },
+  value: { normalizePhone, phoneDocId, getPhoneRegistrationRole },
   enumerable: false,
 });
