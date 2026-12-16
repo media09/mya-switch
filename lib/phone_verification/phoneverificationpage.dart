@@ -47,12 +47,17 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
         _loading = false;
         _verifying = false;
         if (!primaryVerified && primary.isNotEmpty && _phoneController.text.isEmpty) {
-          final country = primary.startsWith('+') ? Country.tryParse(primary) : null;
-          if (country != null) {
-            _selectedCountry = country;
-            _phoneController.text = primary.replaceFirst('+' + country.phoneCode, '');
+          // Cameroon is the app's default market. Strip the country prefix
+          // before placing the local number into the country-aware input.
+          final normalizedPrimary = primary.replaceAll(RegExp(r'[^0-9+]'), '');
+          if (normalizedPrimary.startsWith('+237')) {
+            _selectedCountry = Country.parse('CM');
+            _phoneController.text = normalizedPrimary.substring(4);
+          } else if (normalizedPrimary.startsWith('237') && normalizedPrimary.length == 12) {
+            _selectedCountry = Country.parse('CM');
+            _phoneController.text = normalizedPrimary.substring(3);
           } else {
-            _phoneController.text = primary;
+            _phoneController.text = normalizedPrimary.replaceFirst('+', '');
           }
         }
       });
