@@ -224,3 +224,4 @@ exports.sendApprovalEmail = functions.firestore
 Object.assign(exports, require("./financial_security")(admin));
 Object.assign(exports, require("./wallet_topup")(admin));
 Object.assign(exports, require("./kyc_notifications")(admin));
+Object.assign(exports, require("./phone_registry"));
