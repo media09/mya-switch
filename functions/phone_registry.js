@@ -110,8 +110,19 @@ async function resolvePhoneOwner(phone) {
   }
 
   return db().runTransaction(async (transaction) => {
-    const current = await transaction.get(ownershipRef);
+    const userRef = db().collection("users").doc(uid);
+    const [current, freshProfile] = await Promise.all([
+      transaction.get(ownershipRef),
+      transaction.get(userRef),
+    ]);
     if (current.exists && current.data().active === true) return current.data();
+    if (!freshProfile.exists) return null;
+    const freshNumbers = Array.isArray(freshProfile.data().verifiedPhones) ?
+      freshProfile.data().verifiedPhones : [];
+    const stillVerified = freshNumbers.some((stored) => {
+      try { return normalizePhone(stored) === phone; } catch (_) { return false; }
+    });
+    if (!stillVerified) return null;
     transaction.set(ownershipRef, {
       userId: uid,
       phone,
