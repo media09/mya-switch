@@ -84,6 +84,25 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
         );
         setState(() => _showResend = true);
       },
+      onAutoVerified: (credential) async {
+        try {
+          await PhoneAuthService.registerCredential(
+            credential: credential,
+            phoneNumber: widget.phoneNumber,
+          );
+          if (widget.onVerified != null) await widget.onVerified!();
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Phone number verified successfully')),
+          );
+          Navigator.of(context).pop();
+        } catch (error) {
+          if (mounted) setState(() {
+            _errorMessage = error.toString();
+            _showResend = true;
+          });
+        }
+      },
       onCodeSent: (verificationId) {
         if (!mounted) return;
         setState(() => _verificationId = verificationId);
