@@ -71,6 +71,10 @@ jobs:
         run: |
           npm audit --json > npm-audit.json || true
           node -e 'const report = require("./npm-audit.json"); const entries = Object.entries(report.vulnerabilities || {}); const counts = {}; for (const [, item] of entries) counts[item.severity] = (counts[item.severity] || 0) + 1; console.log("Dependency advisories:", counts); for (const [name, item] of entries) console.log(item.severity.toUpperCase(), name, "range:", item.range, "fix:", JSON.stringify(item.fixAvailable));'
+      - name: Format and report phone registry lint fixes
+        run: |
+          npx eslint phone_registry.js test/phone_registry.test.js --fix
+          git diff -- phone_registry.js test/phone_registry.test.js
       - name: Lint Firebase Functions
         run: npm run lint
   wallet-security-emulator:
