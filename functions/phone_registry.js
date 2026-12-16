@@ -110,13 +110,13 @@ async function enforceLookupRateLimit(context, phone) {
       throw new functions.https.HttpsError("resource-exhausted", "Too many phone checks. Please try again later.");
     }
     const expiresAt = new Date((hour + 2) * 3600000);
-    transaction.set(ipRef, { count: ipCount + 1, expiresAt });
-    transaction.set(phoneRef, { count: phoneCount + 1, expiresAt });
+    transaction.set(ipRef, {count: ipCount + 1, expiresAt});
+    transaction.set(phoneRef, {count: phoneCount + 1, expiresAt});
   });
 }
 
 exports.lookupVerifiedPhone = functions
-  .runWith({ enforceAppCheck: true, secrets: ["PHONE_REGISTRY_HMAC_KEY"] })
+  .runWith({enforceAppCheck: true, secrets: ["PHONE_REGISTRY_HMAC_KEY"]})
   .https.onCall(async (data, context) => {
     requireAppCheck(context);
     const phone = normalizePhone(data && data.phoneNumber);
@@ -140,7 +140,7 @@ exports.lookupVerifiedPhone = functions
   });
 
 exports.registerVerifiedPhone = functions
-  .runWith({ enforceAppCheck: true, secrets: ["PHONE_REGISTRY_HMAC_KEY"] })
+  .runWith({enforceAppCheck: true, secrets: ["PHONE_REGISTRY_HMAC_KEY"]})
   .https.onCall(async (data, context) => {
     requireAppCheck(context);
     const uid = requireAuth(context);
@@ -211,7 +211,7 @@ exports.registerVerifiedPhone = functions
         verifiedPhones: require("firebase-admin").firestore.FieldValue.arrayUnion(phone),
         primaryPhoneVerified: role === "primary" ? true : (profile.primaryPhoneVerified === true),
         phoneVerificationUpdatedAt: require("firebase-admin").firestore.FieldValue.serverTimestamp(),
-      }, { merge: true });
+      }, {merge: true});
     });
     return { success: true, phoneNumber: phone };
     } finally {
@@ -224,7 +224,7 @@ exports.registerVerifiedPhone = functions
   });
 
 exports.removeVerifiedPhone = functions
-  .runWith({ enforceAppCheck: true, secrets: ["PHONE_REGISTRY_HMAC_KEY"] })
+  .runWith({enforceAppCheck: true, secrets: ["PHONE_REGISTRY_HMAC_KEY"]})
   .https.onCall(async (data, context) => {
     requireAppCheck(context);
     const uid = requireAuth(context);
@@ -248,7 +248,11 @@ exports.removeVerifiedPhone = functions
       }
       const verifiedPhones = Array.isArray(profile.verifiedPhones) ? profile.verifiedPhones : [];
       const storedPhone = verifiedPhones.find((stored) => {
-        try { return normalizePhone(stored) === phone; } catch (_) { return false; }
+        try {
+          return normalizePhone(stored) === phone;
+        } catch (_) {
+          return false;
+        }
       });
       if (!storedPhone) {
         throw new functions.https.HttpsError("failed-precondition", "The phone ownership record is inconsistent.");
@@ -259,7 +263,7 @@ exports.removeVerifiedPhone = functions
         releasedAt: timestamp,
         releasedBy: uid,
         updatedAt: timestamp,
-      }, { merge: true });
+      }, {merge: true});
       transaction.set(ownershipRef.collection("history").doc(), {
         userId: uid,
         phone,
@@ -270,14 +274,14 @@ exports.removeVerifiedPhone = functions
       transaction.set(userRef, {
         verifiedPhones: require("firebase-admin").firestore.FieldValue.arrayRemove(storedPhone),
         phoneVerificationUpdatedAt: timestamp,
-      }, { merge: true });
+      }, {merge: true});
     });
 
     return { success: true };
   });
 
 exports.loginWithVerifiedPhone = functions
-  .runWith({ enforceAppCheck: true, secrets: ["PHONE_REGISTRY_HMAC_KEY"] })
+  .runWith({enforceAppCheck: true, secrets: ["PHONE_REGISTRY_HMAC_KEY"]})
   .https.onCall(async (data, context) => {
     requireAppCheck(context);
     const phone = normalizePhone(data && data.phoneNumber);
@@ -305,7 +309,11 @@ exports.loginWithVerifiedPhone = functions
       }
       const verifiedPhones = Array.isArray(profileSnap.data().verifiedPhones) ? profileSnap.data().verifiedPhones : [];
       const phoneIsVerified = verifiedPhones.some((stored) => {
-        try { return normalizePhone(stored) === phone; } catch (_) { return false; }
+        try {
+          return normalizePhone(stored) === phone;
+        } catch (_) {
+          return false;
+        }
       });
       if (!phoneIsVerified) {
         throw new functions.https.HttpsError("permission-denied", "This phone number is not marked as verified on the account.");
@@ -326,7 +334,7 @@ exports.loginWithVerifiedPhone = functions
   });
 
 exports.getVerifiedPhoneStatus = functions
-  .runWith({ enforceAppCheck: true })
+  .runWith({enforceAppCheck: true})
   .https.onCall(async (_data, context) => {
     requireAppCheck(context);
     const uid = requireAuth(context);
@@ -345,7 +353,11 @@ exports.getVerifiedPhoneStatus = functions
     }
     const primaryVerified = records.some((record) => {
       if (record.role !== "primary") return false;
-      try { return normalizePhone(record.phone) === normalizedPrimaryPhone; } catch (_) { return false; }
+      try {
+          return normalizePhone(record.phone) === normalizedPrimaryPhone;
+        } catch (_) {
+          return false;
+        }
     });
     return {
       primaryPhone,
@@ -356,6 +368,6 @@ exports.getVerifiedPhoneStatus = functions
   });
 
 Object.defineProperty(exports, "_phoneRegistryTestUtils", {
-  value: { normalizePhone, phoneDocId, getPhoneRegistrationRole, validatePhoneTokenClaims },
+  value: {normalizePhone, phoneDocId, getPhoneRegistrationRole, validatePhoneTokenClaims},
   enumerable: false,
 });
