@@ -83,7 +83,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
       setState(() => _error = 'phone_number_invalid'.tr()); return;
     }
     if (!primaryVerified && _normalizePhone(phone) != _normalizePhone(primaryPhone)) {
-      setState(() => _error = 'Verify your primary phone number first.'); return;
+      setState(() => _error = 'verify_primary_phone_first'.tr()); return;
     }
     if (primaryVerified && verifiedNumbers.any((number) => _normalizePhone(number) == _normalizePhone(phone))) {
       setState(() => _error = 'phone_number_already_verified'.tr()); return;
@@ -168,7 +168,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
         if (!primaryVerified) ...[
           const Icon(Icons.lock_outline, size: 42, color: Colors.orange),
           const SizedBox(height: 12),
-          const Text('Verify the primary phone number saved during sign-up before managing additional numbers.',
+          Text('primary_phone_verification_required'.tr(),
             style: TextStyle(color: Colors.white), textAlign: TextAlign.center),
         ] else ...[
           Text('your_verified_numbers'.tr(),
@@ -176,7 +176,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
           ...verifiedNumbers.map((number) => ListTile(
             leading: const Icon(Icons.verified, color: Colors.green),
             title: Text(number, style: const TextStyle(color: Colors.white)),
-            subtitle: Text(_normalizePhone(number) == _normalizePhone(primaryPhone) ? 'Primary number' : 'Secondary number',
+            subtitle: Text(_normalizePhone(number) == _normalizePhone(primaryPhone) ? 'primary_number'.tr() : 'secondary_number'.tr(),
               style: const TextStyle(color: Colors.white60)),
             trailing: _normalizePhone(number) == _normalizePhone(primaryPhone) ? const Icon(Icons.lock, color: Colors.white54) :
               IconButton(icon: const Icon(Icons.delete, color: Colors.red),
