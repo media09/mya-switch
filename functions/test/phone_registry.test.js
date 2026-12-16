@@ -49,7 +49,7 @@ test("enforces three verified numbers including the primary", () => {
 });
 
 test("does not allow re-registering the primary as a secondary", () => {
-  const owned = [{role: "primary"}];
+  const owned = [{role: "primary", phone: "+237677123456"}];
   assert.throws(
     () => getPhoneRegistrationRole("+237677123456", "+237677123456", owned),
     /primary phone number is already verified/,
