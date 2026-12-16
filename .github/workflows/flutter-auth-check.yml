@@ -1,7 +1,7 @@
 name: Flutter and Functions checks
 
 permissions:
-  contents: write
+  contents: read
 
 on:
   pull_request:
@@ -44,6 +44,8 @@ jobs:
             echo '~~~'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$result"
+      - name: Run Flutter tests
+        run: flutter test --no-pub
 
   functions-lint:
     runs-on: ubuntu-latest
