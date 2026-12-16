@@ -64,7 +64,7 @@ Future<String?> _collectGoogleSignupPhone() async {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('primary_phone_verification_required'.tr()),
+            Text('phone_saved_unverified_note'.tr()),
             const SizedBox(height: 12),
             IntlPhoneField(
               initialCountryCode: 'CM',
