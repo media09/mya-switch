@@ -27,6 +27,7 @@ jobs:
           node --check functions/financial_security.js
           node --check functions/wallet_topup.js
           node --check functions/kyc_notifications.js
+          node --check functions/phone_registry.js
           node --check functions/scripts/manage-admin.js
       - name: Resolve Flutter dependencies
         run: flutter pub get
