@@ -124,19 +124,19 @@ exports.lookupVerifiedPhone = functions
     const snap = await db().collection("phone_ownership").doc(phoneDocId(phone)).get();
     const record = snap.exists ? snap.data() : null;
     if (!record || record.active !== true || !record.userId) {
-      return { registered: false };
+      return {registered: false};
     }
     // Do not send an SMS to an account that cannot yet sign in because its
     // email/password registration has not been verified.
     try {
       const userRecord = await auth().getUser(record.userId);
       if (isEmailPasswordAccount(userRecord) && !userRecord.emailVerified) {
-        return { registered: false };
+        return {registered: false};
       }
     } catch (_) {
-      return { registered: false };
+      return {registered: false};
     }
-    return { registered: true };
+    return {registered: true};
   });
 
 exports.registerVerifiedPhone = functions
@@ -213,7 +213,7 @@ exports.registerVerifiedPhone = functions
         phoneVerificationUpdatedAt: require("firebase-admin").firestore.FieldValue.serverTimestamp(),
       }, {merge: true});
     });
-    return { success: true, phoneNumber: phone };
+    return {success: true, phoneNumber: phone};
     } finally {
       if (deleteTemporaryIdentity) {
         await auth().deleteUser(proof.uid).catch((error) => {
@@ -277,7 +277,7 @@ exports.removeVerifiedPhone = functions
       }, {merge: true});
     });
 
-    return { success: true };
+    return {success: true};
   });
 
 exports.loginWithVerifiedPhone = functions
@@ -323,7 +323,7 @@ exports.loginWithVerifiedPhone = functions
         phoneLogin: true,
         phoneLoginAt: Date.now(),
       });
-      return { customToken };
+      return {customToken};
     } finally {
       if (deleteTemporaryIdentity) {
         await auth().deleteUser(proof.uid).catch((error) => {
