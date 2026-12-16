@@ -102,3 +102,14 @@ test("rejects phone token claims that do not match the requested number", () => 
     /does not match the requested number/,
   );
 });
+
+test("rejects a primary registry record that differs from the profile phone", () => {
+  assert.throws(
+    () => _phoneRegistryTestUtils.getPhoneRegistrationRole(
+      "+237677123456",
+      "+237699999999",
+      [{ role: "primary", phone: "+237688888888" }],
+    ),
+    /primary phone ownership record does not match your profile/,
+  );
+});
