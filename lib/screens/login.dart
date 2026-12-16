@@ -287,7 +287,7 @@ hintText: 'phone'.tr(),
             ),
             validator: (value) {
               if (value == null || value.isEmpty) return 'enter_email'.tr();
-              final emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}
+              final emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
               if (!emailRegex.hasMatch(value)) return 'invalid_email'.tr();
               return null;
             },
