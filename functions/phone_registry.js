@@ -8,7 +8,9 @@ const auth = () => require("firebase-admin").auth();
 const MAX_VERIFIED_PHONES = 3;
 
 function normalizePhone(value) {
-  const phone = String(value || "").trim().replace(/[()\s.-]/g, "");
+  let phone = String(value || "").trim().replace(/[()\s.-]/g, "");
+  if (/^\d{9}$/.test(phone)) phone = "+237" + phone;
+  else if (/^237\d{9}$/.test(phone)) phone = "+" + phone;
   if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
     throw new functions.https.HttpsError("invalid-argument", "Enter a valid phone number in international format.");
   }
@@ -88,6 +90,18 @@ exports.registerVerifiedPhone = functions
       const existing = Array.isArray(profile.verifiedPhones) ? profile.verifiedPhones.map(normalizePhone) : [];
       const primaryPhone = profile.phone ? normalizePhone(profile.phone) : "";
       const currentOwner = ownershipSnap.exists ? ownershipSnap.data() : null;
+
+      // Reject legacy profile ownership as well as claims already present in
+      // the central registry. The registry transaction serializes new claims.
+      const legacyVerified = await transaction.get(
+        db().collection("users").where("verifiedPhones", "array-contains", phone)
+      );
+      const legacyPrimary = await transaction.get(
+        db().collection("users").where("phone", "==", phone)
+      );
+      if ([...legacyVerified.docs, ...legacyPrimary.docs].some((doc) => doc.id !== uid)) {
+        throw new functions.https.HttpsError("already-exists", "This phone number is already associated with another account.");
+      }
 
       if (currentOwner && currentOwner.active === true && currentOwner.userId !== uid) {
         throw new functions.https.HttpsError("already-exists", "This phone number is already associated with another account.");
