@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:mya_switch/widgets/home_controller.dart';
 import 'signupsecurity.dart';
 import 'package:mya_switch/screens/termsandconditionspage.dart';
@@ -51,6 +52,49 @@ class _SignupScreenState extends State<SignupScreen> {
 
   final GoogleSignIn googleSignIn = GoogleSignIn();
 
+Future<String?> _collectGoogleSignupPhone() async {
+  var fullPhone = '';
+  final result = await showDialog<String>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(tr('phone_number')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(tr('phone_saved_unverified_note')),
+          const SizedBox(height: 12),
+          IntlPhoneField(
+            initialCountryCode: 'CM',
+            decoration: InputDecoration(labelText: tr('phone_number')),
+            onChanged: (phone) => fullPhone = phone.completeNumber,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: Text(tr('cancel')),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            final digits = fullPhone.replaceAll(RegExp(r'[^0-9]'), '');
+            if (digits.length < 8 || digits.length > 15) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(tr('phone_number_invalid'))),
+              );
+              return;
+            }
+            Navigator.pop(dialogContext, fullPhone);
+          },
+          child: Text(tr('continue')),
+        ),
+      ],
+    ),
+  );
+  return result;
+}
+
 Future<void> _handleGoogleSignup() async {
   if (_isLoading) return;
   setState(() => _isLoading = true);
@@ -72,13 +116,26 @@ Future<void> _handleGoogleSignup() async {
 
     final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
     final doc = await userRef.get();
+    final savedPhone = (doc.data()?['phone'] ?? user.phoneNumber ?? '').toString().trim();
+    var phone = savedPhone;
+    if (phone.isEmpty) {
+      final enteredPhone = await _collectGoogleSignupPhone();
+      if (enteredPhone == null) {
+        await FirebaseAuth.instance.signOut();
+        await googleSignIn.signOut();
+        return;
+      }
+      phone = enteredPhone;
+    }
     if (!doc.exists) {
       await userRef.set({
         'email': user.email ?? '',
         'fullName': user.displayName ?? '',
-        'phone': user.phoneNumber ?? '',
-        'createdAt': Timestamp.now(),
+        'phone': phone,
+        'createdAt': FieldValue.serverTimestamp(),
       });
+    } else if ((doc.data()?['phone'] ?? '').toString().trim().isEmpty) {
+      await userRef.set({'phone': phone}, SetOptions(merge: true));
     }
 
     if (!mounted) return;
@@ -144,7 +201,7 @@ Future<void> _handleGoogleSignup() async {
                   ),
                   validator: (value) {
                     if (value == null || value.isEmpty) return tr('enter_email');
-                    if (!RegExp(r'^[\w\.-]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
+                    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(value)) {
                       return tr('invalid_email');
                     }
                     return null;

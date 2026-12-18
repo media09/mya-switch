@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mya_switch/widgets/floating_whatsapp_button.dart';
 import 'package:mya_switch/screens/dashboard.dart';
 import 'package:mya_switch/screens/main_board_screen.dart';
+import 'package:mya_switch/screens/bank_transfer_screen.dart';
 import 'package:mya_switch/verto_transfer/SendMoneyHomePage.dart';
 import 'package:mya_switch/screens/profile_screen.dart';
 import 'package:mya_switch/widgets/bottom_nav.dart';
@@ -65,7 +66,7 @@ class _HomeControllerState extends State<HomeController>
       0 => DashboardPage(onTabChange: updateTab),
       1 => const SendMoneyHomePage(),
       2 => const MainBoardScreen(),
-      3 => const MainBoardScreen(),
+      3 => const BankTransferPage(),
       4 => const ProfilePage(),
     //  5 => const LocalTransferScreen1(),
     //  6 => const LocalTransferScreen2(),
