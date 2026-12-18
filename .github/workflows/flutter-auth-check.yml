@@ -88,10 +88,10 @@ jobs:
           cache: npm
           cache-dependency-path: functions/package-lock.json
       - name: Set up Java for Firebase emulators
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - name: Install Functions dependencies
         working-directory: functions
         run: npm ci
