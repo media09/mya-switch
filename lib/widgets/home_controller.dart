@@ -3,7 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mya_switch/widgets/floating_whatsapp_button.dart';
 import 'package:mya_switch/screens/dashboard.dart';
 import 'package:mya_switch/screens/main_board_screen.dart';
-import 'package:mya_switch/verto_transfer/SendMoneyHomePage.dart';
+import 'package:mya_switch/screens/bank_transfer_screen.dart';
+import 'package:mya_switch/screens/airtime_purchase_page.dart';
 import 'package:mya_switch/screens/profile_screen.dart';
 import 'package:mya_switch/widgets/bottom_nav.dart';
 
@@ -63,45 +64,41 @@ class _HomeControllerState extends State<HomeController>
   Widget build(BuildContext context) {
     final Widget currentPage = switch (_currentIndex) {
       0 => DashboardPage(onTabChange: updateTab),
-      1 => const SendMoneyHomePage(),
+      1 => const AirtimePurchasePage(),
       2 => const MainBoardScreen(),
-      3 => const MainBoardScreen(),
+      3 => const BankTransferPage(),
       4 => const ProfilePage(),
-    //  5 => const LocalTransferScreen1(),
-    //  6 => const LocalTransferScreen2(),
-    //  7 => const LocalTransferScreen3(),
       _ => DashboardPage(onTabChange: updateTab),
     };
 
     final bool keyboardOpen = _isKeyboardOpen(context);
 
-   return Scaffold(
-  body: Stack(
-    children: [
-      currentPage,
-      const FloatingWhatsappButton(), // ✅ Independent WhatsApp FAB
-    ],
-  ),
-  bottomNavigationBar: BottomNavBar(
-    currentIndex: _currentIndex,
-    onTap: updateTab,
-  ),
-  floatingActionButton: keyboardOpen
-      ? null
-      : SizedBox(
-          width: 70,
-          height: 70,
-          child: FloatingActionButton(
-            backgroundColor: _currentIndex == 2
-                ? BottomNavBar.mtnYellow
-                : Colors.white,
-            shape: const CircleBorder(),
-            onPressed: () => updateTab(2),
-            child: const Icon(Icons.account_balance, color: Colors.black),
-          ),
-        ),
-  floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-);
-
+    return Scaffold(
+      body: Stack(
+        children: [
+          currentPage,
+          const FloatingWhatsappButton(),
+        ],
+      ),
+      bottomNavigationBar: BottomNavBar(
+        currentIndex: _currentIndex,
+        onTap: updateTab,
+      ),
+      floatingActionButton: keyboardOpen
+          ? null
+          : SizedBox(
+              width: 70,
+              height: 70,
+              child: FloatingActionButton(
+                backgroundColor: _currentIndex == 2
+                    ? BottomNavBar.mtnYellow
+                    : Colors.white,
+                shape: const CircleBorder(),
+                onPressed: () => updateTab(2),
+                child: const Icon(Icons.account_balance, color: Colors.black),
+              ),
+            ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+    );
   }
 }
