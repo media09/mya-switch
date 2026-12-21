@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
@@ -8,6 +10,7 @@ class PhoneAuthService {
   PhoneAuthService._();
 
   static const String _secondaryAppName = 'mya-phone-verification';
+  static Future<void>? _secondaryAppCheckActivation;
 
   static Future<FirebaseAuth> _secondaryAuth() async {
     FirebaseApp app;
@@ -19,6 +22,23 @@ class PhoneAuthService {
         options: Firebase.app().options,
       );
     }
+    // App Check is configured per FirebaseApp. Activating it only for the
+    // default app does not install a provider on this isolated phone-auth app.
+    _secondaryAppCheckActivation ??= FirebaseAppCheck.instanceFor(app: app).activate(
+      androidProvider: kReleaseMode
+          ? AndroidProvider.playIntegrity
+          : AndroidProvider.debug,
+      appleProvider: kReleaseMode
+          ? AppleProvider.appAttest
+          : AppleProvider.debug,
+    );
+    try {
+      await _secondaryAppCheckActivation;
+    } catch (_) {
+      _secondaryAppCheckActivation = null;
+      rethrow;
+    }
+
     return FirebaseAuth.instanceFor(app: app);
   }
 
