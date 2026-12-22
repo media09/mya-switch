@@ -19,7 +19,7 @@ class _WithdrawalHistoryPageState extends State<WithdrawalHistoryPage> {
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
-      return const Center(child: Text("User not logged in"));
+      return Center(child: Text('user_not_logged_in'.tr()));
     }
 
     final withdrawalsRef = FirebaseFirestore.instance
@@ -120,11 +120,11 @@ class _WithdrawalHistoryPageState extends State<WithdrawalHistoryPage> {
                                 style: const TextStyle(color: Colors.white)),
                             Text('${'method'.tr()}: ${data['method']}',
                                 style: const TextStyle(color: Colors.white70)),
-                            Text('Fee: ${data['fee'] ?? 0} XAF · Total: ${data['total'] ?? data['base_amount'] ?? data['amount'] ?? 0} XAF', style: const TextStyle(color: Colors.white54)),
+                            Text('${'fee'.tr()}: ${data['fee'] ?? 0} XAF · ${'total'.tr()}: ${data['total'] ?? data['base_amount'] ?? data['amount'] ?? 0} XAF', style: const TextStyle(color: Colors.white54)),
                             if ((data['rejection_reason'] ?? '').toString().isNotEmpty)
-                              Text('Reason: ${data['rejection_reason']}', style: const TextStyle(color: Colors.redAccent)),
+                              Text('${'rejection_reason'.tr()}: ${data['rejection_reason']}', style: const TextStyle(color: Colors.redAccent)),
                             if ((data['payment_reference'] ?? '').toString().isNotEmpty)
-                              Text('Reference: ${data['payment_reference']}', style: const TextStyle(color: Colors.white54)),
+                              Text('${'reference'.tr()}: ${data['payment_reference']}', style: const TextStyle(color: Colors.white54)),
                           ],
                         ),
                       ),
@@ -192,12 +192,12 @@ class _WithdrawalHistoryPageState extends State<WithdrawalHistoryPage> {
             _detailRow('method'.tr(), data['method']),
             _detailRow('phone'.tr(), data['phone']),
             _detailRow('status'.tr(), data['status'].toString().tr()),
-            _detailRow('Currency', data['currency']?.toString() ?? 'XAF'),
-            _detailRow('Fee rate', '${data['fee_percent'] ?? '-'}%'),
+            _detailRow('currency'.tr(), data['currency']?.toString() ?? 'XAF'),
+            _detailRow('fee_rate'.tr(), '${data['fee_percent'] ?? '-'}%'),
             if ((data['rejection_reason'] ?? '').toString().isNotEmpty)
-              _detailRow('Rejection reason', data['rejection_reason'].toString()),
+              _detailRow('rejection_reason'.tr(), data['rejection_reason'].toString()),
             if ((data['payment_reference'] ?? '').toString().isNotEmpty)
-              _detailRow('Payment reference', data['payment_reference'].toString()),
+              _detailRow('payment_reference'.tr(), data['payment_reference'].toString()),
             _detailRow('requested_on'.tr(),
                 DateFormat.yMMMd().add_Hm().format((data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now())),
           ],
