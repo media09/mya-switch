@@ -998,5 +998,10 @@
   "please_enter_phone_number": "Please enter your phone number",
   "1_button": "Record Selfie Video",
   "we_sent_you_code_to_email": "We sent you a verification code by email.",
-  "confirm_email": "Confirm Your Email"
+  "confirm_email": "Confirm Your Email",
+  "failed_refund": "Failed & refund",
+  "admin_access_denied": "You do not have permission to access these financial operations.",
+  "service_temporarily_unavailable": "The service is temporarily unavailable. Please try again.",
+  "authentication_required": "Please sign in again.",
+  "admin_generic_error": "The operation could not be completed. Please try again."
 }
