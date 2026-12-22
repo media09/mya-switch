@@ -920,7 +920,7 @@ module.exports = (admin) => {
     if (!["prepaid_card", "bank_transfer", "western_union_send", "local_transfer", "airtime"].includes(operation)) {
       throw new HttpsError("invalid-argument", "Unsupported wallet operation.");
     }
-    const minimumAmount = ({prepaid_card: 5000, bank_transfer: 10000, western_union_send: 10000, local_transfer: 100, airtime: 50})[operation];
+    const minimumAmount = ({prepaid_card: 5000, bank_transfer: 10000, western_union_send: 10000, local_transfer: 500, airtime: 500})[operation];
     if (!/^[A-Za-z0-9_-]{16,100}$/.test(requestId) || !validatePin(pin) ||
         !Number.isSafeInteger(amount) || amount < minimumAmount || amount > 100000000) {
       throw new HttpsError("invalid-argument", "Transaction reference, PIN or amount is invalid.");
