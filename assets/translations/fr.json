@@ -998,5 +998,10 @@
   "record_selfie_video": "Veuillez enregistrer une courte vidéo selfie",
   "record_selfie_video_button": "Enregistrer la vidéo selfie",
   "method_card": "Identifiant de la carte",
-  "card_holder": "Nom du titulaire de la carte"
+  "card_holder": "Nom du titulaire de la carte",
+  "failed_refund": "Échec et remboursement",
+  "admin_access_denied": "Vous n'avez pas l'autorisation d'accéder à ces opérations financières.",
+  "service_temporarily_unavailable": "Le service est temporairement indisponible. Veuillez réessayer.",
+  "authentication_required": "Veuillez vous reconnecter.",
+  "admin_generic_error": "L'opération n'a pas pu être effectuée. Veuillez réessayer."
 }
