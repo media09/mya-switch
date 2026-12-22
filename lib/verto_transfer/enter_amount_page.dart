@@ -276,7 +276,7 @@ Future<void> _fetchRate() async {
 // 🔥 Enforce minimum AGAIN (final gate)
 if (amount < 5000) {
   ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(
+    SnackBar(
       content: Text('minimum_amount_xaf'.tr()),
       backgroundColor: Colors.red,
     ),
@@ -329,7 +329,7 @@ amount = (amount * 100).floor() / 100;
     if (_isFetchingRate || _isFetchingFee)
       Container(
         color: Colors.black.withOpacity(0.9),
-        child: const Center(
+        child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
