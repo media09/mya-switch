@@ -97,6 +97,20 @@ class _TransferSuccessPageState extends State<TransferSuccessPage>
     );
   }
 
+  String _recipientFieldLabel(String field) {
+    switch (field) {
+      case 'Bank Name': return 'bank_name'.tr();
+      case 'Account Number': return 'account_number'.tr();
+      case 'Beneficiary Name': return 'beneficiary_name'.tr();
+      case 'Provider': return 'provider'.tr();
+      case 'Phone Number': return 'phone_number_label'.tr();
+      case 'Wallet ID': return 'wallet_id'.tr();
+      case 'Wallet Address': return 'wallet_address'.tr();
+      case 'Network': return 'network'.tr();
+      default: return field;
+    }
+  }
+
   String _formatMethod(String method) {
     switch (method) {
       case 'bank':
@@ -223,7 +237,7 @@ Text(
                         _row(failed ? 'original_wallet_debit'.tr() : 'wallet_debited'.tr(),
                             "${widget.total} ${widget.currency}",
                             highlight: true),
-                        _row('status'.tr(), widget.status.toUpperCase(), highlight: true),
+                        _row('status'.tr(), widget.status.tr().toUpperCase(), highlight: true),
                         if (widget.refunded)
                           _row('wallet_refund'.tr(), 'processed'.tr(), highlight: true),
 
@@ -243,7 +257,7 @@ Text(
                         const SizedBox(height: 10),
 
                         ...widget.recipient.entries.map(
-                          (e) => _row(e.key, e.value),
+                          (e) => _row(_recipientFieldLabel(e.key), e.value),
                         ),
 
                         const SizedBox(height: 25),
