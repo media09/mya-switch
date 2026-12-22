@@ -609,7 +609,7 @@ Future<String?> _showPinDialog() async {
 else if (!_hasPin)
   Column(
     children: [
-      const Text(
+      Text(
         'set_up_pin_before_transfer'.tr(),
         textAlign: TextAlign.center,
         style: TextStyle(color: Colors.redAccent),
@@ -629,7 +629,7 @@ else if (!_hasPin)
             _checkIfUserHasPin(); // refresh after coming back
           });
         },
-        child: const Text(
+        child: Text(
           'set_pin'.tr(),
           style: TextStyle(color: Colors.black),
         ),
@@ -661,7 +661,7 @@ else if (!_hasPin)
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text(
+                child: Text(
                   'confirm_and_send'.tr(),
                   style: TextStyle(
                     color: Colors.white,
@@ -674,7 +674,7 @@ else if (!_hasPin)
 
             const SizedBox(height: 16),
 
-            const Center(
+            Center(
               child: Text(
                 'delivery_estimate'.tr(), 
                 style: TextStyle(color: Colors.white54, fontSize: 12),
