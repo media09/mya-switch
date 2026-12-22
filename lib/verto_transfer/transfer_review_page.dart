@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -148,7 +149,7 @@ Future<String?> _showPinDialog() async {
     builder: (dialogContext) => AlertDialog(
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text("Confirm transfer PIN", textAlign: TextAlign.center),
+      title: Text('confirm_transfer_pin'.tr(), textAlign: TextAlign.center),
       content: TextField(
         controller: pinController,
         keyboardType: TextInputType.number,
@@ -164,21 +165,21 @@ Future<String?> _showPinDialog() async {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),
-          child: const Text("Cancel"),
+          child: Text('cancel'.tr()),
         ),
         ElevatedButton(
           onPressed: () {
             final value = pinController.text.trim();
             if (!RegExp(r'^\d{4}$').hasMatch(value)) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("Enter your 4-digit PIN")),
+                SnackBar(content: Text('enter_four_digit_pin'.tr())), 
               );
               return;
             }
             enteredPin = value;
             Navigator.pop(dialogContext);
           },
-          child: const Text("Confirm"),
+          child: Text('confirm'.tr()),
         ),
       ],
     ),
@@ -197,8 +198,8 @@ Future<String?> _showPinDialog() async {
     if (!enteredAmount.isFinite || enteredAmount < 5000 ||
         enteredAmount > 100000000 || enteredAmount != enteredAmount.roundToDouble()) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Enter a valid amount of at least 5,000 XAF."),
+        SnackBar(
+          content: Text('enter_valid_transfer_amount'.tr()),
           backgroundColor: Colors.red,
         ),
       );
@@ -206,7 +207,7 @@ Future<String?> _showPinDialog() async {
     }
     if (_feePercent == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Transfer fee unavailable."), backgroundColor: Colors.red),
+        SnackBar(content: Text('transfer_fee_unavailable'.tr()), backgroundColor: Colors.red),
       );
       return;
     }
@@ -283,7 +284,7 @@ Future<String?> _showPinDialog() async {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.message ?? "Transfer could not be completed (${e.code})."),
+            content: Text(e.message ?? 'transfer_failed_code'.tr(namedArgs: {'code': e.code})), 
             backgroundColor: Colors.red,
             duration: const Duration(seconds: 5),
           ),
@@ -296,8 +297,8 @@ Future<String?> _showPinDialog() async {
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Unable to confirm the transfer. Please retry without changing the amount."),
+          SnackBar(
+            content: Text('unable_confirm_transfer_retry'.tr()),
             backgroundColor: Colors.red,
             duration: Duration(seconds: 5),
           ),
@@ -348,7 +349,7 @@ Future<String?> _showPinDialog() async {
           children: [
             CircularProgressIndicator(color: Colors.orange),
             SizedBox(height: 20),
-            Text("Processing transaction...",
+            Text('processing_transaction'.tr(),
                 style: TextStyle(color: Colors.white)),
           ],
         ),
@@ -367,7 +368,7 @@ Future<String?> _showPinDialog() async {
     return Scaffold(
       backgroundColor: darkBg,
       appBar: AppBar(
-        title: const Text('Review Transfer'),
+        title: Text('transfer_review'.tr()),
         backgroundColor: darkBg,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -395,7 +396,7 @@ Future<String?> _showPinDialog() async {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Transfer Summary',
+                  Text('transfer_summary'.tr(),
                       style: TextStyle(color: Colors.white70, fontSize: 14)),
                   const SizedBox(height: 12),
                   Text(
@@ -408,7 +409,7 @@ Future<String?> _showPinDialog() async {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'To: ${widget.country}',
+                    'to_country'.tr(namedArgs: {'country': widget.country}),
                     style: const TextStyle(color: Colors.white70),
                   ),
                 ],
@@ -432,7 +433,7 @@ Future<String?> _showPinDialog() async {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Amount to send',
+            Text('amount_to_send'.tr(),
                 style: TextStyle(color: Colors.white70)),
             SizedBox(
               width: 200,
@@ -449,7 +450,7 @@ Future<String?> _showPinDialog() async {
     fontWeight: FontWeight.bold,
   ),
   decoration: InputDecoration(
-    hintText: "Enter amount",
+    hintText: 'enter_amount'.tr(),
     hintStyle: const TextStyle(
       color: Colors.white38,
       fontSize: 16,
@@ -498,25 +499,25 @@ Future<String?> _showPinDialog() async {
       )
       
     : _reviewRow(
-        'Amount to send',
+        'amount_to_send'.tr(),
         '${displaySend} ${widget.sendCurrency}',
       ),
                   _reviewRow(
-  'Exchange rate',
+  'exchange_rate'.tr(),
   '1 ${widget.sendCurrency} = ${widget.exchangeRate.toStringAsFixed(5)} ${widget.receiveCurrency}',
 ),
                   _reviewRow(
-  'Transfer fee',
+  'transfer_fee'.tr(),
   '${format2NoRound(_dynamicFee)} ${widget.sendCurrency}',
 ),
                   const Divider(color: Colors.white24, height: 24),
                   _reviewRow(
-  'Total you pay',
+  'total_you_pay'.tr(),
   '${format2NoRound(total)} ${widget.sendCurrency}',
   bold: true,
 ),
                   _reviewRow(
-  'Full conversion',
+  'full_conversion'.tr(),
   '${format2NoRound(
   _dynamicConvertedBeforeFee
 )} ${widget.receiveCurrency}',
@@ -525,7 +526,7 @@ Future<String?> _showPinDialog() async {
 ),
 
   _reviewRow(
-  'Recipient gets',
+  'recipient_gets'.tr(),
   '${format2NoRound(_dynamicReceiveAmount)} ${widget.receiveCurrency}',
   bold: true,
   highlight: true,
@@ -549,7 +550,7 @@ Future<String?> _showPinDialog() async {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Recipient Details',
+                  Text('recipient_details_title'.tr(),
                       style: TextStyle(color: Colors.white70, fontSize: 14)),
                   const SizedBox(height: 12),
 
@@ -578,7 +579,7 @@ Future<String?> _showPinDialog() async {
                   const SizedBox(height: 12),
 
                   Text(
-                    'Payout Method: ${_formatMethod(widget.payoutMethod)}',
+                    'payout_method'.tr() + ': ${_formatMethod(widget.payoutMethod)}',
                     style: TextStyle(color: accentOrange),
                   ),
                 ],
@@ -595,7 +596,7 @@ else if (!_hasPin)
   Column(
     children: [
       const Text(
-        "Set up a PIN code before you can make a transfer",
+        'set_up_pin_before_transfer'.tr(),
         textAlign: TextAlign.center,
         style: TextStyle(color: Colors.redAccent),
       ),
@@ -615,7 +616,7 @@ else if (!_hasPin)
           });
         },
         child: const Text(
-          "Set PIN",
+          'set_pin'.tr(),
           style: TextStyle(color: Colors.black),
         ),
       ),
@@ -647,7 +648,7 @@ else if (!_hasPin)
                   ),
                 ),
                 child: const Text(
-                  'Confirm & Send',
+                  'confirm_and_send'.tr(),
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 16,
@@ -661,7 +662,7 @@ else if (!_hasPin)
 
             const Center(
               child: Text(
-                'Transfers are typically delivered within 1–24 hours.',
+                'delivery_estimate'.tr(), 
                 style: TextStyle(color: Colors.white54, fontSize: 12),
               ),
             ),
