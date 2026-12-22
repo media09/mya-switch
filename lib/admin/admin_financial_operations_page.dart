@@ -26,6 +26,19 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
     _loadQueue();
   }
 
+  String _friendlyError(Object error) {
+    if (error is FirebaseFunctionsException) {
+      switch (error.code) {
+        case 'permission-denied': return 'admin_access_denied'.tr();
+        case 'unauthenticated': return 'authentication_required'.tr();
+        case 'unavailable':
+        case 'deadline-exceeded': return 'service_temporarily_unavailable'.tr();
+        default: return 'admin_generic_error'.tr();
+      }
+    }
+    return 'admin_generic_error'.tr();
+  }
+
   Future<void> _loadQueue() async {
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
@@ -47,10 +60,10 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
       });
     } on FirebaseFunctionsException catch (e) {
       if (!mounted) return;
-      setState(() { _loading = false; _error = e.message ?? e.code; });
+      setState(() { _loading = false; _error = _friendlyError(e); });
     } catch (e) {
       if (!mounted) return;
-      setState(() { _loading = false; _error = e.toString(); });
+      setState(() { _loading = false; _error = _friendlyError(e); });
     }
   }
 
@@ -67,7 +80,7 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
           decoration: InputDecoration(hintText: hint),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text('cancel'.tr())),
           ElevatedButton(
             onPressed: () {
               final value = controller.text.trim();
@@ -96,12 +109,12 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
     } on FirebaseFunctionsException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message ?? e.code), backgroundColor: Colors.red),
+        SnackBar(content: Text(_friendlyError(e)), backgroundColor: Colors.red),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+        SnackBar(content: Text(_friendlyError(e)), backgroundColor: Colors.red),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
