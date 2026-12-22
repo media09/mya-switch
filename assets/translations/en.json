@@ -1003,5 +1003,9 @@
   "admin_access_denied": "You do not have permission to access these financial operations.",
   "service_temporarily_unavailable": "The service is temporarily unavailable. Please try again.",
   "authentication_required": "Please sign in again.",
-  "admin_generic_error": "The operation could not be completed. Please try again."
+  "admin_generic_error": "The operation could not be completed. Please try again.",
+  "no_withdrawals_found": "No withdrawals found.",
+  "requested_on": "Requested on",
+  "enter_email": "Please enter your email address.",
+  "invalid_number": "Please enter a valid number."
 }
