@@ -310,6 +310,20 @@ Future<String?> _showPinDialog() async {
     }
   }
 
+  String _recipientFieldLabel(String field) {
+    switch (field) {
+      case 'Bank Name': return 'bank_name'.tr();
+      case 'Account Number': return 'account_number'.tr();
+      case 'Beneficiary Name': return 'beneficiary_name'.tr();
+      case 'Provider': return 'provider'.tr();
+      case 'Phone Number': return 'phone_number_label'.tr();
+      case 'Wallet ID': return 'wallet_id'.tr();
+      case 'Wallet Address': return 'wallet_address'.tr();
+      case 'Network': return 'network'.tr();
+      default: return field;
+    }
+  }
+
   Future<void> _saveRecipient(String uid) async {
     final recipientsRef =
         FirebaseFirestore.instance.collection('recipients');
@@ -559,7 +573,7 @@ Future<String?> _showPinDialog() async {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(entry.key,
+                            Text(_recipientFieldLabel(entry.key),
                                 style:
                                     const TextStyle(color: Colors.white54)),
                             Flexible(
