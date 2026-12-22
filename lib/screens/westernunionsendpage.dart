@@ -160,7 +160,7 @@ Future<String?> _askWalletPin() async {
       title: Text('confirm_wallet_debit'.tr()),
       content: TextField(controller: controller, keyboardType: TextInputType.number,
         obscureText: true, maxLength: 4,
-        decoration: const InputDecoration(labelText: '4-digit PIN')),
+        decoration: InputDecoration(labelText: 'four_digit_wallet_pin'.tr())),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text('cancel'.tr())),
         TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: Text('confirm'.tr())),
