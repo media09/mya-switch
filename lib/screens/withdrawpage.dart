@@ -89,7 +89,7 @@ class _WithdrawPageState extends State<WithdrawPage> {
         _isCheckingPinSecurity = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message ?? 'PIN security is unavailable. Please try again later.')),
+        SnackBar(content: Text(e.message ?? 'pin_security_unavailable'.tr())),
       );
     } catch (_) {
       if (!mounted) return;
@@ -124,7 +124,7 @@ class _WithdrawPageState extends State<WithdrawPage> {
         _feeLoadFailed = true;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Failed to load fee: $e")),
+        SnackBar(content: Text('fee_load_failed'.tr(namedArgs: {'error': '$e'}))),
       );
     }
   }
@@ -314,9 +314,9 @@ Map<String, double> _calculateFeeAndTotal(double amount) {
           child: _isFetchingFee || _isCheckingPinSecurity
     ? const Center(child: CircularProgressIndicator(color: Colors.orange))
     : !_pinSecurityReady
-        ? const Center(child: Text('PIN security is unavailable. Please try again later.', style: TextStyle(color: Colors.redAccent)))
+        ? Center(child: Text('pin_security_unavailable'.tr(), style: const TextStyle(color: Colors.redAccent)))
     : _feeLoadFailed || _withdrawFeePercent == null
-        ? const Center(child: Text('Withdrawal fee unavailable. Please try again later.', style: TextStyle(color: Colors.redAccent)))
+        ? Center(child: Text('withdrawal_fee_unavailable'.tr(), style: const TextStyle(color: Colors.redAccent)))
         : Column(
 
             crossAxisAlignment: CrossAxisAlignment.start,
