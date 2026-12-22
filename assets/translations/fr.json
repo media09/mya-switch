@@ -595,7 +595,7 @@
   "service_unavailable_msg": "Ce service n'est pas disponible pour le moment.",
   "minimum_amount_error": "Le montant minimum est de 5000 XAF",
   "min_transfer_amount_error": "Le montant minimum à transférer est de 10 000 XAF.",
-  "mtcn_length_error": "MTCN code must be exactly 15 characters.",
+  "mtcn_length_error": "Le code MTCN doit comporter exactement 15 caractères.",
   "invalid_otp_code": "Code OTP invalide",
   "otp_email_subject": "Votre nouveau code OTP",
   "otp_email_body": "Votre nouveau code est {0}. Il expire dans 5 minutes.",
