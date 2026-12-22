@@ -68,7 +68,7 @@ class _TransferProcessingPageState extends State<TransferProcessingPage> {
                 borderRadius: BorderRadius.circular(4),
               ),
               const SizedBox(height: 40),
-              const Text(
+              Text(
                 'please_keep_app_open'.tr(),
                 style: TextStyle(color: Colors.white54, fontSize: 13),
                 textAlign: TextAlign.center,
