@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:uuid/uuid.dart';
 import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 
@@ -82,7 +83,7 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
               CircularProgressIndicator(),
               SizedBox(width: 16),
               Expanded(
-                child: Text('Debiting your MYA wallet...'),
+                child: Text('airtime_debiting_wallet'.tr()),
               ),
             ],
           ),
@@ -125,7 +126,7 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
         context: context,
         success: false,
         message:
-            'Enter a valid Cameroon $carrier number and a whole XAF amount (minimum 50 XAF).',
+            'airtime_invalid_details'.tr(namedArgs: {'carrier': carrier}),
       );
       return;
     }
@@ -165,10 +166,10 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
       await showAnimatedFeedbackDialog(
         context: context,
         success: true,
-        title: 'Airtime request submitted',
+        title: 'airtime_request_submitted'.tr(),
         message:
-            'Wallet debit: ${data['total'] ?? value} XAF. '
-            'The request is pending processing. Reference: $id',
+            'airtime_wallet_debit_result'.tr(namedArgs: {'total': '${data['total'] ?? value}'}) + ' '
+            'airtime_pending_reference'.tr(namedArgs: {'reference': id}),
       );
 
       if (mounted) {
@@ -211,7 +212,7 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
     if (uid == null) {
       return const Scaffold(
         body: Center(
-          child: Text('Please sign in again.'),
+          child: Text('please_sign_in_again'.tr()),
         ),
       );
     }
@@ -221,7 +222,7 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Buy airtime'),
+        title: Text('buy_airtime'.tr()),
         centerTitle: true,
       ),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -253,8 +254,8 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
                       const SizedBox(width: 12),
                       const Expanded(
                         child: Text(
-                          'Airtime is paid only from your MYA wallet. '
-                          'MTN and Orange APIs are reserved for wallet top-ups.',
+                          'airtime_wallet_only_info'.tr()
+                          '',
                         ),
                       ),
                     ],
@@ -263,14 +264,14 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
               ),
               const SizedBox(height: 18),
               Text(
-                'Available balance: ${balance.toStringAsFixed(0)} XAF',
+                'available_balance_xaf'.tr(namedArgs: {'balance': balance.toStringAsFixed(0)}),
                 style: theme.textTheme.titleMedium,
               ),
               const SizedBox(height: 18),
               DropdownButtonFormField<String>(
                 value: carrier,
                 decoration: const InputDecoration(
-                  labelText: 'Mobile network',
+                  labelText: 'mobile_network'.tr(),
                   border: OutlineInputBorder(),
                 ),
                 items: const [
@@ -295,7 +296,7 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
                 enabled: !busy,
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
-                  labelText: 'Phone number',
+                  labelText: 'phone_number'.tr(),
                   hintText: '6XXXXXXXX',
                   border: OutlineInputBorder(),
                 ),
@@ -306,7 +307,7 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
                 enabled: !busy,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
-                  labelText: 'Airtime amount (XAF)',
+                  labelText: 'airtime_amount_xaf'.tr(),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -317,7 +318,7 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
                     : buy,
                 icon: const Icon(Icons.phone_android),
                 label: Text(
-                  busy ? 'Processing...' : 'Buy airtime from wallet',
+                  busy ? 'processing'.tr() : 'buy_airtime_from_wallet'.tr(),
                 ),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(54),
@@ -351,24 +352,24 @@ class _AirtimePinDialogState extends State<_AirtimePinDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Confirm wallet payment'),
+      title: Text('confirm_wallet_payment'.tr()),
       content: TextField(
         controller: controller,
         keyboardType: TextInputType.number,
         obscureText: true,
         maxLength: 4,
         decoration: const InputDecoration(
-          labelText: '4-digit wallet PIN',
+          labelText: 'four_digit_wallet_pin'.tr(),
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text('cancel'.tr()),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, controller.text),
-          child: const Text('Confirm'),
+          child: Text('confirm'.tr()),
         ),
       ],
     );
