@@ -989,5 +989,10 @@
   "transaction_not_completed": "Transaction non effectuée",
   "mtcn": "MTCN",
   "google_auth_no_user": "L'authentification Google n'a renvoyé aucun utilisateur.",
-  "google_sign_in_failed_retry": "La connexion Google a échoué. Veuillez réessayer."
+  "google_sign_in_failed_retry": "La connexion Google a échoué. Veuillez réessayer.",
+  "admin_dashboard_transactions": "Tableau de bord administrateur - Transactions",
+  "transaction_id_label": "Identifiant de transaction : ",
+  "phone_label": "Téléphone : ",
+  "card_type_label": "Type de carte : ",
+  "enter_rejection_reason": "Saisissez le motif du refus"
 }
