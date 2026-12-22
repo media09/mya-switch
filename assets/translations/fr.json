@@ -602,7 +602,7 @@
   "resend_in": "Renvoyer dans",
   "otp_too_many_attempts": "Trop de tentatives invalides. Veuillez demander un nouveau code.",
   "we_sent_you_code_to_email": "Un code de Vérification vous a été envoyer par mail",
-  "confirm_email": "Confirm Your Email",
+  "confirm_email": "Confirmez votre adresse e-mail",
   "my_transactions": "Mes Transactions",
   "receive": "Envoyer",
   "recipient": "Destinataire",
@@ -994,5 +994,9 @@
   "transaction_id_label": "Identifiant de transaction : ",
   "phone_label": "Téléphone : ",
   "card_type_label": "Type de carte : ",
-  "enter_rejection_reason": "Saisissez le motif du refus"
+  "enter_rejection_reason": "Saisissez le motif du refus",
+  "record_selfie_video": "Veuillez enregistrer une courte vidéo selfie",
+  "record_selfie_video_button": "Enregistrer la vidéo selfie",
+  "method_card": "Identifiant de la carte",
+  "card_holder": "Nom du titulaire de la carte"
 }
