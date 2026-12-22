@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 
 class TransferProcessingPage extends StatefulWidget {
   const TransferProcessingPage({Key? key}) : super(key: key);
@@ -67,8 +68,8 @@ class _TransferProcessingPageState extends State<TransferProcessingPage> {
                 borderRadius: BorderRadius.circular(4),
               ),
               const SizedBox(height: 40),
-              const Text(
-                "Please don't close the app while we process your request.",
+              Text(
+                'please_keep_app_open'.tr(),
                 style: TextStyle(color: Colors.white54, fontSize: 13),
                 textAlign: TextAlign.center,
               ),

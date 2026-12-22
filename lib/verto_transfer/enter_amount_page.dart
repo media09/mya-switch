@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/services.dart';
 import 'package:shimmer/shimmer.dart';
 import 'recipient_details_page.dart';
@@ -70,7 +71,7 @@ Future<void> _fetchRate() async {
     debugPrint("Verto rate/fee fetch failed: $e");
     _liveRate = null;
     feePercent = null;
-    _loadError = "Exchange rate or transfer fee is temporarily unavailable.";
+    _loadError = "exchange_rate_or_fee_unavailable";
   }
 
   if (mounted) {
@@ -128,7 +129,7 @@ Future<void> _fetchRate() async {
       backgroundColor: darkBg,
       appBar: AppBar(
         backgroundColor: darkBg,
-        title: const Text("Enter Amount",
+        title: Text('enter_amount_title'.tr(),
             style: TextStyle(color: Colors.white)),
         iconTheme: const IconThemeData(color: Colors.white),
       ),
@@ -139,7 +140,7 @@ Future<void> _fetchRate() async {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text("You send",
+            Text('you_send'.tr(),
                 style: TextStyle(color: Colors.white70, fontSize: 14)),
             const SizedBox(height: 8),
 
@@ -217,7 +218,7 @@ Future<void> _fetchRate() async {
                   child: Column(
   crossAxisAlignment: CrossAxisAlignment.start,
   children: [
-    const Text("Recipient gets",
+    Text('recipient_gets'.tr(),
         style: TextStyle(color: Colors.white70)),
     const SizedBox(height: 8),
 
@@ -232,7 +233,7 @@ Future<void> _fetchRate() async {
     const SizedBox(height: 12),
 
     Text(
-      "Full conversion: ${convertedBeforeFee!.toStringAsFixed(2)} ${widget.currencyCode}",
+      'full_conversion'.tr() + ': ${convertedBeforeFee!.toStringAsFixed(2)} ${widget.currencyCode}',
       style: const TextStyle(
           color: Colors.white70,
           fontSize: 14),
@@ -241,8 +242,7 @@ Future<void> _fetchRate() async {
     const SizedBox(height: 6),
 
     Text(
-      "Transfer fee (${((feePercent ?? 0) * 100).toStringAsFixed(0)}%): "
-      "${((double.tryParse(_amountController.text) ?? 0) * (feePercent ?? 0)).floor()} XAF",
+      'transfer_fee_percent'.tr(namedArgs: {'percent': ((feePercent ?? 0) * 100).toStringAsFixed(0), 'amount': '${((double.tryParse(_amountController.text) ?? 0) * (feePercent ?? 0)).floor() }'}),
       style: const TextStyle(
           color: Colors.redAccent,
           fontSize: 13),
@@ -251,7 +251,7 @@ Future<void> _fetchRate() async {
     const SizedBox(height: 10),
 
     Text(
-      "Rate: 1 XAF = ${_liveRate!.toStringAsFixed(6)} ${widget.currencyCode}",
+      'exchange_rate_xaf'.tr(namedArgs: {'rate': _liveRate!.toStringAsFixed(6), 'currency': widget.currencyCode}),
       style: const TextStyle(
           color: Colors.white54,
           fontSize: 13),
@@ -276,8 +276,8 @@ Future<void> _fetchRate() async {
 // 🔥 Enforce minimum AGAIN (final gate)
 if (amount < 5000) {
   ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(
-      content: Text("Minimum amount is 5000 XAF"),
+    SnackBar(
+      content: Text('minimum_amount_xaf'.tr()),
       backgroundColor: Colors.red,
     ),
   );
@@ -316,7 +316,7 @@ amount = (amount * 100).floor() / 100;
                     borderRadius:
                         BorderRadius.circular(14)),
               ),
-              child: const Text("Continue",
+              child: Text('continue'.tr(),
                   style: TextStyle(
                       color: Colors.white,
                       fontSize: 18)),
@@ -329,13 +329,13 @@ amount = (amount * 100).floor() / 100;
     if (_isFetchingRate || _isFetchingFee)
       Container(
         color: Colors.black.withOpacity(0.9),
-        child: const Center(
+        child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               CircularProgressIndicator(color: Colors.orange),
               SizedBox(height: 16),
-              Text("Fetching rates and transfer fee...", style: TextStyle(color: Colors.white)),
+              Text('fetching_rates_fee'.tr(), style: TextStyle(color: Colors.white)),
             ],
           ),
         ),
@@ -351,7 +351,7 @@ amount = (amount * 100).floor() / 100;
               children: [
                 const Icon(Icons.info_outline, color: Colors.orange, size: 40),
                 const SizedBox(height: 12),
-                Text(_loadError!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
+                Text(_loadError!.tr(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
                 const SizedBox(height: 16),
                 ElevatedButton(onPressed: () {
                   setState(() {
@@ -360,7 +360,7 @@ amount = (amount * 100).floor() / 100;
                     _loadError = null;
                   });
                   _fetchRate();
-                }, child: const Text("Retry")),
+                }, child: Text('retry'.tr())),
               ],
             ),
           ),

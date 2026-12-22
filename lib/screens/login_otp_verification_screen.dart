@@ -433,14 +433,14 @@ tr('transfer_success'),                textAlign: TextAlign.center,
 );
 
                     },
-                    child: const Text('OK'),
+                    child: Text('ok'.tr()),
                   ),
                 )
               ],
             ),
           );
         } else {
-          _showResultDialog(success: false, message: failReason ?? "Transaction not completed");
+          _showResultDialog(success: false, message: failReason ?? tr('transaction_not_completed'));
         }
       } else {
   Navigator.pop(context);

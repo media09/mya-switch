@@ -224,7 +224,7 @@ bool _validateFields() {
                 child: Row(children: [
                   Icon(Icons.account_balance_wallet, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 12),
-                  const Expanded(child: Text('Payment source: MYA wallet only. MTN and Orange APIs are not used for bank transfers.')),
+                  Expanded(child: Text('local_wallet_only_bank'.tr())),
                 ]),
               ),
             ),
@@ -402,13 +402,13 @@ Future<String?> _askWalletPin() async {
   final pin = await showDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Confirm wallet debit'),
+      title: Text('confirm_wallet_debit'.tr()),
       content: TextField(controller: controller, keyboardType: TextInputType.number,
         obscureText: true, maxLength: 4,
         decoration: const InputDecoration(labelText: '4-digit PIN')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-        TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Confirm')),
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text('cancel'.tr())),
+        TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: Text('confirm'.tr())),
       ],
     ),
   );

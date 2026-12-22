@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -15,20 +16,20 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
   String? expandedId;
 
   static const _filters = <String, String>{
-    "all": "All",
-    "pending": "Pending",
-    "processing": "Processing",
-    "success": "Completed",
-    "failed": "Failed",
+    "all": "filter_all",
+    "pending": "filter_pending",
+    "processing": "filter_processing",
+    "success": "filter_completed",
+    "failed": "filter_failed",
   };
 
   @override
   Widget build(BuildContext context) {
     const darkBg = Color(0xFF0F0F10);
     if (user == null) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: darkBg,
-        body: Center(child: Text("Please sign in to view your transfers.")),
+        body: Center(child: Text('sign_in_view_transfers'.tr())), 
       );
     }
 
@@ -37,7 +38,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
       appBar: AppBar(
         backgroundColor: darkBg,
         elevation: 0,
-        title: const Text("Transfer History"),
+        title: Text('transfer_history'.tr()),
       ),
       body: Column(
         children: [
@@ -68,7 +69,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(
-                        "Unable to load transfer history. Please try again.",
+                        'unable_load_transfer_history'.tr(), 
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.white70),
                       ),
@@ -88,8 +89,8 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
                 }).toList();
 
                 if (filtered.isEmpty) {
-                  return const Center(
-                    child: Text("No transfers found.", style: TextStyle(color: Colors.white54)),
+                  return Center(
+                    child: Text('no_transfers_found'.tr(), style: const TextStyle(color: Colors.white54)), 
                   );
                 }
 
@@ -123,7 +124,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
           border: Border.all(color: Colors.orange),
         ),
         child: Text(
-          label,
+          label.tr(),
           style: TextStyle(
             color: isActive ? Colors.black : Colors.white,
             fontWeight: FontWeight.bold,
@@ -152,7 +153,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
     final timestamp = data['timestamp'];
     final dateLabel = timestamp is Timestamp
         ? MaterialLocalizations.of(context).formatMediumDate(timestamp.toDate())
-        : "Date unavailable";
+        : 'date_unavailable'.tr();
 
     return GestureDetector(
       onTap: () => setState(() => expandedId = expandedId == id ? null : id),
@@ -176,11 +177,11 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
                     style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                 ),
-                Text(status.toUpperCase(), style: TextStyle(color: statusColor, fontWeight: FontWeight.bold)),
+                Text(status.tr().toUpperCase(), style: TextStyle(color: statusColor, fontWeight: FontWeight.bold)),
               ],
             ),
             const SizedBox(height: 6),
-            Text("To ${data['country'] ?? '-'}", style: const TextStyle(color: Colors.white70)),
+            Text('to_country'.tr(namedArgs: {'country': '${data['country'] ?? '-'}'}), style: const TextStyle(color: Colors.white70)),
             Text(dateLabel, style: const TextStyle(color: Colors.white38, fontSize: 12)),
             AnimatedCrossFade(
               duration: const Duration(milliseconds: 250),
@@ -190,17 +191,17 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Divider(color: Colors.white24, height: 24),
-                  _row("Recipient", recipientMap.values.isEmpty ? "-" : recipientMap.values.first.toString()),
-                  _row("Method", (data['payout_method'] ?? "-").toString()),
-                  _row("Transfer fee", "${_number(data['fee']).toStringAsFixed(2)} $sendCurrency"),
-                  _row("Wallet debit", "${_number(data['total']).toStringAsFixed(2)} $sendCurrency"),
-                  _row("Exchange rate", _number(data['exchange_rate']).toString()),
-                  _row("Recipient gets", "${receiveAmount.toStringAsFixed(2)} $receiveCurrency"),
+                  _row('recipient'.tr(), recipientMap.values.isEmpty ? "-" : recipientMap.values.first.toString()),
+                  _row('method'.tr(), (data['payout_method'] ?? "-").toString()),
+                  _row('transfer_fee'.tr(), "${_number(data['fee']).toStringAsFixed(2)} $sendCurrency"),
+                  _row('wallet_debit'.tr(), "${_number(data['total']).toStringAsFixed(2)} $sendCurrency"),
+                  _row('exchange_rate'.tr(), _number(data['exchange_rate']).toString()),
+                  _row('recipient_gets'.tr(), "${receiveAmount.toStringAsFixed(2)} $receiveCurrency"),
                   if (data['payment_status'] != null)
-                    _row("Payout status", data['payment_status'].toString()),
+                    _row('payout_status'.tr(), data['payment_status'].toString()),
                   if (status == 'failed' && data['failure_reason'] != null)
-                    _row("Reason", data['failure_reason'].toString()),
-                  _row("Transaction ID", id),
+                    _row('reason'.tr(), data['failure_reason'].toString()),
+                  _row('transaction_id'.tr(), id),
                 ],
               ),
             ),

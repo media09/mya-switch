@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/services.dart';
 
 class TransferConfirmationPage extends StatefulWidget {
@@ -42,7 +43,7 @@ class _TransferConfirmationPageState extends State<TransferConfirmationPage> {
 
     // TODO: navigate to processing/success screen
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Transfer confirmed! (PIN verified)")),
+      SnackBar(content: Text('transfer_confirmed_pin_verified'.tr())),
     );
   }
 
@@ -55,7 +56,7 @@ class _TransferConfirmationPageState extends State<TransferConfirmationPage> {
     return Scaffold(
       backgroundColor: darkBg,
       appBar: AppBar(
-        title: const Text('Confirm Transfer',
+        title: Text('confirm_transfer'.tr(),
             style: TextStyle(color: Colors.white)),
         centerTitle: true,
         backgroundColor: darkBg,
@@ -77,8 +78,8 @@ class _TransferConfirmationPageState extends State<TransferConfirmationPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    "You're sending",
+                  Text(
+                    'you_are_sending'.tr(),
                     style: TextStyle(color: Colors.white70, fontSize: 14),
                   ),
                   const SizedBox(height: 8),
@@ -95,7 +96,7 @@ class _TransferConfirmationPageState extends State<TransferConfirmationPage> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        "To: ${widget.recipientName}",
+                        'to_recipient'.tr(namedArgs: {'recipient': widget.recipientName}),
                         style:
                             const TextStyle(color: Colors.white70, fontSize: 15),
                       ),
@@ -118,8 +119,8 @@ class _TransferConfirmationPageState extends State<TransferConfirmationPage> {
             const SizedBox(height: 40),
 
             // PIN Input Label
-            const Text(
-              "Enter your 4-digit PIN to confirm",
+            Text(
+              'enter_four_digit_pin_confirm'.tr(),
               style: TextStyle(color: Colors.white70, fontSize: 15),
             ),
             const SizedBox(height: 16),
@@ -180,8 +181,8 @@ class _TransferConfirmationPageState extends State<TransferConfirmationPage> {
                           strokeWidth: 2,
                         ),
                       )
-                    : const Text(
-                        "Confirm Transfer",
+                    : Text(
+                        'confirm_transfer'.tr(),
                         style: TextStyle(
                             color: Colors.white,
                             fontSize: 16,
@@ -196,8 +197,8 @@ class _TransferConfirmationPageState extends State<TransferConfirmationPage> {
               onPressed: () {
                 // TODO: handle reset PIN
               },
-              child: const Text(
-                "Forgot PIN?",
+              child: Text(
+                'forgot_pin'.tr(),
                 style: TextStyle(color: Colors.white54, fontSize: 14),
               ),
             ),

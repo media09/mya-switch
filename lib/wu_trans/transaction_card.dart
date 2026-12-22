@@ -29,13 +29,13 @@ class TransactionCard extends StatelessWidget {
       case 'rejected':
         return tr('rejected');
       case 'processing':
-        return 'Processing';
+        return tr('processing');
       case 'paid':
-        return 'Paid';
+        return tr('paid');
       case 'failed':
-        return 'Failed';
+        return tr('failed');
       case 'refunded':
-        return 'Refunded';
+        return tr('refunded');
       default:
         return status;
     }
@@ -62,7 +62,7 @@ class TransactionCard extends StatelessWidget {
               color: Theme.of(context).primaryColor,
             ),
           ),
-          title: Text("MTCN: ${tx['transactionId']}"),
+          title: Text("${tr('mtcn')}: ${tx['transactionId']}"),
           subtitle: Text(timestamp ?? ''),
           trailing: Chip(
             label: Text(_localizedStatus(status)),
@@ -80,7 +80,7 @@ class TransactionCard extends StatelessWidget {
                 subtitle: Text("${tx['recipient_city'] ?? '-'} - ${tx['recipient_country'] ?? '-'}"),
               ),
               ListTile(
-                title: Text("Sender: ${tx['sender_name'] ?? tx['user_name'] ?? '-'}"),
+                title: Text("${tr('sender')}: ${tx['sender_name'] ?? tx['user_name'] ?? '-'}"),
                 subtitle: Text("${tx['sender_phone'] ?? ''} · ${tx['sender_email'] ?? ''}"),
               ),
               ListTile(
@@ -93,7 +93,7 @@ class TransactionCard extends StatelessWidget {
                 subtitle: Text("${tx['sender_country'] ?? '-'}"),
               ),
               ListTile(
-                title: Text("Receiver: ${tx['receiver_name'] ?? tx['user_name'] ?? '-'}"),
+                title: Text("${tr('receiver')}: ${tx['receiver_name'] ?? tx['user_name'] ?? '-'}"),
                 subtitle: Text("${tx['receiver_email'] ?? ''}"),
               ),
               ListTile(

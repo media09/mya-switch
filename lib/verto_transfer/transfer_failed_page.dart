@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/services.dart';
 import '../verto_transfer/SendMoneyHomePage.dart';
 
@@ -69,24 +70,38 @@ class _TransferFailedPageState extends State<TransferFailedPage>
   String _formatReason(String reason) {
     switch (reason) {
       case "insufficient_balance":
-        return "Insufficient balance";
+        return 'insufficient_balance'.tr();
       case "user_not_found":
-        return "User not found";
+        return 'user_not_found'.tr();
       default:
-        return "Transaction failed. Please try again.";
+        return 'transaction_failed_retry'.tr();
     }
   }
 
   String _formatMethod(String method) {
     switch (method) {
       case 'bank':
-        return 'Bank Transfer';
+        return 'bank_transfer'.tr();
       case 'momo':
-        return 'Mobile Money';
+        return 'mobile_money'.tr();
       case 'wallet':
-        return 'Wallet / Crypto';
+        return 'wallet'.tr() + ' / ' + 'cryptocurrency'.tr();
       default:
         return method.toUpperCase();
+    }
+  }
+
+  String _recipientFieldLabel(String field) {
+    switch (field) {
+      case 'Bank Name': return 'bank_name'.tr();
+      case 'Account Number': return 'account_number'.tr();
+      case 'Beneficiary Name': return 'beneficiary_name'.tr();
+      case 'Provider': return 'provider'.tr();
+      case 'Phone Number': return 'phone_number_label'.tr();
+      case 'Wallet ID': return 'wallet_id'.tr();
+      case 'Wallet Address': return 'wallet_address'.tr();
+      case 'Network': return 'network'.tr();
+      default: return field;
     }
   }
 
@@ -144,8 +159,8 @@ class _TransferFailedPageState extends State<TransferFailedPage>
 
                         const SizedBox(height: 12),
 
-                        const Text(
-                          "Transaction Failed",
+                        Text(
+                          'transaction_failed'.tr(),
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 20,
@@ -165,34 +180,31 @@ class _TransferFailedPageState extends State<TransferFailedPage>
 
                             ScaffoldMessenger.of(context)
                                 .showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                    "Transaction ID copied"),
-                              ),
+                              SnackBar(content: Text('transaction_id_copied'.tr())), 
                             );
                           },
                           child: _row(
-                              "Transaction ID", widget.transactionId),
+                              'transaction_id'.tr(), widget.transactionId),
                         ),
 
-                        _row("Country", widget.country),
-                        _row("Method",
+                        _row('country'.tr(), widget.country),
+                        _row('method'.tr(),
                             _formatMethod(widget.method)),
 
                         const Divider(
                             color: Colors.white24, height: 30),
 
-                        _row("Sent",
+                        _row('sent'.tr(),
                             "${widget.sendAmount} ${widget.currency}"),
 
-                             _row("Full conversion",
+                             _row('full_conversion'.tr(),
                             "${widget.convertedBeforeFee} ${widget.currency}"),
 
-                        _row("Recipient Gets",
+                        _row('recipient_gets_title'.tr(),
                             "${widget.receiveAmount}",
                             highlight: true),
 
-                        _row("Total Paid",
+                        _row('total_paid'.tr(),
                             "${widget.total} ${widget.currency}",
                             highlight: true),
 
@@ -202,8 +214,8 @@ class _TransferFailedPageState extends State<TransferFailedPage>
                         // 🔥 Recipient Details
                         Align(
                           alignment: Alignment.centerLeft,
-                          child: const Text(
-                            "Recipient Details",
+                          child: Text(
+                            'recipient_details_title'.tr(),
                             style: TextStyle(
                                 color: Colors.white70),
                           ),
@@ -212,7 +224,7 @@ class _TransferFailedPageState extends State<TransferFailedPage>
                         const SizedBox(height: 10),
 
                         ...widget.recipient.entries.map(
-                          (e) => _row(e.key, e.value),
+                          (e) => _row(_recipientFieldLabel(e.key), e.value),
                         ),
 
                         const SizedBox(height: 20),
@@ -247,8 +259,8 @@ class _TransferFailedPageState extends State<TransferFailedPage>
                                 (route) => false,
                               );
                             },
-                            child: const Text(
-                              "Back to Home",
+                            child: Text(
+                              'back_to_home'.tr(),
                               style: TextStyle(
                                   color: Colors.white),
                             ),

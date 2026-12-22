@@ -157,13 +157,13 @@ Future<String?> _askWalletPin() async {
   final pin = await showDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Confirm wallet debit'),
+      title: Text('confirm_wallet_debit'.tr()),
       content: TextField(controller: controller, keyboardType: TextInputType.number,
         obscureText: true, maxLength: 4,
-        decoration: const InputDecoration(labelText: '4-digit PIN')),
+        decoration: InputDecoration(labelText: 'four_digit_wallet_pin'.tr())),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-        TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Confirm')),
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text('cancel'.tr())),
+        TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: Text('confirm'.tr())),
       ],
     ),
   );
@@ -202,7 +202,7 @@ Future<void> _processFundTransfer(double amount) async {
     Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WaitingPage()));
   } on FirebaseFunctionsException catch (e) {
     if (mounted) Navigator.pop(context);
-    if (mounted) _showError(e.message ?? 'Transaction could not be submitted.');
+    if (mounted) _showError(e.message ?? 'transaction_could_not_be_submitted'.tr());
   } catch (e) {
     if (mounted) Navigator.pop(context);
     if (mounted) _showError(e.toString());
@@ -266,7 +266,7 @@ void _showLoading([String message = 'transaction_processing']) {
           key: _formKey,
          child: Column(
   children: [
-    Card(child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [Icon(Icons.account_balance_wallet, color: Theme.of(context).colorScheme.primary), const SizedBox(width: 10), const Expanded(child: Text('All Western Union sends are paid from your MYA wallet.'))]))),
+    Card(child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [Icon(Icons.account_balance_wallet, color: Theme.of(context).colorScheme.primary), const SizedBox(width: 10), Expanded(child: Text('all_wu_sends_wallet'.tr()))]))),
     if (!useMoMo)
   Padding(
     padding: const EdgeInsets.symmetric(vertical: 12),

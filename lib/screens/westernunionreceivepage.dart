@@ -202,7 +202,7 @@ class _WesternUnionReceivePageState extends State<WesternUnionReceivePage> {
                     MaterialPageRoute(builder: (_) => const WaitingPage()),
                   );
                 },
-                child: const Text('OK'),
+                child: Text('ok'.tr()),
               ),
             ),
           ],

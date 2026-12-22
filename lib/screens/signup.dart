@@ -111,7 +111,7 @@ Future<void> _handleGoogleSignup() async {
     final user = userCredential.user;
     if (user == null) throw FirebaseAuthException(
       code: 'google-user-null',
-      message: 'Google authentication returned no user.',
+      message: 'google_auth_no_user'.tr(), 
     );
 
     final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
@@ -146,13 +146,13 @@ Future<void> _handleGoogleSignup() async {
   } on FirebaseAuthException catch (e) {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message ?? 'Google sign-in failed.')),
+        SnackBar(content: Text(e.message ?? 'google_sign_in_failed'.tr())),
       );
     }
   } catch (e) {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Google sign-in failed. Please try again.')),
+        SnackBar(content: Text('google_sign_in_failed_retry'.tr())),
       );
     }
   } finally {
