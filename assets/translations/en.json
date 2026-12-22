@@ -1,4 +1,5 @@
 {
+  "1": "1",
   "app_title": "Currency Converter",
   "no_transfer_fees": "No transfer fees",
   "you_send": "You Send",
@@ -993,5 +994,9 @@
   "transaction_id_label": "Transaction ID: ",
   "phone_label": "Phone: ",
   "card_type_label": "Card Type: ",
-  "enter_rejection_reason": "Enter the rejection reason"
+  "enter_rejection_reason": "Enter the rejection reason",
+  "please_enter_phone_number": "Please enter your phone number",
+  "1_button": "Record Selfie Video",
+  "we_sent_you_code_to_email": "We sent you a verification code by email.",
+  "confirm_email": "Confirm Your Email"
 }
