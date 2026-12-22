@@ -1007,5 +1007,21 @@
   "no_withdrawals_found": "No withdrawals found.",
   "requested_on": "Requested on",
   "enter_email": "Please enter your email address.",
-  "invalid_number": "Please enter a valid number."
+  "invalid_number": "Please enter a valid number.",
+  "select_destination_rate": "Select a destination to view its current rate",
+  "loading_transfer_fee": "Loading transfer fee...",
+  "transfer_fee_manual_payout": "Transfer Fee: {fee}% • Recipient payout is handled manually",
+  "kyc_under_review": "Your KYC is under review. Please wait for approval.",
+  "kyc_rejected_resubmit": "Your KYC was rejected. Please resubmit your documents.",
+  "kyc_required_feature": "You must complete KYC verification to use this feature.",
+  "kyc_status_unavailable": "Unable to verify your KYC status. Try again later.",
+  "rates_per_destination": "Rates are calculated for each destination",
+  "transfer_config_unavailable": "Transfer configuration is temporarily unavailable. Please retry.",
+  "transfer_config_incomplete": "Transfer configuration is incomplete.",
+  "no_recent_recipients": "No recent recipients",
+  "currency_not_available": "Currency not available",
+  "exchange_rate_not_available": "Exchange rate not available",
+  "resubmit_kyc": "Resubmit KYC",
+  "complete_kyc": "Complete KYC",
+  "kyc_approved_notification": "You will be notified once approved."
 }
