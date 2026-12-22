@@ -988,5 +988,10 @@
   "transaction_not_completed": "Transaction not completed",
   "mtcn": "MTCN",
   "google_auth_no_user": "Google authentication returned no user.",
-  "google_sign_in_failed_retry": "Google sign-in failed. Please try again."
+  "google_sign_in_failed_retry": "Google sign-in failed. Please try again.",
+  "admin_dashboard_transactions": "Admin Dashboard - Transactions",
+  "transaction_id_label": "Transaction ID: ",
+  "phone_label": "Phone: ",
+  "card_type_label": "Card Type: ",
+  "enter_rejection_reason": "Enter the rejection reason"
 }
