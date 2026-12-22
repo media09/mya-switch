@@ -77,7 +77,7 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
       builder: (dialogContext) {
         _loadingDialogContext = dialogContext;
 
-        return const AlertDialog(
+        return AlertDialog(
           content: Row(
             children: [
               CircularProgressIndicator(),
@@ -210,7 +210,7 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
     final uid = FirebaseAuth.instance.currentUser?.uid;
 
     if (uid == null) {
-      return const Scaffold(
+      return Scaffold(
         body: Center(
           child: Text('please_sign_in_again'.tr()),
         ),
@@ -252,11 +252,8 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
                         size: 28,
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(
-                        child: Text(
-                          'airtime_wallet_only_info'.tr()
-                          '',
-                        ),
+                      Expanded(
+                        child: Text('airtime_wallet_only_info'.tr()),
                       ),
                     ],
                   ),
@@ -270,7 +267,7 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
               const SizedBox(height: 18),
               DropdownButtonFormField<String>(
                 value: carrier,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'mobile_network'.tr(),
                   border: OutlineInputBorder(),
                 ),
@@ -295,7 +292,7 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
                 controller: phone,
                 enabled: !busy,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'phone_number'.tr(),
                   hintText: '6XXXXXXXX',
                   border: OutlineInputBorder(),
@@ -306,7 +303,7 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
                 controller: amount,
                 enabled: !busy,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'airtime_amount_xaf'.tr(),
                   border: OutlineInputBorder(),
                 ),
@@ -358,7 +355,7 @@ class _AirtimePinDialogState extends State<_AirtimePinDialog> {
         keyboardType: TextInputType.number,
         obscureText: true,
         maxLength: 4,
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           labelText: 'four_digit_wallet_pin'.tr(),
         ),
       ),
