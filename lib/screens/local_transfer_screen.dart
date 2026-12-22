@@ -204,7 +204,6 @@ Future<void> _initiatePayment() async {
   if (_isSubmitting) return;
   final requestId = _walletRequestId ??= const Uuid().v4();
   setState(() => _isSubmitting = true);
-  _showLoadingDialog();
   try {
     final result = await FirebaseFunctions.instance.httpsCallable('createWalletFundDebit').call({
       'operation': 'local_transfer',
@@ -218,7 +217,6 @@ Future<void> _initiatePayment() async {
       },
     });
     _walletRequestId = null;
-    if (mounted) Navigator.of(context, rootNavigator: true).pop();
     if (!mounted) return;
     final data = Map<String, dynamic>.from(result.data as Map);
     await showAnimatedFeedbackDialog(
@@ -228,10 +226,8 @@ Future<void> _initiatePayment() async {
       message: 'Your wallet was debited by ${(data['total'] as num? ?? amount).toStringAsFixed(0)} XAF. The transfer is pending processing. Reference: $requestId',
     );
   } on FirebaseFunctionsException catch (e) {
-    if (mounted) Navigator.of(context, rootNavigator: true).pop();
     if (mounted) showAnimatedFeedbackDialog(context: context, success: false, message: e.message ?? e.code);
   } catch (e) {
-    if (mounted) Navigator.of(context, rootNavigator: true).pop();
     if (mounted) showAnimatedFeedbackDialog(context: context, success: false, message: e.toString());
   } finally {
     if (mounted) setState(() => _isSubmitting = false);
@@ -402,28 +398,6 @@ Future<void> _initiatePayment() async {
       ),
     );
   }
-
-  void _showLoadingDialog() {
-  showDialog(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => AlertDialog(
-      backgroundColor: Colors.black87,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children:  [
-          CircularProgressIndicator(color: Colors.orange),
-          SizedBox(height: 20),
-          Text('processing_msg'.tr(),
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white),
-          ),
-        ],
-      ),
-    ),
-  );
-}
 
 void _showResultDialog({required bool success, required String message}) {
   showDialog(
