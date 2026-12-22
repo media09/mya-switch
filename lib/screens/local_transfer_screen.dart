@@ -168,12 +168,12 @@ void _showLoadingDialog() {
   showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => const AlertDialog(
+    builder: (_) => AlertDialog(
       content: Row(
         children: [
           CircularProgressIndicator(),
           SizedBox(width: 16),
-          Expanded(child: Text('Processing your transfer...')),
+          Expanded(child: Text('local_transfer_processing'.tr())),
         ],
       ),
     ),
@@ -202,11 +202,11 @@ Future<void> _initiatePayment() async {
   if (user == null || !validReceiver || receiverName.isEmpty || amount == null ||
       amount < 100 || amount != amount.roundToDouble() || _receiverCarrier == null) {
     showAnimatedFeedbackDialog(context: context, success: false,
-      message: 'Enter a valid Cameroon recipient number, recipient name and whole XAF amount (minimum 100 XAF).');
+      message: 'local_transfer_invalid_details'.tr());
     return;
   }
   if (momoOmFeePercentage == null) {
-    showAnimatedFeedbackDialog(context: context, success: false, message: 'Transfer fee information is not available. Please try again.');
+    showAnimatedFeedbackDialog(context: context, success: false, message: 'transfer_fee_unavailable_retry'.tr());
     return;
   }
   final pin = await _askWalletPin();
@@ -236,8 +236,8 @@ Future<void> _initiatePayment() async {
     await showAnimatedFeedbackDialog(
       context: context,
       success: true,
-      title: 'Transfer request submitted',
-      message: 'Your wallet was debited by ${(data['total'] as num? ?? amount).toStringAsFixed(0)} XAF. The transfer is pending processing. Reference: $requestId',
+      title: 'transfer_request_submitted'.tr(),
+      message: 'local_transfer_wallet_debit_pending'.tr(namedArgs: {'total': (data['total'] as num? ?? amount).toStringAsFixed(0), 'reference': requestId}),
     );
   } on FirebaseFunctionsException catch (e) {
     if (loadingDialogOpen && mounted) {
@@ -322,7 +322,7 @@ Future<void> _initiatePayment() async {
                 child: Row(children: [
                   Icon(Icons.account_balance_wallet, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 10),
-                  const Expanded(child: Text('The MYA wallet is the only payment source for this transfer.')),
+                  Expanded(child: Text('wallet_only_payment_info'.tr())),
                 ]),
               ),
             ),
@@ -451,7 +451,7 @@ void _showResultDialog({required bool success, required String message}) {
               foregroundColor: Colors.black,
             ),
             onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
+            child: Text('ok'.tr()),
           ),
         ),
       ],
@@ -480,22 +480,22 @@ class _WalletPinDialogState extends State<_WalletPinDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Confirm wallet payment'),
+      title: Text('confirm_wallet_payment'.tr()),
       content: TextField(
         controller: _pinController,
         keyboardType: TextInputType.number,
         obscureText: true,
         maxLength: 4,
-        decoration: const InputDecoration(labelText: '4-digit wallet PIN'),
+        decoration: InputDecoration(labelText: 'four_digit_wallet_pin'.tr()),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text('cancel'.tr()),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _pinController.text),
-          child: const Text('Confirm'),
+          child: Text('confirm'.tr()),
         ),
       ],
     );
