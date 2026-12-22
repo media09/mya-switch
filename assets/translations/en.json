@@ -978,5 +978,15 @@
   "user": "User",
   "requested_credit": "Requested credit",
   "total_reserved": "Total reserved",
-  "receiver": "Receiver"
+  "receiver": "Receiver",
+  "local_wallet_only_bank": "Payment source: MYA wallet only. MTN and Orange APIs are not used for bank transfers.",
+  "all_wu_sends_wallet": "All Western Union sends are paid from your MYA wallet.",
+  "currency": "Currency",
+  "fee_rate": "Fee rate",
+  "payment_reference": "Payment reference",
+  "reference": "Reference",
+  "transaction_not_completed": "Transaction not completed",
+  "mtcn": "MTCN",
+  "google_auth_no_user": "Google authentication returned no user.",
+  "google_sign_in_failed_retry": "Google sign-in failed. Please try again."
 }
