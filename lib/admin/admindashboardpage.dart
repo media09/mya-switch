@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:intl/intl.dart';
@@ -149,14 +150,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       backgroundColor: const Color(0xFF121212),
       appBar: AppBar(
         backgroundColor: Colors.orange,
-        title: const Text(
-          'Admin Dashboard - Transactions',
+        title: Text(
+          'admin_dashboard_transactions'.tr(),
           style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
         actions: [
           IconButton(
-            tooltip: 'Financial operations (admin only)',
+            tooltip: 'financial_operations_tooltip'.tr(),
             icon: const Icon(Icons.account_balance_wallet, color: Colors.black),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const AdminFinancialOperationsPage()),
@@ -214,7 +215,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                       Icon(statusIcon, color: statusColor),
                                       const SizedBox(width: 8),
                                       Text(
-                                        status.toUpperCase(),
+                                        status.tr().toUpperCase(),
                                         style: TextStyle(
                                           color: statusColor,
                                           fontWeight: FontWeight.bold,
@@ -233,8 +234,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                   Text.rich(
                                     TextSpan(
                                       children: [
-                                        const TextSpan(
-                                            text: "Transaction ID: ",
+                                        TextSpan(
+                                            text: 'transaction_id_label'.tr(),
                                             style: TextStyle(
                                                 color: Colors.white70,
                                                 fontWeight: FontWeight.bold)),
@@ -248,8 +249,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                   Text.rich(
                                     TextSpan(
                                       children: [
-                                        const TextSpan(
-                                            text: "Phone: ",
+                                        TextSpan(
+                                            text: 'phone_label'.tr(),
                                             style: TextStyle(
                                                 color: Colors.white70,
                                                 fontWeight: FontWeight.bold)),
@@ -263,8 +264,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                   Text.rich(
                                     TextSpan(
                                       children: [
-                                        const TextSpan(
-                                            text: "Card Type: ",
+                                        TextSpan(
+                                            text: 'card_type_label'.tr(),
                                             style: TextStyle(
                                                 color: Colors.white70,
                                                 fontWeight: FontWeight.bold)),
@@ -278,8 +279,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                   Text.rich(
                                     TextSpan(
                                       children: [
-                                        const TextSpan(
-                                            text: "Amount: ",
+                                        TextSpan(
+                                            text: 'amount_label'.tr(),
                                             style: TextStyle(
                                                 color: Colors.white70,
                                                 fontWeight: FontWeight.bold)),
@@ -316,7 +317,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       children: [
         ElevatedButton.icon(
           icon: const Icon(Icons.check),
-          label: const Text('Approve'),
+          label: Text('approve'.tr()),
           style: ElevatedButton.styleFrom(
               backgroundColor: Colors.green, foregroundColor: Colors.white),
           onPressed: () => _updateStatus(docId, 'approved', index),
@@ -324,7 +325,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         const SizedBox(width: 12),
         ElevatedButton.icon(
           icon: const Icon(Icons.close),
-          label: const Text('Reject'),
+          label: Text('reject'.tr()),
           style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red, foregroundColor: Colors.white),
           onPressed: () => _updateStatus(docId, 'rejected', index),
