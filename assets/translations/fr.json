@@ -1003,5 +1003,9 @@
   "admin_access_denied": "Vous n'avez pas l'autorisation d'accéder à ces opérations financières.",
   "service_temporarily_unavailable": "Le service est temporairement indisponible. Veuillez réessayer.",
   "authentication_required": "Veuillez vous reconnecter.",
-  "admin_generic_error": "L'opération n'a pas pu être effectuée. Veuillez réessayer."
+  "admin_generic_error": "L'opération n'a pas pu être effectuée. Veuillez réessayer.",
+  "no_withdrawals_found": "Aucun retrait trouvé.",
+  "requested_on": "Demandé le",
+  "enter_email": "Veuillez saisir votre adresse e-mail.",
+  "invalid_number": "Veuillez saisir un numéro valide."
 }
