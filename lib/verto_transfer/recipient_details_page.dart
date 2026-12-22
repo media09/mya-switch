@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'transfer_review_page.dart';
 
@@ -91,7 +92,7 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
     } catch (e) {
       if (!mounted) return;
       setState(() => isLoading = false);
-      _showSnack("Failed to load payout methods", isError: true);
+      _showSnack('failed_load_payout_methods'.tr(), isError: true);
     }
   }
 
@@ -136,16 +137,16 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
     return Scaffold(
       backgroundColor: darkBg,
       appBar: AppBar(
-        title: const Text('Recipient Details'),
+        title: Text('recipient_details'.tr()),
         backgroundColor: darkBg,
         foregroundColor: Colors.white,
       ),
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
           : selectedMethod == null
-              ? const Center(
+              ? Center(
                   child: Text(
-                    "No payout methods available",
+                    'no_payout_methods_available'.tr(),
                     style: TextStyle(color: Colors.white),
                   ),
                 )
@@ -173,6 +174,35 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
     );
   }
 
+  String _fieldLabel(String field) {
+    switch (field) {
+      case 'Bank Name': return 'bank_name'.tr();
+      case 'Account Number': return 'account_number'.tr();
+      case 'Beneficiary Name': return 'beneficiary_name'.tr();
+      case 'Provider': return 'provider'.tr();
+      case 'Phone Number': return 'phone_number_label'.tr();
+      case 'Wallet ID': return 'wallet_id'.tr();
+      case 'Wallet Address': return 'wallet_address'.tr();
+      case 'Network': return 'network'.tr();
+      default: return field;
+    }
+  }
+
+  String _methodLabel(String method) {
+    switch (method) {
+      case 'bank':
+      case 'bank_transfer': return 'bank_transfer'.tr();
+      case 'momo':
+      case 'mobile_money':
+      case 'mtn_momo': return 'mobile_money'.tr();
+      case 'om':
+      case 'orange_money': return 'orange_money'.tr();
+      case 'crypto': return 'cryptocurrency'.tr();
+      case 'wallet': return 'wallet'.tr();
+      default: return method.toUpperCase();
+    }
+  }
+
   Widget _buildSummary() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -183,30 +213,30 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Country: ${widget.country}',
+          Text('country_label'.tr(namedArgs: {'country': widget.country}),
               style: const TextStyle(color: Colors.white70)),
           Text(
-            'You send: ${widget.sendAmount.toStringAsFixed(2)} ${widget.sendCurrency}',
+            'you_send'.tr() + ': ${widget.sendAmount.toStringAsFixed(2)} ${widget.sendCurrency}',
             style: const TextStyle(color: Colors.white70),
           ),
           Text(
-            'Full conversion: ${widget.convertedBeforeFee.toStringAsFixed(2)} ${widget.receiveCurrency}',
+            'full_conversion'.tr() + ': ${widget.convertedBeforeFee.toStringAsFixed(2)} ${widget.receiveCurrency}',
             style: const TextStyle(color: Colors.white70),
           ),
           Text(
-            'Transfer fee: ${(widget.sendAmount * widget.feePercent).floor()} ${widget.sendCurrency}',
+            'transfer_fee'.tr() + ': ${(widget.sendAmount * widget.feePercent).floor()} ${widget.sendCurrency}',
             style: const TextStyle(color: Colors.white70),
           ),
           Text(
-            'Wallet debit: ${widget.sendAmount.toStringAsFixed(0)} ${widget.sendCurrency}',
+            'wallet_debit'.tr() + ': ${widget.sendAmount.toStringAsFixed(0)} ${widget.sendCurrency}',
             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
           ),
           Text(
-            'Recipient gets: ${widget.convertedAmount.toStringAsFixed(2)} ${widget.receiveCurrency}',
+            'recipient_gets'.tr() + ': ${widget.convertedAmount.toStringAsFixed(2)} ${widget.receiveCurrency}',
             style: const TextStyle(color: Colors.white70),
           ),
           Text(
-            'Rate: 1 ${widget.sendCurrency} = ${widget.exchangeRate.toStringAsFixed(6)} ${widget.receiveCurrency}',
+            'exchange_rate'.tr() + ': 1 ${widget.sendCurrency} = ${widget.exchangeRate.toStringAsFixed(6)} ${widget.receiveCurrency}',
             style: const TextStyle(color: Colors.white54),
           ),
         ],
@@ -232,11 +262,11 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
 
                 if (method == 'crypto') {
                   _showSnack(
-                    "⚠️ Ensure correct network. Wrong network may cause permanent loss.",
+                    'crypto_network_warning'.tr(),
                     isError: true,
                   );
                 } else {
-                  _showSnack("${method.toUpperCase()} selected");
+                  _showSnack('${_methodLabel(method)} ${'selected'.tr()}');
                 }
               },
               child: AnimatedContainer(
@@ -278,7 +308,7 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
                     controller: _controllers[field],
                     style: const TextStyle(color: Colors.white),
                     decoration: InputDecoration(
-                      labelText: field,
+                      labelText: _fieldLabel(field),
                       labelStyle: const TextStyle(color: Colors.white70),
                       filled: true,
                       fillColor: const Color(0xFF1E1E1F),
@@ -287,7 +317,7 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
                       ),
                     ),
                     validator: (v) =>
-                        v == null || v.trim().isEmpty ? "Required" : null,
+                        v == null || v.trim().isEmpty ? 'required'.tr() : null,
                   ),
                 )),
 
@@ -305,7 +335,7 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
                 ),
                 onPressed: () {
                   if (selectedMethod == null || !_formKey.currentState!.validate()) {
-                    _showSnack("Fill all required fields", isError: true);
+                    _showSnack('fill_all_required_fields'.tr(), isError: true);
                     return;
                   }
 
@@ -314,7 +344,7 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
                     details[f] = _controllers[f]!.text.trim();
                   }
 
-                  _showSnack("Processing transfer...");
+                  _showSnack('processing_transfer'.tr());
 
                   Navigator.push(
                     context,
@@ -334,8 +364,8 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
                     ),
                   );
                 },
-                child: const Text(
-                  "Continue",
+                child: Text(
+                  'continue'.tr(),
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
