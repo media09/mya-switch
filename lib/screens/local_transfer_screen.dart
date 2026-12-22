@@ -200,9 +200,9 @@ Future<void> _initiatePayment() async {
   final user = FirebaseAuth.instance.currentUser;
   final validReceiver = receiver.length == 9;
   if (user == null || !validReceiver || receiverName.isEmpty || amount == null ||
-      amount < 100 || amount != amount.roundToDouble() || _receiverCarrier == null) {
+      amount < 500 || amount != amount.roundToDouble() || _receiverCarrier == null) {
     showAnimatedFeedbackDialog(context: context, success: false,
-      message: 'Enter a valid Cameroon recipient number, recipient name and whole XAF amount (minimum 100 XAF).');
+      message: 'Enter a valid Cameroon recipient number, recipient name and whole XAF amount (minimum 500 XAF).');
     return;
   }
   if (momoOmFeePercentage == null) {
