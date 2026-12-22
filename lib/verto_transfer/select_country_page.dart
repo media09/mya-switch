@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:country_flags/country_flags.dart';
 import 'enter_amount_page.dart';
@@ -51,14 +52,14 @@ Future<void> _fetchCountries() async {
       countries = loaded;
       filteredCountries = loaded;
       isLoading = false;
-      _loadError = loaded.isEmpty ? "No destination countries are currently available." : null;
+      _loadError = loaded.isEmpty ? "no_destination_countries_available" : null;
     });
   } catch (e) {
     debugPrint("Verto country list load failed: $e");
     if (!mounted) return;
     setState(() {
       isLoading = false;
-      _loadError = "Unable to load destination countries. Please retry.";
+      _loadError = "unable_to_load_destination_countries";
     });
   }
 }
@@ -85,7 +86,7 @@ Future<void> _fetchCountries() async {
         backgroundColor: darkBg,
         elevation: 0,
         title: const Text(
-          'Select Destination Country',
+          'select_destination_country'.tr(),
           style: TextStyle(color: Colors.white),
         ),
         centerTitle: true,
@@ -99,7 +100,7 @@ Future<void> _fetchCountries() async {
               onChanged: _filterCountries,
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
-                hintText: 'Search country',
+                hintText: 'search_country'.tr(),
                 hintStyle: const TextStyle(color: Colors.white54),
                 filled: true,
                 fillColor: cardBg,
@@ -122,10 +123,10 @@ Future<void> _fetchCountries() async {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(_loadError!, textAlign: TextAlign.center,
+                                Text(_loadError!.tr(), textAlign: TextAlign.center,
                                     style: const TextStyle(color: Colors.white70)),
                                 const SizedBox(height: 16),
-                                ElevatedButton(onPressed: _fetchCountries, child: const Text("Retry")),
+                                ElevatedButton(onPressed: _fetchCountries, child: Text('retry'.tr())),
                               ],
                             ),
                           ),
@@ -218,8 +219,8 @@ Future<void> _fetchCountries() async {
                             ),
                           );
                         },
-                  child: const Text(
-                    'Continue',
+                  child: Text(
+                    'continue'.tr(),
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 16,
