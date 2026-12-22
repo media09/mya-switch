@@ -416,7 +416,7 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
           if (tx['status'] == 'pending' || tx['status'] == 'approved' || tx['status'] == 'processing')
             OutlinedButton(
               onPressed: _busy ? null : () => _withdrawAction(tx, 'failed'),
-              child: const Text('Failed & refund'),
+              child: Text('failed_refund'.tr()),
             ),
           if ((tx['status'] == 'rejected' || tx['status'] == 'failed') && tx['refunded'] != true)
             ElevatedButton(
