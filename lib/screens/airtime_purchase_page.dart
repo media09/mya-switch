@@ -44,8 +44,8 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
     final number = digits(phone.text);
     final value = double.tryParse(amount.text.trim());
     final prefixes = carrier == 'MTN' ? mtn : orange;
-    if (uid == null || number.length != 9 || !prefixes.any(number.startsWith) || value == null || value < 50 || value != value.roundToDouble()) {
-      showAnimatedFeedbackDialog(context: context, success: false, message: 'Enter a valid Cameroon $carrier number and a whole XAF amount (minimum 50 XAF).');
+    if (uid == null || number.length != 9 || !prefixes.any(number.startsWith) || value == null || value < 500 || value != value.roundToDouble()) {
+      showAnimatedFeedbackDialog(context: context, success: false, message: 'Enter a valid Cameroon $carrier number and a whole XAF amount (minimum 500 XAF).');
       return;
     }
     final pin = await askPin();
@@ -104,7 +104,7 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
             const SizedBox(height: 16),
             TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Airtime amount (XAF)', border: OutlineInputBorder())),
             const SizedBox(height: 24),
-            FilledButton.icon(onPressed: busy || value < 50 || value > balance ? null : buy, icon: const Icon(Icons.phone_android), label: Text(busy ? 'Processing...' : 'Buy airtime from wallet'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54))),
+            FilledButton.icon(onPressed: busy || value < 500 || value > balance ? null : buy, icon: const Icon(Icons.phone_android), label: Text(busy ? 'Processing...' : 'Buy airtime from wallet'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54))),
           ]);
         },
       ),
