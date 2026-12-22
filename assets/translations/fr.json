@@ -1007,5 +1007,21 @@
   "no_withdrawals_found": "Aucun retrait trouvé.",
   "requested_on": "Demandé le",
   "enter_email": "Veuillez saisir votre adresse e-mail.",
-  "invalid_number": "Veuillez saisir un numéro valide."
+  "invalid_number": "Veuillez saisir un numéro valide.",
+  "select_destination_rate": "Sélectionnez une destination pour voir son taux actuel",
+  "loading_transfer_fee": "Chargement des frais de transfert...",
+  "transfer_fee_manual_payout": "Frais de transfert : {fee} % • Le paiement au bénéficiaire est effectué manuellement",
+  "kyc_under_review": "Votre dossier KYC est en cours d'examen. Veuillez attendre son approbation.",
+  "kyc_rejected_resubmit": "Votre dossier KYC a été refusé. Veuillez soumettre à nouveau vos documents.",
+  "kyc_required_feature": "Vous devez terminer la vérification KYC pour utiliser cette fonctionnalité.",
+  "kyc_status_unavailable": "Impossible de vérifier votre statut KYC. Veuillez réessayer plus tard.",
+  "rates_per_destination": "Les taux sont calculés pour chaque destination",
+  "transfer_config_unavailable": "La configuration du transfert est temporairement indisponible. Veuillez réessayer.",
+  "transfer_config_incomplete": "La configuration du transfert est incomplète.",
+  "no_recent_recipients": "Aucun bénéficiaire récent",
+  "currency_not_available": "Devise indisponible",
+  "exchange_rate_not_available": "Taux de change indisponible",
+  "resubmit_kyc": "Soumettre à nouveau le KYC",
+  "complete_kyc": "Terminer la vérification KYC",
+  "kyc_approved_notification": "Vous serez averti dès que votre dossier sera approuvé."
 }
