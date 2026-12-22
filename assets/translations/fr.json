@@ -979,5 +979,15 @@
   "user": "Utilisateur",
   "requested_credit": "Crédit demandé",
   "total_reserved": "Total réservé",
-  "receiver": "Bénéficiaire"
+  "receiver": "Bénéficiaire",
+  "local_wallet_only_bank": "Source de paiement : portefeuille MYA uniquement. Les API MTN et Orange ne sont pas utilisées pour les virements bancaires.",
+  "all_wu_sends_wallet": "Tous les envois Western Union sont payés depuis votre portefeuille MYA.",
+  "currency": "Devise",
+  "fee_rate": "Taux des frais",
+  "payment_reference": "Référence de paiement",
+  "reference": "Référence",
+  "transaction_not_completed": "Transaction non effectuée",
+  "mtcn": "MTCN",
+  "google_auth_no_user": "L'authentification Google n'a renvoyé aucun utilisateur.",
+  "google_sign_in_failed_retry": "La connexion Google a échoué. Veuillez réessayer."
 }
