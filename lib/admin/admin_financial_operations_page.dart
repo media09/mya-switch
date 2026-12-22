@@ -184,8 +184,8 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
           Text('${'destination'.tr()}: ${tx['recipient_city']}, ${tx['recipient_country']}'),
           Text('${'phone'.tr()}: ${tx['recipient_phone']}'),
           Text(walletFunded
-              ? 'Amount: ${tx['amount']} XAF · Fee: ${tx['fee']} · Wallet debit: ${tx['total']} XAF'
-              : 'Amount: ${tx['amount']} XAF · Fee: ${tx['fee']} · Provider payment: ${tx['total']} XAF'),
+              ? 'amount_fee_wallet_debit'.tr(namedArgs: {'amount': '${tx['amount']}', 'fee': '${tx['fee']}', 'total': '${tx['total']}'})
+              : 'amount_fee_provider_payment'.tr(namedArgs: {'amount': '${tx['amount']}', 'fee': '${tx['fee']}', 'total': '${tx['total']}'})),
           Text('${'user'.tr()}: ${tx['user_id']} · ${'status'.tr()}: ${tx['status'].toString().tr()}'),
           if (providerRefundRequired)
             Text('external_provider_refund_required'.tr(),
