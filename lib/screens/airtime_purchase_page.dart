@@ -168,7 +168,7 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
         success: true,
         title: 'airtime_request_submitted'.tr(),
         message:
-            'airtime_wallet_debit_result'.tr(namedArgs: {'total': '${data['total'] ?? value}'}) + ' '
+            'airtime_wallet_debit_result'.tr(namedArgs: {'total': '${data['total'] ?? value}'}) + ' ' +
             'airtime_pending_reference'.tr(namedArgs: {'reference': id}),
       );
 
