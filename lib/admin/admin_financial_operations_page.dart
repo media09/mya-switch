@@ -186,7 +186,7 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
           Text(walletFunded
               ? 'Amount: ${tx['amount']} XAF · Fee: ${tx['fee']} · Wallet debit: ${tx['total']} XAF'
               : 'Amount: ${tx['amount']} XAF · Fee: ${tx['fee']} · Provider payment: ${tx['total']} XAF'),
-          Text('User: ${tx['user_id']} · Status: ${tx['status']}'),
+          Text('${'user'.tr()}: ${tx['user_id']} · ${'status'.tr()}: ${tx['status'].toString().tr()}'),
           if (providerRefundRequired)
             Text('external_provider_refund_required'.tr(),
                 style: TextStyle(fontSize: 11, color: Colors.redAccent)),
@@ -374,7 +374,7 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
     child: Padding(
       padding: const EdgeInsets.all(12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('MTCN: ${tx['mtcn_code']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text('${'mtcn'.tr()}: ${tx['mtcn_code']}', style: const TextStyle(fontWeight: FontWeight.bold)),
         Text('${'sender'.tr()}: ${tx['sender_name']} · ${tx['sender_country']}'),
         Text('${'receiver'.tr()}: ${tx['receiver_name']} · ${tx['receiver_phone']}'),
         Text('${'requested_credit'.tr()}: ${tx['amount']} ${tx['currency']}'),
@@ -385,7 +385,7 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
             ElevatedButton.icon(
               onPressed: _busy ? null : () => _verifyReceive(tx),
               icon: const Icon(Icons.verified),
-              label: Text(tx['status'] == 'approved' ? 'Reconcile & credit' : 'Verify & credit'),
+              label: Text(tx['status'] == 'approved' ? 'reconcile_credit'.tr() : 'verify_credit'.tr()),
             ),
           if (tx['status'] == 'pending')
             OutlinedButton.icon(
@@ -405,10 +405,10 @@ class _AdminFinancialOperationsPageState extends State<AdminFinancialOperationsP
     child: Padding(
       padding: const EdgeInsets.all(12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Withdrawal ${tx['id']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text('${'withdrawal'.tr()} ${tx['id']}', style: const TextStyle(fontWeight: FontWeight.bold)),
         Text('${'recipient'.tr()}: ${tx['receiver_name']} · ${tx['receiver_phone']}'),
         Text('${'amount'.tr()}: ${tx['amount']} ${tx['currency']} · ${'fee'.tr()}: ${tx['fee']} · ${'total_reserved'.tr()}: ${tx['total']}'),
-        Text('${'method'.tr()}: ${tx['method']} · ${'status'.tr()}: ${tx['status']}'),
+        Text('${'method'.tr()}: ${tx['method']} · ${'status'.tr()}: ${tx['status'].toString().tr()}'),
         Text('${'user'.tr()}: ${tx['user_id']}'),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 4, children: [
