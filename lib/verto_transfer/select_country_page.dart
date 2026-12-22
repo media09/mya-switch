@@ -85,7 +85,7 @@ Future<void> _fetchCountries() async {
       appBar: AppBar(
         backgroundColor: darkBg,
         elevation: 0,
-        title: const Text(
+        title: Text(
           'select_destination_country'.tr(),
           style: TextStyle(color: Colors.white),
         ),
