@@ -27,7 +27,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
   Widget build(BuildContext context) {
     const darkBg = Color(0xFF0F0F10);
     if (user == null) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: darkBg,
         body: Center(child: Text('sign_in_view_transfers'.tr())), 
       );
