@@ -164,6 +164,28 @@ void _updateCarriersAndTitle() {
 }
 
 
+void _showLoadingDialog() {
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const AlertDialog(
+      content: Row(
+        children: [
+          CircularProgressIndicator(),
+          SizedBox(width: 16),
+          Expanded(child: Text('Processing your transfer...')),
+        ],
+      ),
+    ),
+  );
+}
+
+void _hideLoadingDialog() {
+  if (mounted) {
+    Navigator.of(context, rootNavigator: true).pop();
+  }
+}
+
 Future<String?> _askWalletPin() {
   return showDialog<String>(
     context: context,
@@ -192,6 +214,8 @@ Future<void> _initiatePayment() async {
   if (_isSubmitting) return;
   final requestId = _walletRequestId ??= const Uuid().v4();
   setState(() => _isSubmitting = true);
+  var loadingDialogOpen = true;
+  _showLoadingDialog();
   try {
     final result = await FirebaseFunctions.instance.httpsCallable('createWalletFundDebit').call({
       'operation': 'local_transfer',
@@ -206,6 +230,8 @@ Future<void> _initiatePayment() async {
     });
     _walletRequestId = null;
     if (!mounted) return;
+    _hideLoadingDialog();
+    loadingDialogOpen = false;
     final data = Map<String, dynamic>.from(result.data as Map);
     await showAnimatedFeedbackDialog(
       context: context,
@@ -214,10 +240,19 @@ Future<void> _initiatePayment() async {
       message: 'Your wallet was debited by ${(data['total'] as num? ?? amount).toStringAsFixed(0)} XAF. The transfer is pending processing. Reference: $requestId',
     );
   } on FirebaseFunctionsException catch (e) {
+    if (loadingDialogOpen && mounted) {
+      _hideLoadingDialog();
+      loadingDialogOpen = false;
+    }
     if (mounted) showAnimatedFeedbackDialog(context: context, success: false, message: e.message ?? e.code);
   } catch (e) {
+    if (loadingDialogOpen && mounted) {
+      _hideLoadingDialog();
+      loadingDialogOpen = false;
+    }
     if (mounted) showAnimatedFeedbackDialog(context: context, success: false, message: e.toString());
   } finally {
+    if (loadingDialogOpen && mounted) _hideLoadingDialog();
     if (mounted) setState(() => _isSubmitting = false);
   }
 }
