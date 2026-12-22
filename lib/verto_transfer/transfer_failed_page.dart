@@ -91,6 +91,20 @@ class _TransferFailedPageState extends State<TransferFailedPage>
     }
   }
 
+  String _recipientFieldLabel(String field) {
+    switch (field) {
+      case 'Bank Name': return 'bank_name'.tr();
+      case 'Account Number': return 'account_number'.tr();
+      case 'Beneficiary Name': return 'beneficiary_name'.tr();
+      case 'Provider': return 'provider'.tr();
+      case 'Phone Number': return 'phone_number_label'.tr();
+      case 'Wallet ID': return 'wallet_id'.tr();
+      case 'Wallet Address': return 'wallet_address'.tr();
+      case 'Network': return 'network'.tr();
+      default: return field;
+    }
+  }
+
   Widget _row(String label, String value, {bool highlight = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -210,7 +224,7 @@ class _TransferFailedPageState extends State<TransferFailedPage>
                         const SizedBox(height: 10),
 
                         ...widget.recipient.entries.map(
-                          (e) => _row(e.key, e.value),
+                          (e) => _row(_recipientFieldLabel(e.key), e.value),
                         ),
 
                         const SizedBox(height: 20),
