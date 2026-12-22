@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 import 'package:flutter/services.dart';
@@ -37,6 +39,9 @@ class _BankTransferPageState extends State<BankTransferPage> {
   double fixedFee = 0.0;
 double percentageFee = 0.0;
 double currentBalance = 0.0;
+  bool _balanceLoaded = false;
+  String? _balanceError;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _walletSubscription;
 
 
 
@@ -88,12 +93,72 @@ void initState() {
   }
 
   _fetchKycStatus();
-  _fetchTransactionFees(); // <--- added here
+  _fetchTransactionFees();
+  _listenToWalletBalance();
 
   amountController.addListener(_updateSummary);
   phoneController.addListener(() => _detectCarrier(phoneController.text));
 }
 
+
+
+void _listenToWalletBalance() {
+  final uid = user?.uid;
+  if (uid == null) return;
+
+  _walletSubscription = FirebaseFirestore.instance
+      .collection('users')
+      .doc(uid)
+      .snapshots()
+      .listen((snapshot) {
+    if (!mounted) return;
+    if (!snapshot.exists) {
+      setState(() {
+        _balanceLoaded = true;
+        _balanceError = 'Wallet profile not found.';
+      });
+      return;
+    }
+
+    final rawBalance = snapshot.data()?['account_balance'];
+    final parsedBalance = rawBalance is num
+        ? rawBalance.toDouble()
+        : double.tryParse(rawBalance?.toString() ?? '');
+
+    if (parsedBalance == null || !parsedBalance.isFinite || parsedBalance < 0) {
+      setState(() {
+        _balanceLoaded = true;
+        _balanceError = 'Wallet balance is unavailable or invalid.';
+      });
+      return;
+    }
+
+    setState(() {
+      currentBalance = parsedBalance;
+      _balanceLoaded = true;
+      _balanceError = null;
+    });
+  }, onError: (Object error) {
+    if (!mounted) return;
+    setState(() {
+      _balanceLoaded = true;
+      _balanceError = 'Unable to load wallet balance. Please try again.';
+    });
+  });
+}
+
+@override
+void dispose() {
+  _walletSubscription?.cancel();
+  phoneController.dispose();
+  bankNumberController.dispose();
+  nameController.dispose();
+  expiryController.dispose();
+  cvvController.dispose();
+  amountController.dispose();
+  noteController.dispose();
+  super.dispose();
+}
 
 
 void _detectCarrier(String input) {
@@ -247,7 +312,19 @@ Column(
   children: [
     _buildInput(amountController, tr('amount_xaf'), keyboard: TextInputType.number),
 
-    if (!useMoMoNumber && total > currentBalance)
+    if (!_balanceLoaded)
+      const Padding(
+        padding: EdgeInsets.only(top: 4, left: 8),
+        child: Text('Loading wallet balance...',
+          style: TextStyle(color: Colors.white70, fontSize: 13)),
+      )
+    else if (_balanceError != null)
+      Padding(
+        padding: const EdgeInsets.only(top: 4, left: 8),
+        child: Text(_balanceError!,
+          style: const TextStyle(color: Colors.red, fontSize: 13)),
+      )
+    else if (amount > 0 && total > currentBalance)
       Padding(
         padding: const EdgeInsets.only(top: 4, left: 8),
         child: Text(
@@ -262,8 +339,8 @@ Column(
             _summarybank(amount, fee, total),
             const SizedBox(height: 20),
            ElevatedButton.icon(
-  onPressed: (!useMoMoNumber && total > currentBalance)
-      ? null // disable if insufficient fund
+  onPressed: (!_balanceLoaded || _balanceError != null || total > currentBalance)
+      ? null // wait for a valid wallet balance and prevent overspending
       : () {
           if (_validateFields()) {
             _sendPayment();
@@ -272,10 +349,10 @@ Column(
   icon: const Icon(Icons.send),
   label: Text(tr('send_to_bank')),
   style: ElevatedButton.styleFrom(
-    backgroundColor: (!useMoMoNumber && total > currentBalance)
-        ? Colors.grey // disabled state _buildInput(amountController,
+    backgroundColor: (!_balanceLoaded || _balanceError != null || total > currentBalance)
+        ? Colors.grey // disabled until the balance is available and sufficient
         : Colors.orange,
-    foregroundColor: (!useMoMoNumber && total > currentBalance)
+    foregroundColor: (!_balanceLoaded || _balanceError != null || total > currentBalance)
         ? Colors.white38
         : Colors.black,
     padding: const EdgeInsets.symmetric(horizontal: 94, vertical: 14),
