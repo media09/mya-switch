@@ -164,23 +164,11 @@ void _updateCarriersAndTitle() {
 }
 
 
-Future<String?> _askWalletPin() async {
-  final controller = TextEditingController();
-  final pin = await showDialog<String>(
+Future<String?> _askWalletPin() {
+  return showDialog<String>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: const Text('Confirm wallet payment'),
-      content: TextField(controller: controller, keyboardType: TextInputType.number,
-        obscureText: true, maxLength: 4,
-        decoration: const InputDecoration(labelText: '4-digit wallet PIN')),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Confirm')),
-      ],
-    ),
+    builder: (_) => const _WalletPinDialog(),
   );
-  controller.dispose();
-  return pin;
 }
 
 Future<void> _initiatePayment() async {
@@ -437,4 +425,46 @@ void _showResultDialog({required bool success, required String message}) {
 }
 
 }
+
+class _WalletPinDialog extends StatefulWidget {
+  const _WalletPinDialog();
+
+  @override
+  State<_WalletPinDialog> createState() => _WalletPinDialogState();
+}
+
+class _WalletPinDialogState extends State<_WalletPinDialog> {
+  final TextEditingController _pinController = TextEditingController();
+
+  @override
+  void dispose() {
+    _pinController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Confirm wallet payment'),
+      content: TextField(
+        controller: _pinController,
+        keyboardType: TextInputType.number,
+        obscureText: true,
+        maxLength: 4,
+        decoration: const InputDecoration(labelText: '4-digit wallet PIN'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _pinController.text),
+          child: const Text('Confirm'),
+        ),
+      ],
+    );
+  }
+}
+
 // only_supported_carriers
