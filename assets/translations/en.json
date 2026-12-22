@@ -1023,5 +1023,7 @@
   "exchange_rate_not_available": "Exchange rate not available",
   "resubmit_kyc": "Resubmit KYC",
   "complete_kyc": "Complete KYC",
-  "kyc_approved_notification": "You will be notified once approved."
+  "kyc_approved_notification": "You will be notified once approved.",
+  "amount_fee_wallet_debit": "Amount: {amount} XAF · Fee: {fee} · Wallet debit: {total} XAF",
+  "amount_fee_provider_payment": "Amount: {amount} XAF · Fee: {fee} · Provider payment: {total} XAF"
 }
