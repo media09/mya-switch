@@ -1,0 +1,24 @@
+name: Transaction dialog regression tests
+
+on:
+  push:
+    branches:
+      - test/transaction-loading-dialog-regression
+  pull_request:
+    paths:
+      - 'lib/widgets/animated_feedback_dialog.dart'
+      - 'lib/screens/airtime_purchase_page.dart'
+      - 'lib/screens/local_transfer_screen.dart'
+      - 'test/transaction_dialog_regression_test.dart'
+      - '.github/workflows/transaction-dialog-tests.yml'
+
+jobs:
+  flutter-widget-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter test test/transaction_dialog_regression_test.dart
