@@ -124,7 +124,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
           border: Border.all(color: Colors.orange),
         ),
         child: Text(
-          label,
+          label.tr(),
           style: TextStyle(
             color: isActive ? Colors.black : Colors.white,
             fontWeight: FontWeight.bold,
@@ -177,7 +177,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
                     style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                 ),
-                Text(status.toUpperCase(), style: TextStyle(color: statusColor, fontWeight: FontWeight.bold)),
+                Text(status.tr().toUpperCase(), style: TextStyle(color: statusColor, fontWeight: FontWeight.bold)),
               ],
             ),
             const SizedBox(height: 6),
