@@ -277,7 +277,7 @@ Future<void> _fetchRate() async {
 if (amount < 5000) {
   ScaffoldMessenger.of(context).showSnackBar(
     const SnackBar(
-      content: Text("Minimum amount is 5000 XAF"),
+      content: Text('minimum_amount_xaf'.tr()),
       backgroundColor: Colors.red,
     ),
   );
@@ -335,7 +335,7 @@ amount = (amount * 100).floor() / 100;
             children: [
               CircularProgressIndicator(color: Colors.orange),
               SizedBox(height: 16),
-              Text("Fetching rates and transfer fee...", style: TextStyle(color: Colors.white)),
+              Text('fetching_rates_fee'.tr(), style: TextStyle(color: Colors.white)),
             ],
           ),
         ),
@@ -351,7 +351,7 @@ amount = (amount * 100).floor() / 100;
               children: [
                 const Icon(Icons.info_outline, color: Colors.orange, size: 40),
                 const SizedBox(height: 12),
-                Text(_loadError!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
+                Text(_loadError!.tr(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
                 const SizedBox(height: 16),
                 ElevatedButton(onPressed: () {
                   setState(() {
