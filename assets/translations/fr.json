@@ -1023,5 +1023,7 @@
   "exchange_rate_not_available": "Taux de change indisponible",
   "resubmit_kyc": "Soumettre à nouveau le KYC",
   "complete_kyc": "Terminer la vérification KYC",
-  "kyc_approved_notification": "Vous serez averti dès que votre dossier sera approuvé."
+  "kyc_approved_notification": "Vous serez averti dès que votre dossier sera approuvé.",
+  "amount_fee_wallet_debit": "Montant : {amount} XAF · Frais : {fee} · Débit du portefeuille : {total} XAF",
+  "amount_fee_provider_payment": "Montant : {amount} XAF · Frais : {fee} · Paiement au prestataire : {total} XAF"
 }
