@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'review_and_submit_screen.dart';
 import 'dart:typed_data';
 
@@ -106,11 +107,39 @@ bool _timedOut = false;
 
 Future<void> _setupCamera() async {
   try {
+    // Request microphone access explicitly before creating an audio-enabled camera.
+    final microphoneStatus = await Permission.microphone.request();
+    if (!microphoneStatus.isGranted) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(tr('microphone_permission_required')),
+          content: Text(tr('microphone_permission_message')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(tr('cancel')),
+            ),
+            if (microphoneStatus.isPermanentlyDenied)
+              TextButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  openAppSettings();
+                },
+                child: Text(tr('open_settings')),
+              ),
+          ],
+        ),
+      );
+      return;
+    }
+
     final cameras = await availableCameras();
     final frontCamera = cameras.firstWhere(
       (cam) => cam.lensDirection == CameraLensDirection.front,
     );
-    _controller = CameraController(frontCamera, ResolutionPreset.medium, enableAudio: false);
+    _controller = CameraController(frontCamera, ResolutionPreset.medium, enableAudio: true);
     _initController = _controller!.initialize();
     await _initController;
     if (!mounted) return;
