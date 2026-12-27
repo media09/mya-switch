@@ -701,26 +701,11 @@ Future<void> _fetchTransactionFees() async {
 
 
 void _showDialogWarning({required String title, required String message}) {
-  showDialog(
+  showAnimatedFeedbackDialog(
     context: context,
-    builder: (_) => AlertDialog(
-      backgroundColor: Colors.black,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Text(
-        title,
-        style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold),
-      ),
-      content: Text(
-        message,
-        style: const TextStyle(color: Colors.white),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(tr('ok'), style: const TextStyle(color: Colors.orange)),
-        ),
-      ],
-    ),
+    success: false,
+    title: title,
+    message: message,
   );
 }
 
