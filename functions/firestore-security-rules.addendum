@@ -75,3 +75,12 @@ match /west_union/{transactionId} {
 // the other top-up/payment flows have been audited and migrated; the current
 // repository does not contain the deployed complete rules file, so this addendum
 // cannot safely replace or fully verify those overlapping permissions.
+
+// Bank-account records are accessed only through authenticated callable functions.
+// The callables scope every query to users/{uid}/bank_accounts and clients cannot
+// create, edit, approve, reject, or read these records directly. Admin SDK callables
+// bypass Firestore client rules. Merge this match into the deployed rules and verify
+// that no broader recursive wildcard grants client access (matching allows are ORed).
+match /users/{userId}/bank_accounts/{accountId} {
+  allow read, create, update, delete: if false;
+}
