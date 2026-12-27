@@ -690,7 +690,7 @@ class _AddBankAccountDialogState extends State<_AddBankAccountDialog> {
   String _bank = 'ACCESS BANK';
 
   String _normalizePhoneNumber(String input) {
-    var number = input.trim().replaceAll(RegExp(r'[^\\d+]'), '');
+    var number = input.trim().replaceAll(RegExp(r'[^\d+]'), '');
     if (number.startsWith('+237')) return number;
     if (number.startsWith('237')) return '+$number';
     if (number.startsWith('0')) return '+237${number.substring(1)}';
@@ -782,7 +782,41 @@ class _AddBankAccountDialogState extends State<_AddBankAccountDialog> {
                   labelStyle: TextStyle(color: scheme.onSurfaceVariant),
                 ),
                 validator: (value) =>
-                    RegExp(r'^\\+?237[0-9]{9}$')
+                    RegExp(r'^\+?237[0-9]{9})
+                            .hasMatch(_normalizePhoneNumber(value ?? ''))
+                        ? null
+                        : tr('phone_number_invalid'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(tr('cancel_btn')),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: scheme.primary,
+            foregroundColor: scheme.onPrimary,
+          ),
+          onPressed: () {
+            if (!(_formKey.currentState?.validate() ?? false)) return;
+            Navigator.of(context).pop({
+              'bankName': _bank,
+              'accountNumber': _numberController.text.trim(),
+              'accountHolderName': _holderController.text.trim(),
+              'phoneNumber': _normalizePhoneNumber(_phoneController.text.trim()),
+            });
+          },
+          child: Text(tr('save_bank_account')),
+        ),
+      ],
+    );
+  }
+}
+)
                             .hasMatch(_normalizePhoneNumber(value ?? ''))
                         ? null
                         : tr('phone_number_invalid'),
