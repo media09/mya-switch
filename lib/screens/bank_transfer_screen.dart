@@ -308,7 +308,7 @@ bool _validateFields() {
             final selected = _selectedBankAccountId == account['id'];
             final canSelect = status == 'approved';
             final rawNumber = String(account['accountNumber'] ?? '');
-            final masked = rawNumber.length > 4 ? '${'•' * (rawNumber.length - 4)}${rawNumber.substring(rawNumber.length - 4)}' : rawNumber;
+            final masked = rawNumber.length > 4 ? List.filled(rawNumber.length - 4, '•').join() + rawNumber.substring(rawNumber.length - 4) : rawNumber;
             return InkWell(
               onTap: canSelect ? () => setState(() => _selectedBankAccountId = account['id'] as String) : null,
               borderRadius: BorderRadius.circular(14),
