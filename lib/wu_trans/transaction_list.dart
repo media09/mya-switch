@@ -21,50 +21,73 @@ class _TransactionListState extends State<TransactionList> {
   @override
   void initState() {
     super.initState();
-    _searchController.addListener(() {
-      setState(() {
-        searchText = _searchController.text.trim().toLowerCase();
-      });
+    _searchController.addListener(_handleSearchChanged);
+  }
+
+  void _handleSearchChanged() {
+    if (!mounted) return;
+    setState(() {
+      searchText = _searchController.text.trim().toLowerCase();
     });
   }
-Stream<List<Map<String, dynamic>>> _fetchFilteredTransactions() async* {
-  final baseQuery = FirebaseFirestore.instance
-      .collection('west_union')
-      .where('user_id', isEqualTo: FirebaseAuth.instance.currentUser!.uid)
-      .where('type', isEqualTo: widget.type);
 
-  if (widget.filter != 'all') {
-    yield* baseQuery
-        .where('status', isEqualTo: widget.filter)
-        .orderBy('timestamp', descending: true)
-        .snapshots()
-        .map((snapshot) => snapshot.docs.map((doc) => doc.data()).toList());
-  } else {
-    yield* baseQuery
-        .orderBy('timestamp', descending: true)
-        .snapshots()
-        .map((snapshot) => snapshot.docs.map((doc) => doc.data()).toList());
+  Stream<List<Map<String, dynamic>>> _fetchFilteredTransactions() async* {
+    final baseQuery = FirebaseFirestore.instance
+        .collection('west_union')
+        .where('user_id', isEqualTo: FirebaseAuth.instance.currentUser!.uid)
+        .where('type', isEqualTo: widget.type);
+
+    if (widget.filter != 'all') {
+      yield* baseQuery
+          .where('status', isEqualTo: widget.filter)
+          .orderBy('timestamp', descending: true)
+          .snapshots()
+          .map((snapshot) => snapshot.docs.map((doc) => doc.data()).toList());
+    } else {
+      yield* baseQuery
+          .orderBy('timestamp', descending: true)
+          .snapshots()
+          .map((snapshot) => snapshot.docs.map((doc) => doc.data()).toList());
+    }
   }
-}
 
+  @override
+  void dispose() {
+    _searchController
+      ..removeListener(_handleSearchChanged)
+      ..dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Column(
       children: [
-        // 🔍 Search bar
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: TextField(
             controller: _searchController,
+            style: TextStyle(color: scheme.onSurface),
+            cursorColor: scheme.primary,
             decoration: InputDecoration(
               hintText: tr('search_mtcn'),
-              prefixIcon: const Icon(Icons.search),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+              prefixIcon: Icon(Icons.search, color: scheme.onSurfaceVariant),
               filled: true,
-              fillColor: Colors.grey.shade100,
+              fillColor: scheme.surfaceContainerLow,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: scheme.outline),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: scheme.outline),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: scheme.primary, width: 1.5),
+              ),
             ),
           ),
         ),
@@ -72,11 +95,31 @@ Stream<List<Map<String, dynamic>>> _fetchFilteredTransactions() async* {
           child: StreamBuilder<List<Map<String, dynamic>>>(
             stream: _fetchFilteredTransactions(),
             builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting)
+              if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
+              }
 
-              if (!snapshot.hasData || snapshot.data!.isEmpty)
-                return Center(child: Text('no_transactions_found'.tr()));
+              if (snapshot.hasError) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      'prepaid_history_load_failed'.tr(),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    ),
+                  ),
+                );
+              }
+
+              if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                return Center(
+                  child: Text(
+                    'no_transactions_found'.tr(),
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                );
+              }
 
               final filteredList = snapshot.data!.where((tx) {
                 final mtcn = (tx['transactionId'] ?? '').toString().toLowerCase();
@@ -84,14 +127,19 @@ Stream<List<Map<String, dynamic>>> _fetchFilteredTransactions() async* {
               }).toList();
 
               if (filteredList.isEmpty) {
-                return Center(child: Text('no_transactions_found'.tr()));
+                return Center(
+                  child: Text(
+                    'no_transactions_found'.tr(),
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                );
               }
 
               return ListView.builder(
+                padding: const EdgeInsets.only(bottom: 16),
                 itemCount: filteredList.length,
                 itemBuilder: (context, index) {
-                  final tx = filteredList[index];
-                  return TransactionCard(tx: tx);
+                  return TransactionCard(tx: filteredList[index]);
                 },
               );
             },
