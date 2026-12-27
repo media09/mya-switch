@@ -147,8 +147,9 @@ Stream<List<Map<String, dynamic>>> getMergedTransactionsStream() {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.orange,
+        backgroundColor: Theme.of(context).colorScheme.primary,
 title: Text('transaction_history'.tr()),
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
         actions: [
           StreamBuilder<List<Map<String, dynamic>>>(
             stream: getMergedTransactionsStream(),
@@ -203,7 +204,7 @@ tooltip: 'export_csv'.tr(),
                 if (filtered.isEmpty) {
                   return Center(
                     child: Text('no_transactions_found'.tr(),
-                      style: TextStyle(color: Colors.white70),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   );
                 }
@@ -222,18 +223,18 @@ tooltip: 'export_csv'.tr(),
       padding: const EdgeInsets.all(12),
       child: TextField(
         controller: _searchController,
-        style: const TextStyle(color: Colors.white),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
         decoration: InputDecoration(
           filled: true,
-          fillColor: Colors.grey[900],
-          prefixIcon: const Icon(Icons.search, color: Colors.white70),
+          fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
+          prefixIcon: Icon(Icons.search, color: Theme.of(context).colorScheme.onSurfaceVariant),
 hintText: 'search_hint'.tr(),
-          hintStyle: const TextStyle(color: Colors.white54),
+          hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           suffixIcon: _searchController.text.isEmpty
               ? null
               : IconButton(
-                  icon: const Icon(Icons.clear, color: Colors.white70),
+                  icon: Icon(Icons.clear, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   onPressed: () {
                     _searchController.clear();
                     setState(() {});
@@ -260,7 +261,7 @@ hintText: 'search_hint'.tr(),
         final status = tx['status'] ?? 'Unknown';
 
         return Card(
-          color: const Color(0xFF131313),
+          color: Theme.of(context).colorScheme.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           margin: const EdgeInsets.symmetric(vertical: 6),
           child: ListTile(
@@ -271,9 +272,9 @@ hintText: 'search_hint'.tr(),
 ),
 subtitle: Text(
   '${'from'.tr()}: $sender ($senderPhone)\n${'to'.tr()}: $receiver ($receiverPhone)\n${'status'.tr()}: $status\n$date',
-  style: const TextStyle(color: Colors.white70, fontSize: 13),
+  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
 ),
-            trailing: const Icon(Icons.chevron_right, color: Colors.white54),
+            trailing: Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
         );
       },
@@ -423,7 +424,7 @@ title: Text('transaction_details'.tr()),
                   Expanded(
                     child: Text(
                       entry.value.toString(),
-                      style: const TextStyle(color: Colors.white70),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ),
                 ],
