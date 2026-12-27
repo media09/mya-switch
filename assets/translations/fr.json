@@ -829,5 +829,6 @@
   "remove_bank_account_confirm": "Supprimer ce compte bancaire ? Cette action est irréversible.",
   "bank_account_removed": "Compte bancaire supprimé.",
   "bank_account_remove_failed": "Impossible de supprimer ce compte bancaire.",
-  "wallet_bank_transfer_note": "Les virements sont débités uniquement de votre portefeuille MYA Switch. Vos coordonnées bancaires sont protégées et doivent être approuvées avant utilisation."
+  "wallet_bank_transfer_note": "Les virements sont débités uniquement de votre portefeuille MYA Switch. Vos coordonnées bancaires sont protégées et doivent être approuvées avant utilisation.",
+  "wallet_balance": "Solde du portefeuille"
 }
