@@ -253,7 +253,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                                 fontWeight: FontWeight.bold)),
                                         TextSpan(
                                             text: data['phone'] ?? '-',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                                 color: Theme.of(context).colorScheme.onSurface)),
                                       ],
                                     ),
