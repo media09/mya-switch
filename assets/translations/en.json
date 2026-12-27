@@ -828,5 +828,6 @@
   "remove_bank_account_confirm": "Remove this bank account? This action cannot be undone.",
   "bank_account_removed": "Bank account removed.",
   "bank_account_remove_failed": "Unable to remove this bank account.",
-  "wallet_bank_transfer_note": "Transfers are paid only from your MYA Switch wallet. Your bank details are protected and must be approved before use."
+  "wallet_bank_transfer_note": "Transfers are paid only from your MYA Switch wallet. Your bank details are protected and must be approved before use.",
+  "wallet_balance": "Wallet balance"
 }
