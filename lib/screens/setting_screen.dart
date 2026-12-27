@@ -23,7 +23,7 @@ class _SettingPageState extends State<SettingPage> {
       builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(title: Text('language'.tr(), style: TextStyle(color: Theme.of(ctx).colorScheme.onSurface, fontWeight: FontWeight.bold))),
         ListTile(leading: const Text('🇬🇧'), title: const Text('English', style: TextStyle(color: Colors.white)),
-          trailing: current == 'en' ? const Icon(Icons.check, color: Theme.of(context).colorScheme.primary) : null, onTap: () => Navigator.pop(ctx, 'en')),
+          trailing: current == 'en' ? Icon(Icons.check, color: Theme.of(ctx).colorScheme.primary) : null, onTap: () => Navigator.pop(ctx, 'en')),
         ListTile(leading: const Text('🇫🇷'), title: const Text('Français', style: TextStyle(color: Colors.white)),
           trailing: current == 'fr' ? const Icon(Icons.check, color: Theme.of(context).colorScheme.primary) : null, onTap: () => Navigator.pop(ctx, 'fr')),
       ])),
@@ -144,7 +144,7 @@ class _SettingPageState extends State<SettingPage> {
         _tile(Icons.delete_outline, 'delete_account'.tr(), 'delete_account_description'.tr(),
           color: Colors.redAccent, onTap: _showDeleteAccountInfo),
         const SizedBox(height: 12),
-        Text('settings_security_note'.tr(), style: const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+        Text('settings_security_note'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
       ]),
     );
   }
@@ -157,7 +157,7 @@ class _SettingPageState extends State<SettingPage> {
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     child: ListTile(onTap: onTap, leading: Icon(icon, color: color ?? Colors.orange),
       title: Text(title, style: TextStyle(color: color ?? Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
-      subtitle: Text(subtitle, style: const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      subtitle: Text(subtitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       trailing: trailing ?? Icon(onTap == null ? Icons.info_outline : Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant)),
   );
 }
