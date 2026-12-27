@@ -7,9 +7,9 @@ import 'package:uuid/uuid.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'waitingPage_screen.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:mya_switch/theme.dart';
+import 'bank_transfer_history_page.dart';
 
 class BankTransferPage extends StatefulWidget {
   const BankTransferPage({super.key});
@@ -412,6 +412,28 @@ bool _validateFields() {
             child: Text(_balanceError!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12))),
           const SizedBox(height: 18),
           _bankAccountSection(),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const BankTransferHistoryPage(),
+                ),
+              ),
+              icon: const Icon(Icons.history_rounded),
+              label: Text(tr('bank_transfer_history_button')),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.primary,
+                side: BorderSide(color: Theme.of(context).colorScheme.primary),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ),
           const SizedBox(height: 18),
           _sectionTitle(tr('amount_xaf')),
           _buildInput(amountController, tr('amount_xaf'), keyboard: TextInputType.number,
@@ -560,8 +582,14 @@ Future<void> _sendPayment() async {
     await showAnimatedFeedbackDialog(context: context, success: true,
       message: tr('transfer_success'),
       onAction: () {
-        if (mounted) Navigator.pushReplacement(context,
-          MaterialPageRoute(builder: (_) => const WaitingPage()));
+        if (mounted) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const BankTransferHistoryPage(),
+            ),
+          );
+        }
       });
   } on FirebaseFunctionsException catch (e) {
     if (mounted) Navigator.of(context, rootNavigator: true).pop();
