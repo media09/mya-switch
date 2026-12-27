@@ -21,8 +21,12 @@ import 'package:mya_switch/verto_transfer/SendMoneyHomePage.dart';
 
 class _WalletTopUpDialog extends StatefulWidget {
   final double feePercentage;
+  final bool Function(String phone) isMtnNumber;
 
-  const _WalletTopUpDialog({required this.feePercentage});
+  const _WalletTopUpDialog({
+    required this.feePercentage,
+    required this.isMtnNumber,
+  });
 
   @override
   State<_WalletTopUpDialog> createState() => _WalletTopUpDialogState();
@@ -70,6 +74,15 @@ class _WalletTopUpDialogState extends State<_WalletTopUpDialog> {
         context: context,
         success: false,
         message: "enter_valid_amount".tr(),
+      );
+      return;
+    }
+
+    if (!widget.isMtnNumber(phone)) {
+      showAnimatedFeedbackDialog(
+        context: context,
+        success: false,
+        message: "only_mtn_supported".tr(),
       );
       return;
     }
@@ -363,7 +376,13 @@ void _detectCarrier(String number) {
     final topUpDetails = await showDialog<Map<String, dynamic>>(
       context: context,
       barrierDismissible: true,
-      builder: (_) => _WalletTopUpDialog(feePercentage: feePercentage),
+      builder: (_) => _WalletTopUpDialog(
+        feePercentage: feePercentage,
+        isMtnNumber: (phone) {
+          _detectCarrier(phone);
+          return carrier == 'MTN';
+        },
+      ),
     );
 
     // The dialog owns and disposes its controllers with its widget lifecycle.
