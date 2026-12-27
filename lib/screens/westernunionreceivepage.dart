@@ -326,7 +326,7 @@ class _WesternUnionReceivePageState extends State<WesternUnionReceivePage> {
               onPressed: _isSubmitting ? null : _submit,
               icon: const Icon(Icons.download),
               label: _isSubmitting
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary),
