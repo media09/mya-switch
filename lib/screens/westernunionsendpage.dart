@@ -79,9 +79,9 @@ Future<void> _fetchWesternUnionFee() async {
       showDialog(
         context: context,
         builder: (_) => AlertDialog(
-          backgroundColor: Colors.black,
+          backgroundColor: Theme.of(context).colorScheme.surface,
           title: Text(tr('kyc_required_title'), style: const TextStyle(color: Colors.orange)),
-          content: Text(tr('kyc_required_message'), style: const TextStyle(color: Colors.white)),
+          content: Text(tr('kyc_required_message'), style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
@@ -220,13 +220,13 @@ void _showLoading([String message = 'transaction_processing']) {
     context: context,
     barrierDismissible: false,
     builder: (_) => AlertDialog(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const CircularProgressIndicator(color: Colors.orange),
           const SizedBox(height: 16),
-          Text(tr(message), style: const TextStyle(color: Colors.white)),
+          Text(tr(message), style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
         ],
       ),
     ),
@@ -238,9 +238,9 @@ void _showLoading([String message = 'transaction_processing']) {
     showDialog(
       context: context, amountController 
       builder: (_) => AlertDialog(
-        backgroundColor: Colors.black,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: const Icon(Icons.check_circle, color: Colors.green, size: 64),
-        content: Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
+        content: Text(message, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -254,11 +254,11 @@ void _showLoading([String message = 'transaction_processing']) {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        title: Text(tr('western_union_send_title'), style: const TextStyle(color: Colors.black)),
-        backgroundColor: Colors.orange,
-        iconTheme: const IconThemeData(color: Colors.black),
+        title: Text(tr('western_union_send_title'), style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        iconTheme: IconThemeData(color: Theme.of(context).colorScheme.onPrimary),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -283,7 +283,7 @@ void _showLoading([String message = 'transaction_processing']) {
             }
             return Text(
               '${tr('available_balance')}: ${liveBalance.toStringAsFixed(0)} XAF',
-              style: const TextStyle(color: Colors.white, fontSize: 16),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 16),
             );
           },
         ),
@@ -341,12 +341,12 @@ Padding(
   child: TextFormField(
     controller: emailController,
     keyboardType: TextInputType.emailAddress,
-    style: const TextStyle(color: Colors.white),
+    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
     decoration: InputDecoration(
       labelText: tr('recipient_email'),
-      labelStyle: const TextStyle(color: Colors.white60),
+      labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
       filled: true,
-      fillColor: Colors.grey[900],
+      fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
     ),
     validator: (val) {
@@ -370,11 +370,11 @@ if (amountController.text.isNotEmpty && double.tryParse(amountController.text) !
       children: [
         Text(
           '${tr('amount_wu')}: ${double.parse(amountController.text).toStringAsFixed(0)} XAF',
-          style: const TextStyle(color: Colors.white, fontSize: 14),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
         ),
         Text(
           '${tr('fee')}: ${(double.parse(amountController.text) * (westernUnionPercentFee / 100)).toStringAsFixed(0)} XAF',
-          style: const TextStyle(color: Colors.white, fontSize: 14),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
         ),
         Text(
           '${tr('total')}: ${(double.parse(amountController.text) * (1 + (westernUnionPercentFee / 100))).toStringAsFixed(0)} XAF',
@@ -391,7 +391,7 @@ SizedBox(
     onPressed: _isSubmitting || (!useMoMo && !isFundSufficient) ? null : _submit,
     style: ElevatedButton.styleFrom(
       backgroundColor: (!useMoMo && !isFundSufficient) ? Colors.grey : Colors.orange,
-      foregroundColor: (!useMoMo && !isFundSufficient) ? Colors.white38 : Colors.black,
+      foregroundColor: (!useMoMo && !isFundSufficient) ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onPrimary,
       padding: const EdgeInsets.symmetric(vertical: 16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       elevation: 4,
@@ -400,7 +400,7 @@ SizedBox(
         ? const SizedBox(
             width: 20,
             height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+            child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary),
           )
         : Text(
             tr('send_money'),
@@ -427,7 +427,7 @@ Widget _buildRadioSwitch() {
     children: [
       Text(
         tr('fund_source'),
-        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold),
       ),
       const SizedBox(height: 10),
       Container(
@@ -473,7 +473,7 @@ Widget _buildSwitchOption({
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? Colors.black : Colors.white70,
+            color: selected ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -494,12 +494,12 @@ Widget _buildTextField(
     child: TextFormField(
       controller: controller,
       keyboardType: keyboard,
-      style: const TextStyle(color: Colors.white),
+      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(color: Colors.white60),
+        labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
         filled: true,
-        fillColor: Colors.grey[900],
+        fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
       ),
       validator: validator ?? (val) => val == null || val.isEmpty ? tr('field_required') : null,
@@ -514,13 +514,13 @@ Widget _buildTextField(
       child: DropdownButtonFormField<String>(
         value: selected,
         onChanged: onChanged,
-        dropdownColor: Colors.black,
-        items: items.map((e) => DropdownMenuItem(value: e, child: Text(e, style: const TextStyle(color: Colors.white)))).toList(),
+        dropdownColor: Theme.of(context).colorScheme.surface,
+        items: items.map((e) => DropdownMenuItem(value: e, child: Text(e, style: TextStyle(color: Theme.of(context).colorScheme.onSurface)))).toList(),
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: const TextStyle(color: Colors.white60),
+          labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
           filled: true,
-          fillColor: Colors.grey[900],
+          fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
         ),
       ),
