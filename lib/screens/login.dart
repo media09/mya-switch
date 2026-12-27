@@ -380,10 +380,17 @@ hintText: 'phone'.tr(),
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   ChoiceChip(
-                    label: Text('phone'.tr()),
+                    label: Text(
+                      'phone'.tr(),
+                      style: TextStyle(
+                        color: _loginMode == LoginMode.phone
+                            ? Theme.of(context).colorScheme.onPrimary
+                            : Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
                     selected: _loginMode == LoginMode.phone,
                     selectedColor: Theme.of(context).colorScheme.primary,
-                    backgroundColor: Colors.white,
+                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
                     onSelected: (selected) {
                       if (selected) {
                         setState(() {
@@ -398,10 +405,17 @@ hintText: 'phone'.tr(),
                   ),
                   const SizedBox(width: 12),
                   ChoiceChip(
-                    label: Text('email'.tr()),
+                    label: Text(
+                      'email'.tr(),
+                      style: TextStyle(
+                        color: _loginMode == LoginMode.email
+                            ? Theme.of(context).colorScheme.onPrimary
+                            : Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
                     selected: _loginMode == LoginMode.email,
                     selectedColor: Theme.of(context).colorScheme.primary,
-                    backgroundColor: Colors.white,
+                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
                     onSelected: (selected) {
                       if (selected) {
                         setState(() {

@@ -383,46 +383,77 @@ class QuickActionsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-       _QuickAction(
-  icon: Icons.compare_arrows,
-  label: 'send_money'.tr(),
-  isPrimary: true,
-  onTap: () {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const SendMoneyHomePage()),
-    );
-  },
-),
-        _QuickAction(
-          icon: Icons.phone_android,
-          label: 'airtime_and_data'.tr(),
-          onTap: onRecharge,
-        ),
-        _QuickAction(
-          icon: Icons.credit_card,
-          label: 'prepaid_card_recharge'.tr(),
-          onTap: () {
-            Navigator.push(
-               context,
-               MaterialPageRoute(builder: (context) => const MtnToPrepaidCardPage()),
-            );
-          },
-        ),
-        _QuickAction(
-          icon: Icons.history,
-          label: 'transaction_history'.tr(),
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const TransactionHistoryPage()),
-            );
-          },
-        ),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Three columns on phones, four on tablets. Each tile receives a
+        // strict width derived from the actual available viewport width.
+        final columns = constraints.maxWidth < 340
+            ? 2
+            : constraints.maxWidth < 720
+                ? 3
+                : 4;
+        const spacing = 8.0;
+        final itemWidth =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+
+        final actions = <Widget>[
+          _QuickAction(
+            icon: Icons.compare_arrows,
+            label: 'send_money'.tr(),
+            isPrimary: true,
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const SendMoneyHomePage(),
+                ),
+              );
+            },
+          ),
+          _QuickAction(
+            icon: Icons.phone_android,
+            label: 'airtime_and_data'.tr(),
+            onTap: onRecharge,
+          ),
+          _QuickAction(
+            icon: Icons.credit_card,
+            label: 'prepaid_card_recharge'.tr(),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const MtnToPrepaidCardPage(),
+                ),
+              );
+            },
+          ),
+          _QuickAction(
+            icon: Icons.history,
+            label: 'transaction_history'.tr(),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const TransactionHistoryPage(),
+                ),
+              );
+            },
+          ),
+        ];
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: 14,
+          children: actions
+              .map(
+                (action) => SizedBox(
+                  width: itemWidth,
+                  child: action,
+                ),
+              )
+              .toList(growable: false),
+        );
+      },
     );
   }
 }
@@ -441,70 +472,89 @@ class _QuickAction extends StatelessWidget {
     this.isPrimary = false,
   });
 
-@override
-Widget build(BuildContext context) {
-  return Column(
-    children: [
-      GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: isPrimary ? 70 : 60,
-          height: isPrimary ? 70 : 60,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-
-            // 🔥 PRIMARY BUTTON STYLE
-            gradient: isPrimary
-                ? const LinearGradient(
-                    colors: [AppColors.orange, AppColors.orangeDark],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : null,
-
-            color: isPrimary ? null : Theme.of(context).cardColor,
-
-            border: Border.all(
-              color: isPrimary
-                  ? Colors.transparent
-                  : Theme.of(context).dividerColor,
-            ),
-
-            // 🔥 GLOW EFFECT
-            boxShadow: isPrimary
-                ? [
-                    BoxShadow(
-                      color: AppColors.orange.withOpacity(0.6),
-                      blurRadius: 18,
-                      spreadRadius: 2,
-                    )
-                  ]
-                : [],
-          ),
-          child: Center(
-            child: Icon(
-              icon,
-              color: isPrimary ? Colors.black : AppColors.orange,
-              size: isPrimary ? 28 : 24,
-            ),
-          ),
-        ),
-      ),
-
-      const SizedBox(height: 8),
-
-      Text(
-        label,
-        style: TextStyle(
-          color: isPrimary ? AppColors.orange : Theme.of(context).colorScheme.onSurface,
-          fontSize: 12.5,
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.maxWidth;
+        final iconBoxSize = (availableWidth * 0.62).clamp(44.0, 70.0).toDouble();
+        final iconSize = (iconBoxSize * 0.40).clamp(20.0, 28.0).toDouble();
+        final labelStyle = TextStyle(
+          color: isPrimary
+              ? AppColors.orange
+              : Theme.of(context).colorScheme.onSurface,
+          fontSize: 11.5,
+          height: 1.12,
           fontWeight: FontWeight.w700,
-        ),
-      ),
-    ],
-  );
-}
+        );
+
+        // Put every word on its own line so translated labels never force
+        // the tile wider than its allocated column.
+        final stackedLabel = label
+            .trim()
+            .split(RegExp(r'\s+'))
+            .where((word) => word.isNotEmpty)
+            .join('\n');
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: GestureDetector(
+                onTap: onTap,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: iconBoxSize,
+                  height: iconBoxSize,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    gradient: isPrimary
+                        ? const LinearGradient(
+                            colors: [AppColors.orange, AppColors.orangeDark],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          )
+                        : null,
+                    color: isPrimary ? null : Theme.of(context).cardColor,
+                    border: Border.all(
+                      color: isPrimary
+                          ? Colors.transparent
+                          : Theme.of(context).dividerColor,
+                    ),
+                    boxShadow: isPrimary
+                        ? [
+                            BoxShadow(
+                              color: AppColors.orange.withOpacity(0.35),
+                              blurRadius: 12,
+                              spreadRadius: 1,
+                            ),
+                          ]
+                        : const [],
+                  ),
+                  child: Center(
+                    child: Icon(
+                      icon,
+                      color: isPrimary ? Colors.black : AppColors.orange,
+                      size: iconSize,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              stackedLabel,
+              textAlign: TextAlign.center,
+              softWrap: true,
+              overflow: TextOverflow.clip,
+              style: labelStyle,
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 
