@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:my_switch/theme.dart';
+import 'package:mya_switch/theme.dart';
 
 class TransactionCard extends StatelessWidget {
   final Map<String, dynamic> tx;
