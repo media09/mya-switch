@@ -264,12 +264,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                         TextSpan(
                                             text: "Card Type: ",
                                             style: TextStyle(
-                                                color: Colors.white70,
+                                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                                                 fontWeight: FontWeight.bold)),
                                         TextSpan(
                                             text: data['card'] ?? '-',
-                                            style: const TextStyle(
-                                                color: Colors.white)),
+                                            style: TextStyle(
+                                                color: Theme.of(context).colorScheme.onSurface)),
                                       ],
                                     ),
                                   ),
