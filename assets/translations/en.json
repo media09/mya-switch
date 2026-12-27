@@ -370,7 +370,7 @@
   "please_enter_full_name": "Please enter your full name",
   "email_verified": "Email (verified)",
   "failed_to_create_user": "Failed to create user.",
-  "signup_successful_verify_email": "Signup successful! Please verify your email before logging in.",
+  "signup_successful_verify_email": "Signup completed, but your account is not active yet. We have sent a verification link to your email address. Open your email and click the link to verify your email before logging in.",
   "email_already_in_use": "Email already in use.",
   "password_too_weak": "Password is too weak.",
   "signup_failed_error": "Signup failed: {0}",
