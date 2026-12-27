@@ -54,7 +54,14 @@ class _BankTransferHistoryPageState extends State<BankTransferHistoryPage> {
     final scheme = Theme.of(context).colorScheme;
     if (user == null) {
       return Scaffold(
-        appBar: AppBar(title: Text('bank_transfer_history_title'.tr())),
+        appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'back'.tr(),
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        title: Text('bank_transfer_history_title'.tr()),
+      ),
         body: Center(child: Text('login_required'.tr())),
       );
     }
