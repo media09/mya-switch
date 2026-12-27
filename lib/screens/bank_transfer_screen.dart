@@ -9,6 +9,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'waitingPage_screen.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:mya_switch/theme.dart';
 
 class BankTransferPage extends StatefulWidget {
   const BankTransferPage({super.key});
@@ -221,16 +222,16 @@ bool _validateFields() {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, refresh) => AlertDialog(
-          backgroundColor: const Color(0xFF171717),
+          backgroundColor: Theme.of(context).colorScheme.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-          title: Text(tr('add_bank_account'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          title: Text(tr('add_bank_account'), style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold)),
           content: Form(
             key: formKey,
             child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
               DropdownButtonFormField<String>(
-                value: bank, dropdownColor: const Color(0xFF242424),
-                decoration: InputDecoration(labelText: tr('bank_name'), labelStyle: const TextStyle(color: Colors.white70)),
-                style: const TextStyle(color: Colors.white),
+                value: bank, dropdownColor: Theme.of(context).colorScheme.surface,
+                decoration: InputDecoration(labelText: tr('bank_name'), labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                 items: ['ACCESS BANK', 'UBA BANK'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
                 onChanged: (v) => refresh(() => bank = v ?? bank),
               ),
@@ -238,14 +239,14 @@ bool _validateFields() {
               TextFormField(
                 controller: number, keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(30)],
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                 decoration: InputDecoration(labelText: tr('bank_number'), labelStyle: const TextStyle(color: Colors.white70)),
                 validator: (v) => v == null || !RegExp(r'^[0-9]{6,30}$').hasMatch(v.trim()) ? tr('bank_number_invalid') : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: holder, textCapitalization: TextCapitalization.words,
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                 decoration: InputDecoration(labelText: tr('bankholder_name'), labelStyle: const TextStyle(color: Colors.white70)),
                 validator: (v) => v == null || v.trim().isEmpty ? tr('bankholder_name_required') : null,
               ),
@@ -260,7 +261,7 @@ bool _validateFields() {
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('cancel_btn'))),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.black),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.black),
               onPressed: () {
                 if (formKey.currentState?.validate() ?? false) {
                   Navigator.pop(dialogContext, {
@@ -297,9 +298,9 @@ bool _validateFields() {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF171717),
-        title: Text(tr('remove_bank_account'), style: const TextStyle(color: Colors.white)),
-        content: Text(tr('remove_bank_account_confirm'), style: const TextStyle(color: Colors.white70)),
+        backgroundColor: Theme.of(ctx).colorScheme.surface,
+        title: Text(tr('remove_bank_account'), style: TextStyle(color: Theme.of(ctx).colorScheme.onSurface)),
+        content: Text(tr('remove_bank_account_confirm'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('cancel_btn'))),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('remove'), style: const TextStyle(color: Colors.redAccent))),
@@ -334,32 +335,32 @@ bool _validateFields() {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF242424), Color(0xFF151515)]),
-        borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.white10)),
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(20), border: Border.all(color: Theme.of(context).dividerColor)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Icons.account_balance_rounded, color: Colors.orange, size: 25),
+          Icon(Icons.account_balance_rounded, color: Theme.of(context).colorScheme.primary, size: 25),
           const SizedBox(width: 10),
-          Expanded(child: Text(tr('your_bank_accounts'), style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold))),
-          Text('${_bankAccounts.length}/5', style: const TextStyle(color: Colors.white54, fontWeight: FontWeight.bold)),
+          Expanded(child: Text(tr('your_bank_accounts'), style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 17, fontWeight: FontWeight.bold))),
+          Text('${_bankAccounts.length}/5', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.bold)),
           IconButton(
             tooltip: tr('refresh'),
             onPressed: _loadingAccounts ? null : _loadBankAccounts,
-            icon: const Icon(Icons.refresh_rounded, color: Colors.orange, size: 20),
+            icon: Icon(Icons.refresh_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
           ),
         ]),
         const SizedBox(height: 6),
-        Text(tr('bank_accounts_description'), style: const TextStyle(color: Colors.white60, fontSize: 12, height: 1.4)),
+        Text(tr('bank_accounts_description'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.4)),
         const SizedBox(height: 14),
         if (_loadingAccounts)
           const Center(child: Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator(color: Colors.orange)))
         else if (_bankAccounts.isEmpty)
           Container(width: double.infinity, padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(color: Colors.white.withOpacity(.035), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerLow, borderRadius: BorderRadius.circular(14)),
             child: Column(children: [
-              const Icon(Icons.account_balance_outlined, color: Colors.white38, size: 34),
+              Icon(Icons.account_balance_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 34),
               const SizedBox(height: 8),
-              Text(tr('no_bank_accounts'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+              Text(tr('no_bank_accounts'), textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ]))
         else
           ..._bankAccounts.map((account) {
@@ -374,17 +375,17 @@ bool _validateFields() {
               child: Container(
                 margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.all(13),
                 decoration: BoxDecoration(
-                  color: selected ? Colors.orange.withOpacity(.10) : Colors.white.withOpacity(.035),
+                  color: selected ? Theme.of(context).colorScheme.primary.withOpacity(.10) : Theme.of(context).colorScheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: selected ? Colors.orange : Colors.white12, width: selected ? 1.4 : 1)),
+                  border: Border.all(color: selected ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor, width: selected ? 1.4 : 1)),
                 child: Row(children: [
-                  Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? Colors.orange : Colors.white38),
+                  Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant),
                   const SizedBox(width: 10),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text((account['bankName'] ?? '').toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    Text((account['bankName'] ?? '').toString(), style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 3),
-                    Text(masked, style: const TextStyle(color: Colors.white70, letterSpacing: 1.2)),
-                    Text((account['accountHolderName'] ?? '').toString(), style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                    Text(masked, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, letterSpacing: 1.2)),
+                    Text((account['accountHolderName'] ?? '').toString(), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
                     if (status == 'rejected' && (account['rejectionReason'] ?? '').toString().isNotEmpty)
                       Text((account['rejectionReason'] ?? '').toString(), style: const TextStyle(color: Colors.redAccent, fontSize: 11)),
                   ])),
@@ -394,7 +395,7 @@ bool _validateFields() {
                     if (!canSelect) IconButton(
                       visualDensity: VisualDensity.compact, tooltip: tr('remove'),
                       onPressed: () => _removeBankAccount(account),
-                      icon: const Icon(Icons.delete_outline, color: Colors.white54, size: 19)),
+                      icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 19)),
                   ]),
                 ]),
               ),
@@ -402,14 +403,14 @@ bool _validateFields() {
           }),
         if (approved == 0 && !_loadingAccounts) ...[
           const SizedBox(height: 10),
-          Text(tr('bank_account_approval_required'), style: const TextStyle(color: Colors.amberAccent, fontSize: 12, height: 1.4)),
+          Text(tr('bank_account_approval_required'), style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12, height: 1.4)),
         ],
         const SizedBox(height: 14),
         SizedBox(width: double.infinity, child: OutlinedButton.icon(
           onPressed: _savingAccount || _bankAccounts.length >= 5 ? null : _addBankAccount,
           icon: const Icon(Icons.add_card_rounded),
           label: Text(_savingAccount ? tr('saving') : tr('add_bank_account')),
-          style: OutlinedButton.styleFrom(foregroundColor: Colors.orange, side: const BorderSide(color: Colors.orange), padding: const EdgeInsets.symmetric(vertical: 13)),
+          style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.primary, side: BorderSide(color: Theme.of(context).colorScheme.primary), padding: const EdgeInsets.symmetric(vertical: 13)),
         )),
       ]),
     );
@@ -420,36 +421,36 @@ bool _validateFields() {
     final hasApprovedAccount = _selectedBankAccount != null && _selectedBankAccount!['status'] == 'approved';
     final insufficient = !_balanceLoaded || _balanceError != null || total > currentBalance;
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.orange,
-        title: Text('mtn_to_bank_title'.tr(), style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
-        iconTheme: const IconThemeData(color: Colors.black), elevation: 0),
+        title: Text('mtn_to_bank_title'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.bold)),
+        iconTheme: IconThemeData(color: Theme.of(context).colorScheme.onPrimary), elevation: 0),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
             padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(color: const Color(0xFF1D1D1D), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.orange.withOpacity(.25))),
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.orange.withOpacity(.25))),
             child: Row(children: [
-              const Icon(Icons.shield_rounded, color: Colors.orange, size: 25),
+              Icon(Icons.shield_rounded, color: Theme.of(context).colorScheme.primary, size: 25),
               const SizedBox(width: 12),
-              Expanded(child: Text(tr('wallet_bank_transfer_note'), style: const TextStyle(color: Colors.white70, height: 1.4, fontSize: 12))),
+              Expanded(child: Text(tr('wallet_bank_transfer_note'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.4, fontSize: 12))),
             ])),
 
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
             decoration: BoxDecoration(color: const Color(0xFF1D1D1D), borderRadius: BorderRadius.circular(14)),
             child: Row(children: [
-              const Icon(Icons.account_balance_wallet, color: Colors.orange),
+              Icon(Icons.account_balance_wallet, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 10),
-              Expanded(child: Text(tr('wallet_balance'), style: const TextStyle(color: Colors.white70))),
-              Text('${currentBalance.toStringAsFixed(0)} XAF', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
+              Expanded(child: Text(tr('wallet_balance'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
+              Text('${currentBalance.toStringAsFixed(0)} XAF', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
             ]),
           ),
           if (_balanceError != null) Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(_balanceError!, style: const TextStyle(color: Colors.redAccent, fontSize: 12))),
+            child: Text(_balanceError!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12))),
           const SizedBox(height: 18),
           _bankAccountSection(),
           const SizedBox(height: 18),
@@ -457,7 +458,7 @@ bool _validateFields() {
           _buildInput(amountController, tr('amount_xaf'), keyboard: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(9)]),
           if (_balanceLoaded && _balanceError == null && total > currentBalance) Padding(padding: const EdgeInsets.only(top: 4, left: 8),
-            child: Text(tr('insufficient_funds'), style: const TextStyle(color: Colors.redAccent, fontSize: 13))),
+            child: Text(tr('insufficient_funds'), style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 13))),
           _buildInput(noteController, tr('note_optional')),
           const SizedBox(height: 20),
           _summarybank(amount, fee, total),
@@ -468,8 +469,8 @@ bool _validateFields() {
             },
             icon: const Icon(Icons.lock_rounded), label: Text(tr('send_to_bank')),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange, disabledBackgroundColor: Colors.grey.shade800,
-              foregroundColor: Colors.black, disabledForegroundColor: Colors.white38,
+              backgroundColor: Theme.of(context).colorScheme.primary, disabledBackgroundColor: Theme.of(context).disabledColor,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary, disabledForegroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
           )),
@@ -497,9 +498,9 @@ bool _validateFields() {
         style: const TextStyle(color: Colors.white),
         decoration: InputDecoration(
           filled: true,
-          fillColor: Colors.grey[900],
+          fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
           hintText: hint,
-          hintStyle: const TextStyle(color: Colors.white54),
+          hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
           suffixIcon: suffixIcon,
         ),
@@ -527,9 +528,9 @@ Widget _summarybank(double amount, double fee, double total) {
   return Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: Colors.grey[850],
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: Colors.white12),
+      border: Border.all(color: Theme.of(context).dividerColor),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -537,7 +538,7 @@ Widget _summarybank(double amount, double fee, double total) {
         _summaryRow(tr('summary_amount'), amount),
         _summaryRow(tr('fixed_fee'), fixedFee),
         _summaryRow("${tr('percentage_fee')} (${percentageFee.toStringAsFixed(0)}%)", percentPart),
-        const Divider(color: Colors.white24),
+        Divider(color: Theme.of(context).dividerColor),
         _summaryRow(tr('summary_fee'), fee),
         _summaryRow(tr('summary_total'), total),
       ],
@@ -552,8 +553,8 @@ Widget _summarybank(double amount, double fee, double total) {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Colors.white70)),
-          Text("${value.toStringAsFixed(0)} XAF", style: const TextStyle(color: Colors.orange)),
+          Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          Text("${value.toStringAsFixed(0)} XAF", style: TextStyle(color: Theme.of(context).colorScheme.primary)),
         ],
       ),
     );
@@ -627,7 +628,7 @@ void _showLoadingDialog() {
     context: context,
     barrierDismissible: false,
     builder: (_) => AlertDialog(
-      backgroundColor: Colors.black87,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
