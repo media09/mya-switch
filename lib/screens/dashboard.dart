@@ -477,8 +477,8 @@ class _QuickAction extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableWidth = constraints.maxWidth;
-        final iconBoxSize = (availableWidth * 0.62).clamp(44.0, 70.0);
-        final iconSize = (iconBoxSize * 0.40).clamp(20.0, 28.0);
+        final iconBoxSize = (availableWidth * 0.62).clamp(44.0, 70.0).toDouble();
+        final iconSize = (iconBoxSize * 0.40).clamp(20.0, 28.0).toDouble();
         final labelStyle = TextStyle(
           color: isPrimary
               ? AppColors.orange
@@ -492,9 +492,9 @@ class _QuickAction extends StatelessWidget {
         // the tile wider than its allocated column.
         final stackedLabel = label
             .trim()
-            .split(RegExp(r'\\s+'))
+            .split(RegExp(r'\s+'))
             .where((word) => word.isNotEmpty)
-            .join('\\n');
+            .join('\n');
 
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -547,7 +547,7 @@ class _QuickAction extends StatelessWidget {
               stackedLabel,
               textAlign: TextAlign.center,
               softWrap: true,
-              overflow: TextOverflow.visible,
+              overflow: TextOverflow.clip,
               style: labelStyle,
             ),
           ],
