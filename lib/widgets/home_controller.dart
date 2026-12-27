@@ -28,7 +28,7 @@ class _HomeControllerState extends State<HomeController>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _currentIndex = widget.initialIndex.clamp(0, 4);
+    _currentIndex = widget.initialIndex.clamp(0, 4).toInt();
     _initPrefs();
   }
 
