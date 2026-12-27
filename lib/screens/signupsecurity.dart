@@ -87,7 +87,23 @@ class _SignupSecurityScreenState extends State<SignupSecurityScreen> {
 
       await FirebaseAuth.instance.signOut();
       if (!mounted) return;
-      _showMessage('signup_successful_verify_email');
+
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('verify_email').tr(),
+          content: Text('signup_successful_verify_email').tr(),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text('ok').tr(),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted) return;
       Navigator.popUntil(context, (route) => route.isFirst);
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
