@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:mya_switch/theme.dart';
 import 'login.dart';
 import 'mtn_to_prepaid.dart';
 import 'westernunionsendpage.dart';
@@ -186,7 +187,7 @@ void _detectCarrier(String number) {
           }
 
           return Dialog(
-            backgroundColor: Colors.black,
+            backgroundColor: Theme.of(context).colorScheme.surface,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
             child: SingleChildScrollView(
               padding: EdgeInsets.only(
@@ -219,10 +220,10 @@ void _detectCarrier(String number) {
                     TextField(
                       controller: numberController,
                       keyboardType: TextInputType.phone,
-                      style: const TextStyle(color: Colors.white),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                       decoration: InputDecoration(
                         hintText: "enter_mtn_number".tr(),
-                        hintStyle: const TextStyle(color: Colors.white70),
+                        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         filled: true,
                         fillColor: Colors.grey,
                         border: OutlineInputBorder(
@@ -235,7 +236,7 @@ void _detectCarrier(String number) {
                       controller: amountController,
                       keyboardType: TextInputType.number,
                       onChanged: (_) => _updateFee(),
-                      style: const TextStyle(color: Colors.white),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                       decoration: InputDecoration(
                         hintText: "enter_amount".tr(),
                         hintStyle: const TextStyle(color: Colors.white70),
@@ -255,7 +256,7 @@ void _detectCarrier(String number) {
                         children: [
                           Text(
                             "${'wallet_credit_amount'.tr()}: ${double.tryParse(amountController.text)?.toStringAsFixed(0) ?? '0'} XAF",
-                            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14, fontWeight: FontWeight.w600),
                           ),
                           Text(
                             "${'fee'.tr()}: ${fee.toStringAsFixed(0)} XAF",
@@ -263,7 +264,7 @@ void _detectCarrier(String number) {
                           ),
                           Text(
                             "${'total'.tr()}: ${total.toStringAsFixed(0)} XAF",
-                            style: const TextStyle(color: Colors.white70, fontSize: 13),
+                            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
                           ),
                         ],
                       ),
@@ -274,7 +275,7 @@ void _detectCarrier(String number) {
                       style: const TextStyle(color: Colors.white),
                       decoration: InputDecoration(
                         hintText: "account".tr(),
-                        hintStyle: const TextStyle(color: Colors.white),
+                        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         filled: true,
                         fillColor: Colors.grey,
                         border: OutlineInputBorder(
@@ -285,8 +286,8 @@ void _detectCarrier(String number) {
                     const SizedBox(height: 20),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.orange,
-                        foregroundColor: Colors.black,
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 40,
                           vertical: 14,
@@ -530,7 +531,7 @@ Future<void> _processMoMoPayment(String number, double amount) async {
       context: context,
       barrierDismissible: false,
       builder: (_) => AlertDialog( 
-        backgroundColor: Colors.black87,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -539,7 +540,7 @@ Future<void> _processMoMoPayment(String number, double amount) async {
             SizedBox(height: 20),
             Text('transaction_processing'.tr(),
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
             ),
           ],
         ),
@@ -581,7 +582,7 @@ Widget _buildActionButton(
         const SizedBox(height: 6),
         Text(
           label,
-          style: const TextStyle(fontSize: 13, color: Colors.white70),
+          style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ],
     ),
@@ -594,15 +595,15 @@ Widget _buildActionButton(
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.primary,
         elevation: 0,
         title:
-Text('prepaid_funds'.tr(), style: const TextStyle(color: Colors.black)),
+Text('prepaid_funds'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
         actions: [
           IconButton(
-            icon: const Icon(Icons.more_vert, color: Colors.black),
+            icon: Icon(Icons.more_vert, color: Theme.of(context).colorScheme.onPrimary),
             onPressed: () {},
           ),
         ],
@@ -825,7 +826,7 @@ return Text('no_recent_funding'.tr(),                      style: TextStyle(colo
                     width: double.infinity,
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFDFF4FC),
+                      color: Theme.of(context).colorScheme.surface,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Column(
@@ -836,10 +837,10 @@ return Text('no_recent_funding'.tr(),                      style: TextStyle(colo
                           children: [
                             Text('recent_transactions'.tr(),
                                 style: TextStyle(
-                                    color: Colors.black,
+                                    color: Theme.of(context).colorScheme.onSurface,
                                     fontWeight: FontWeight.bold)),
                             Text('see_all'.tr(),
-                                style: TextStyle(color: Colors.black87)),
+                                style: TextStyle(color: Theme.of(context).colorScheme.primary)),
                           ],
                         ),
                         const SizedBox(height: 8),
@@ -861,8 +862,8 @@ return Text('no_recent_funding'.tr(),                      style: TextStyle(colo
                               contentPadding: EdgeInsets.zero,
                               title: Text('${'funded'.tr()}: ${amount.toStringAsFixed(0)} XAF',
 
-                                style: const TextStyle(
-                                    color: Colors.black,
+                                style: TextStyle(
+                                    color: Theme.of(ctx).colorScheme.onSurface,
                                     fontWeight: FontWeight.w500),
                               ),
                               subtitle: Text('${'fee'.tr()}: ${fee.toStringAsFixed(0)} | ${'total'.tr()}: ${total.toStringAsFixed(0)}'),
@@ -898,7 +899,7 @@ void _showWesternUnionOptions() {
         child: Text(
           'WESTERN UNION',
           style: const TextStyle(
-            color: Colors.orange,
+            color: Theme.of(context).colorScheme.primary,
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
@@ -911,8 +912,8 @@ void _showWesternUnionOptions() {
             icon: const Icon(Icons.send),
             label: Text('send_money'.tr()),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
