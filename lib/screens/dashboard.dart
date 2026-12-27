@@ -384,43 +384,50 @@ class QuickActionsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-       _QuickAction(
-  icon: Icons.compare_arrows,
-  label: 'send_money'.tr(),
-  isPrimary: true,
-  onTap: () {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const SendMoneyHomePage()),
-    );
-  },
-),
-        _QuickAction(
-          icon: Icons.phone_android,
-          label: 'airtime_and_data'.tr(),
-          onTap: onRecharge,
+        Expanded(
+          child: _QuickAction(
+            icon: Icons.compare_arrows,
+            label: 'send_money'.tr(),
+            isPrimary: true,
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const SendMoneyHomePage()),
+              );
+            },
+          ),
         ),
-        _QuickAction(
-          icon: Icons.credit_card,
-          label: 'prepaid_card_recharge'.tr(),
-          onTap: () {
-            Navigator.push(
-               context,
-               MaterialPageRoute(builder: (context) => const MtnToPrepaidCardPage()),
-            );
-          },
+        Expanded(
+          child: _QuickAction(
+            icon: Icons.phone_android,
+            label: 'airtime_and_data'.tr(),
+            onTap: onRecharge,
+          ),
         ),
-        _QuickAction(
-          icon: Icons.history,
-          label: 'transaction_history'.tr(),
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const TransactionHistoryPage()),
-            );
-          },
+        Expanded(
+          child: _QuickAction(
+            icon: Icons.credit_card,
+            label: 'prepaid_card_recharge'.tr(),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const MtnToPrepaidCardPage()),
+              );
+            },
+          ),
+        ),
+        Expanded(
+          child: _QuickAction(
+            icon: Icons.history,
+            label: 'transaction_history'.tr(),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const TransactionHistoryPage()),
+              );
+            },
+          ),
         ),
       ],
     );
@@ -494,12 +501,18 @@ Widget build(BuildContext context) {
 
       const SizedBox(height: 8),
 
-      Text(
-        label,
-        style: TextStyle(
-          color: isPrimary ? AppColors.orange : Theme.of(context).colorScheme.onSurface,
-          fontSize: 12.5,
-          fontWeight: FontWeight.w700,
+      SizedBox(
+        width: double.infinity,
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          softWrap: true,
+          style: TextStyle(
+            color: isPrimary ? AppColors.orange : Theme.of(context).colorScheme.onSurface,
+            fontSize: 11.5,
+            height: 1.15,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
     ],
