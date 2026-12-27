@@ -247,7 +247,7 @@ bool _validateFields() {
               TextFormField(
                 controller: holder, textCapitalization: TextCapitalization.words,
                 style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                decoration: InputDecoration(labelText: tr('bankholder_name'), labelStyle: const TextStyle(color: Colors.white70)),
+                decoration: InputDecoration(labelText: tr('bankholder_name'), labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 validator: (v) => v == null || v.trim().isEmpty ? tr('bankholder_name_required') : null,
               ),
               const SizedBox(height: 12),
@@ -638,7 +638,7 @@ void _showLoadingDialog() {
           Text(
             tr('transaction_processing'),
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
           ),
         ],
       ),
