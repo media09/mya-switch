@@ -146,18 +146,18 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF121212),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.orange,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         title: const Text(
           'Admin Dashboard - Transactions',
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+          style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
         actions: [
           IconButton(
             tooltip: 'Financial operations (admin only)',
-            icon: const Icon(Icons.account_balance_wallet, color: Colors.black),
+            icon: Icon(Icons.account_balance_wallet, color: Theme.of(context).colorScheme.onPrimary),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const AdminFinancialOperationsPage()),
             ),
@@ -198,7 +198,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                           final statusIcon = _statusIcon(status);
 
                           return Card(
-                            color: Colors.grey[900],
+                            color: Theme.of(context).colorScheme.surface,
                             margin:
                                 const EdgeInsets.symmetric(vertical: 6.0),
                             shape: RoundedRectangleBorder(
@@ -224,24 +224,22 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                       const Spacer(),
                                       Text(
                                         _formatTimestamp(data['timestamp']),
-                                        style: const TextStyle(
-                                            color: Colors.white54),
+                                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                                       ),
                                     ],
                                   ),
-                                  const Divider(color: Colors.white12),
+                                  Divider(color: Theme.of(context).dividerColor),
                                   Text.rich(
                                     TextSpan(
                                       children: [
                                         const TextSpan(
                                             text: "Transaction ID: ",
                                             style: TextStyle(
-                                                color: Colors.white70,
+                                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                                                 fontWeight: FontWeight.bold)),
                                         TextSpan(
                                             text: doc.id,
-                                            style: const TextStyle(
-                                                color: Colors.white)),
+                                            style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
                                       ],
                                     ),
                                   ),
@@ -286,8 +284,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                         TextSpan(
                                             text:
                                                 "${(data['amount'] ?? 0).toString()} XAF",
-                                            style: const TextStyle(
-                                                color: Colors.orange)),
+                                            style: TextStyle(color: Theme.of(context).colorScheme.primary)),
                                       ],
                                     ),
                                   ),
