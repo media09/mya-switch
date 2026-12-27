@@ -9,6 +9,7 @@ import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:mya_switch/widgets/wallet_service_navigation.dart';
 
 
 class LocalTransferScreen extends StatefulWidget {
@@ -281,6 +282,8 @@ Future<void> _initiatePayment() async {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildInfoCard(),
+            const SizedBox(height: 14),
+            const WalletServiceNavigation(currentService: 'local_transfer'),
             const SizedBox(height: 24),
              Text('receiver_number'.tr(), style: TextStyle(fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface)),
             const SizedBox(height: 8),

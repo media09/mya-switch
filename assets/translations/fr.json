@@ -831,5 +831,11 @@
   "bank_account_remove_failed": "Impossible de supprimer ce compte bancaire.",
   "wallet_bank_transfer_note": "Les virements sont débités uniquement de votre portefeuille MYA Switch. Vos coordonnées bancaires sont protégées et doivent être approuvées avant utilisation.",
   "wallet_balance": "Solde du portefeuille",
-  "refresh": "Actualiser"
+  "refresh": "Actualiser",
+  "local_transfer_title": "Transfert local",
+  "buy_airtime_action": "Acheter du crédit",
+  "view_history_action": "Voir l’historique",
+  "airtime_history_title": "Historique des achats de crédit",
+  "local_transfer_history_title": "Historique des transferts locaux",
+  "no_wallet_service_transactions": "Aucune transaction trouvée pour ce service pour le moment."
 }
