@@ -681,23 +681,26 @@ Text('prepaid_funds'.tr(), style: TextStyle(color: Theme.of(context).colorScheme
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 12),
-                          OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              side: BorderSide(
-                                  color:
-                                      Theme.of(context).colorScheme.primary,
-                                  width: 1.5),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
-                              padding: const EdgeInsets.symmetric(
-                                  vertical: 12, horizontal: 40),
-                            ),
-                            onPressed: () => _showFundModal(context),
-                            child: Text('fund'.tr(),
-                              style: TextStyle(
-                                  color: Theme.of(context).colorScheme.onPrimary,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Theme.of(context).colorScheme.primary,
+                                foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                                minimumSize: const Size.fromHeight(54),
+                                elevation: 4,
+                                shadowColor: Theme.of(context).colorScheme.primary.withOpacity(.35),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                textStyle: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 17,
+                                ),
+                              ),
+                              onPressed: () => _showFundModal(context),
+                              icon: const Icon(Icons.add_circle_outline, size: 22),
+                              label: Text('fund'.tr()),
                             ),
                           ),
                         ],
