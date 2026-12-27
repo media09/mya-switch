@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:my_switch/theme.dart';
 
 class TransactionCard extends StatelessWidget {
   final Map<String, dynamic> tx;
@@ -9,17 +10,19 @@ class TransactionCard extends StatelessWidget {
   Color _getStatusColor(String status) {
     switch (status) {
       case 'approved':
-        return Colors.green;
+      case 'paid':
+        return MyaColors.success;
       case 'rejected':
-        return Colors.red;
+      case 'failed':
+        return MyaColors.danger;
       case 'pending':
-        return Colors.orange;
+      case 'processing':
+        return MyaColors.brandDeep;
       default:
         return Colors.grey;
     }
   }
 
-  // Helper method to localize status strings safely
   String _localizedStatus(String status) {
     switch (status) {
       case 'approved':
@@ -43,66 +46,152 @@ class TransactionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final type = tx['type'];
     final timestamp = tx['timestamp']?.toDate().toString().split('.')[0];
-    final status = tx['status'] ?? 'pending';
+    final status = (tx['status'] ?? 'pending').toString();
+    final statusColor = _getStatusColor(status);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Material(
-        elevation: 3,
-        borderRadius: BorderRadius.circular(15),
-        color: Colors.white,
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outline.withOpacity(.8)),
+        boxShadow: Theme.of(context).brightness == Brightness.light
+            ? [
+                BoxShadow(
+                  color: Colors.black.withOpacity(.04),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : const [],
+      ),
+      child: Theme(
+        data: Theme.of(context).copyWith(
+          dividerColor: Colors.transparent,
+          splashColor: scheme.primary.withOpacity(.06),
+          highlightColor: scheme.primary.withOpacity(.04),
+        ),
         child: ExpansionTile(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           leading: CircleAvatar(
-            backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+            backgroundColor: scheme.primary.withOpacity(.14),
             child: Icon(
-              type == 'send' ? Icons.send : Icons.call_received,
-              color: Theme.of(context).primaryColor,
+              type == 'send' ? Icons.send_rounded : Icons.call_received_rounded,
+              color: scheme.primary,
             ),
           ),
-          title: Text("MTCN: ${tx['transactionId']}"),
-          subtitle: Text(timestamp ?? ''),
-          trailing: Chip(
-            label: Text(_localizedStatus(status)),
-            backgroundColor: _getStatusColor(status),
-            labelStyle: const TextStyle(color: Colors.white),
+          title: Text(
+            'MTCN: ${tx['transactionId'] ?? '-'}',
+            style: TextStyle(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
+          ),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Text(
+              timestamp ?? '',
+              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11),
+            ),
+          ),
+          trailing: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: statusColor.withOpacity(.14),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: statusColor.withOpacity(.45)),
+            ),
+            child: Text(
+              _localizedStatus(status),
+              style: TextStyle(
+                color: statusColor,
+                fontWeight: FontWeight.w700,
+                fontSize: 11,
+              ),
+            ),
           ),
           children: [
-            ListTile(
-              title: Text("${'amount'.tr()}: ${tx['amount']} XAF"),
-              subtitle: Text("${'status'.tr()}: ${_localizedStatus(status)}"),
-            ),
+            Divider(color: scheme.outline.withOpacity(.7)),
+            _detailRow(context, '${'amount'.tr()}:', '${tx['amount'] ?? '-'} XAF'),
+            _detailRow(context, '${'status'.tr()}:', _localizedStatus(status)),
             if (type == 'send') ...[
-              ListTile(
-                title: Text("${'recipient'.tr()}: ${tx['recipient_name'] ?? tx['receiver_name'] ?? '-'}"),
-                subtitle: Text("${tx['recipient_city'] ?? '-'} - ${tx['recipient_country'] ?? '-'}"),
+              _detailRow(
+                context,
+                '${'recipient'.tr()}:',
+                (tx['recipient_name'] ?? tx['receiver_name'] ?? '-').toString(),
               ),
-              ListTile(
-                title: Text("Sender: ${tx['sender_name'] ?? tx['user_name'] ?? '-'}"),
-                subtitle: Text("${tx['sender_phone'] ?? ''} · ${tx['sender_email'] ?? ''}"),
+              _detailRow(
+                context,
+                'Location:',
+                '${tx['recipient_city'] ?? '-'} - ${tx['recipient_country'] ?? '-'}',
               ),
-              ListTile(
-                title: Text("${'total'.tr()}: ${tx['total']} XAF"),
-                subtitle: Text("${'fee'.tr()}: ${tx['fee']} XAF"),
+              _detailRow(
+                context,
+                'Sender:',
+                (tx['sender_name'] ?? tx['user_name'] ?? '-').toString(),
               ),
+              _detailRow(
+                context,
+                'Contact:',
+                '${tx['sender_phone'] ?? ''} · ${tx['sender_email'] ?? ''}',
+              ),
+              _detailRow(context, '${'total'.tr()}:', '${tx['total'] ?? '-'} XAF', highlight: true),
+              _detailRow(context, '${'fee'.tr()}:', '${tx['fee'] ?? '-'} XAF'),
             ] else ...[
-              ListTile(
-                title: Text("${'sender'.tr()}: ${tx['sender_name'] ?? '-'}"),
-                subtitle: Text("${tx['sender_country'] ?? '-'}"),
+              _detailRow(context, '${'sender'.tr()}:', (tx['sender_name'] ?? '-').toString()),
+              _detailRow(context, 'Country:', (tx['sender_country'] ?? '-').toString()),
+              _detailRow(
+                context,
+                'Receiver:',
+                (tx['receiver_name'] ?? tx['user_name'] ?? '-').toString(),
               ),
-              ListTile(
-                title: Text("Receiver: ${tx['receiver_name'] ?? tx['user_name'] ?? '-'}"),
-                subtitle: Text("${tx['receiver_email'] ?? ''}"),
-              ),
-              ListTile(
-                title: Text("${'method'.tr()}: ${tx['receive_method']}"),
-                subtitle: Text("${'phone'.tr()}: ${tx['receiver_phone']}"),
-              ),
+              _detailRow(context, 'Email:', (tx['receiver_email'] ?? '-').toString()),
+              _detailRow(context, '${'method'.tr()}:', (tx['receive_method'] ?? '-').toString()),
+              _detailRow(context, '${'phone'.tr()}:', (tx['receiver_phone'] ?? '-').toString()),
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _detailRow(
+    BuildContext context,
+    String label,
+    String value, {
+    bool highlight = false,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                color: highlight ? scheme.primary : scheme.onSurface,
+                fontWeight: highlight ? FontWeight.w700 : FontWeight.w500,
+                fontSize: highlight ? 14 : 12,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
