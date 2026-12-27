@@ -837,5 +837,11 @@
   "view_history_action": "Voir l’historique",
   "airtime_history_title": "Historique des achats de crédit",
   "local_transfer_history_title": "Historique des transferts locaux",
-  "no_wallet_service_transactions": "Aucune transaction trouvée pour ce service pour le moment."
+  "no_wallet_service_transactions": "Aucune transaction trouvée pour ce service pour le moment.",
+  "bank_transfer_history_title": "Historique des transferts bancaires",
+  "bank_transfer_history_button": "Historique des transactions",
+  "bank_transfer_search_hint": "Rechercher une banque, un titulaire ou une référence",
+  "bank_transfer_no_transactions": "Aucun transfert bancaire trouvé.",
+  "bank_transfer_history_load_failed": "Impossible de charger l'historique des transferts bancaires. Réessayez.",
+  "rejection_reason": "Motif du rejet"
 }
