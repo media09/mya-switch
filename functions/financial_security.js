@@ -932,10 +932,13 @@ module.exports = (admin) => {
     const collectionName = operation === "western_union_send" ? "west_union" : "mtn_payments";
     const transactionRef = db.collection(collectionName).doc(requestId);
     return db.runTransaction(async (tx) => {
-      const [existing, userSnap, feeSnap, kycSnap] = await Promise.all([
+      const [existing, userSnap, feeSnap, kycSnap, approvedBankAccounts] = await Promise.all([
         tx.get(transactionRef), tx.get(userRef), tx.get(feeRef),
         tx.get(db.collection("kyc_submissions").where("user_id", "==", uid)
           .orderBy("timestamp", "desc").limit(1)),
+        operation === "bank_transfer" ?
+          tx.get(db.collection("users").doc(uid).collection("bank_accounts")
+            .where("status", "==", "approved")) : Promise.resolve(null),
       ]);
       if (existing.exists) {
         const sameOwner = existing.get("user_id") === uid;
@@ -1037,19 +1040,28 @@ module.exports = (admin) => {
           timestamp: now, wallet_debited: true, refunded: false,
         };
       } else if (operation === "bank_transfer") {
-        const bank = String(details.bank || "");
-        const bankNumber = String(details.bankNumber || "").trim();
-        const holder = String(details.bankHolder || "").trim();
-        const phone = String(details.phone || "").trim();
+        const accountId = String(details.bankAccountId || "").trim();
+        if (!accountId || !approvedBankAccounts || approvedBankAccounts.empty) {
+          throw new HttpsError("failed-precondition", "Register a bank account and wait for administrator approval before transferring.");
+        }
+        const accountRef = db.collection("users").doc(uid).collection("bank_accounts").doc(accountId);
+        const accountSnap = await tx.get(accountRef);
+        if (!accountSnap.exists || accountSnap.get("status") !== "approved") {
+          throw new HttpsError("failed-precondition", "The selected bank account is not approved.");
+        }
+        const bank = String(accountSnap.get("bank_name") || "");
+        const bankNumber = String(accountSnap.get("account_number") || "");
+        const holder = String(accountSnap.get("account_holder_name") || "");
+        const phone = String(accountSnap.get("phone_number") || "");
         if (!["ACCESS BANK", "UBA BANK"].includes(bank) || !bankNumber ||
             bankNumber.length > 40 || !holder || holder.length > 120 ||
             !/^\+?[0-9]{8,16}$/.test(phone)) {
-          throw new HttpsError("invalid-argument", "Bank transfer details are invalid.");
+          throw new HttpsError("failed-precondition", "The approved bank account details are invalid.");
         }
         record = {
           transactionId: requestId, user_id: uid, userEmail: String(userSnap.get("email") || ""),
           fullName, service_type: "bank_transfer", type: "bank_transfer",
-          bank, bankNumber, bankHolder: holder, phone, amount,
+          bank, bankNumber, bankHolder: holder, phone, bank_account_id: accountId, amount,
           fixed_fee: fixedFee, percentage_fee: percentage, fee, total,
           note: String(details.note || "").slice(0, 500),
           status: "pending", payment_method: "fund_account",
