@@ -240,7 +240,7 @@ bool _validateFields() {
                 controller: number, keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(30)],
                 style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                decoration: InputDecoration(labelText: tr('bank_number'), labelStyle: const TextStyle(color: Colors.white70)),
+                decoration: InputDecoration(labelText: tr('bank_number'), labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 validator: (v) => v == null || !RegExp(r'^[0-9]{6,30}$').hasMatch(v.trim()) ? tr('bank_number_invalid') : null,
               ),
               const SizedBox(height: 12),
@@ -252,7 +252,7 @@ bool _validateFields() {
               ),
               const SizedBox(height: 12),
               TextFormField(
-                controller: phone, keyboardType: TextInputType.phone, style: const TextStyle(color: Colors.white),
+                controller: phone, keyboardType: TextInputType.phone, style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                 decoration: InputDecoration(labelText: tr('phone_number'), hintText: '+237 6XX XXX XXX', labelStyle: const TextStyle(color: Colors.white70)),
                 validator: (v) => RegExp(r'^\+?237[0-9]{9}$').hasMatch(normalizePhoneNumber(v ?? '')) ? null : tr('phone_number_invalid'),
               ),
@@ -261,7 +261,7 @@ bool _validateFields() {
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('cancel_btn'))),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.black),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary),
               onPressed: () {
                 if (formKey.currentState?.validate() ?? false) {
                   Navigator.pop(dialogContext, {
@@ -440,7 +440,7 @@ bool _validateFields() {
 
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-            decoration: BoxDecoration(color: const Color(0xFF1D1D1D), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(14)),
             child: Row(children: [
               Icon(Icons.account_balance_wallet, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 10),
@@ -495,7 +495,7 @@ bool _validateFields() {
         keyboardType: keyboard,
         obscureText: obscureText,
         inputFormatters: inputFormatters,
-        style: const TextStyle(color: Colors.white),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
         decoration: InputDecoration(
           filled: true,
           fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -514,7 +514,7 @@ bool _validateFields() {
       child: Text(
         title,
         style: const TextStyle(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.onSurface,
           fontSize: 16,
           fontWeight: FontWeight.bold,
         ),
