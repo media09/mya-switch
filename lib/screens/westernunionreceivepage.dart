@@ -312,7 +312,7 @@ class _WesternUnionReceivePageState extends State<WesternUnionReceivePage> {
                   const SizedBox(width: 12),
                   Text(
                     tr('wallet_account'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Theme.of(context).colorScheme.onSurface,
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
