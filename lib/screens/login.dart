@@ -32,8 +32,6 @@ class _LoginPageState extends State<LoginPage> {
   bool _obscurePassword = true;
   String _fullPhone = '';
 
-  final Color darkBackground = const Color(0xFF121212);
-  final Color darkSurface = const Color(0xFF1E1E1E);
 
   @override
   void dispose() {
@@ -229,7 +227,7 @@ Text('phone_number'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.
             decoration: InputDecoration(
 hintText: 'phone'.tr(),
               filled: true,
-              fillColor: darkSurface,
+              fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
               border: const UnderlineInputBorder(),
             ),
             style: TextStyle(color: Theme.of(context).colorScheme.primary),
@@ -352,14 +350,14 @@ hintText: 'phone'.tr(),
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: darkBackground,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.primary,
-        leading: const BackButton(color: Colors.black),
-        title: Text('login'.tr(), style: const TextStyle(color: Colors.black)),
+        leading: BackButton(color: Theme.of(context).colorScheme.onPrimary),
+        title: Text('login'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
         actions: [
           IconButton(
-            icon: const Icon(Icons.help_outline, color: Colors.black),
+            icon: Icon(Icons.help_outline, color: Theme.of(context).colorScheme.onPrimary),
             onPressed: () {
               Navigator.push(
                 context,
