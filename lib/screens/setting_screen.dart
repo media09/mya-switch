@@ -19,13 +19,13 @@ class _SettingPageState extends State<SettingPage> {
   Future<void> _chooseLanguage() async {
     final current = context.locale.languageCode;
     final selected = await showModalBottomSheet<String>(
-      context: context, backgroundColor: const Color(0xFF171717),
+      context: context, backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        ListTile(title: Text('language'.tr(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+        ListTile(title: Text('language'.tr(), style: TextStyle(color: Theme.of(ctx).colorScheme.onSurface, fontWeight: FontWeight.bold))),
         ListTile(leading: const Text('🇬🇧'), title: const Text('English', style: TextStyle(color: Colors.white)),
-          trailing: current == 'en' ? const Icon(Icons.check, color: Colors.orange) : null, onTap: () => Navigator.pop(ctx, 'en')),
+          trailing: current == 'en' ? const Icon(Icons.check, color: Theme.of(context).colorScheme.primary) : null, onTap: () => Navigator.pop(ctx, 'en')),
         ListTile(leading: const Text('🇫🇷'), title: const Text('Français', style: TextStyle(color: Colors.white)),
-          trailing: current == 'fr' ? const Icon(Icons.check, color: Colors.orange) : null, onTap: () => Navigator.pop(ctx, 'fr')),
+          trailing: current == 'fr' ? const Icon(Icons.check, color: Theme.of(context).colorScheme.primary) : null, onTap: () => Navigator.pop(ctx, 'fr')),
       ])),
     );
     if (selected != null && mounted) await context.setLocale(Locale(selected));
@@ -80,7 +80,7 @@ class _SettingPageState extends State<SettingPage> {
             Navigator.pop(ctx);
             _openSupport();
           },
-          style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.black),
+          style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary),
           child: Text('contact_support'.tr()),
         ),
       ],
@@ -122,7 +122,7 @@ class _SettingPageState extends State<SettingPage> {
             style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           value: AppThemeController.instance.isDarkMode,
-          activeColor: Colors.orange,
+          activeColor: Theme.of(context).colorScheme.primary,
           onChanged: (enabled) async {
             await AppThemeController.instance.setThemeMode(
               enabled ? ThemeMode.dark : ThemeMode.light,
@@ -144,7 +144,7 @@ class _SettingPageState extends State<SettingPage> {
         _tile(Icons.delete_outline, 'delete_account'.tr(), 'delete_account_description'.tr(),
           color: Colors.redAccent, onTap: _showDeleteAccountInfo),
         const SizedBox(height: 12),
-        Text('settings_security_note'.tr(), style: const TextStyle(color: Colors.white38, fontSize: 12)),
+        Text('settings_security_note'.tr(), style: const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
       ]),
     );
   }
@@ -153,11 +153,11 @@ class _SettingPageState extends State<SettingPage> {
     child: Text(title, style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 15)));
 
   Widget _tile(IconData icon, String title, String subtitle, {VoidCallback? onTap, Widget? trailing, Color? color}) => Card(
-    color: const Color(0xFF151515), margin: const EdgeInsets.only(bottom: 8),
+    color: Theme.of(context).colorScheme.surface, margin: const EdgeInsets.only(bottom: 8),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     child: ListTile(onTap: onTap, leading: Icon(icon, color: color ?? Colors.orange),
-      title: Text(title, style: TextStyle(color: color ?? Colors.white, fontWeight: FontWeight.w600)),
-      subtitle: Text(subtitle, style: const TextStyle(color: Colors.white60)),
-      trailing: trailing ?? Icon(onTap == null ? Icons.info_outline : Icons.chevron_right, color: Colors.white54)),
+      title: Text(title, style: TextStyle(color: color ?? Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600)),
+      subtitle: Text(subtitle, style: const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      trailing: trailing ?? Icon(onTap == null ? Icons.info_outline : Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant)),
   );
 }
