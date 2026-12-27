@@ -202,7 +202,7 @@ void _detectCarrier(String number) {
                       children: [
                         const Spacer(),
                         IconButton(
-                          icon: const Icon(Icons.close, color: Colors.white),
+                          icon: Icon(Icons.close, color: Theme.of(context).colorScheme.onSurface),
                           onPressed: () => Navigator.pop(context),
                         ),
                       ],
@@ -210,10 +210,10 @@ void _detectCarrier(String number) {
                     const SizedBox(height: 10),
                     Text(
                       "add_funds_to_account".tr(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -225,7 +225,7 @@ void _detectCarrier(String number) {
                         hintText: "enter_mtn_number".tr(),
                         hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         filled: true,
-                        fillColor: Colors.grey,
+                        fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -239,7 +239,7 @@ void _detectCarrier(String number) {
                       style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                       decoration: InputDecoration(
                         hintText: "enter_amount".tr(),
-                        hintStyle: const TextStyle(color: Colors.white70),
+                        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         filled: true,
                         fillColor: Colors.grey,
                         border: OutlineInputBorder(
@@ -272,7 +272,7 @@ void _detectCarrier(String number) {
                     const SizedBox(height: 15),
                     TextField(
                       enabled: false,
-                      style: const TextStyle(color: Colors.white),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                       decoration: InputDecoration(
                         hintText: "account".tr(),
                         hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
