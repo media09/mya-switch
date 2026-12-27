@@ -432,7 +432,7 @@ Widget _buildRadioSwitch() {
       const SizedBox(height: 10),
       Container(
         decoration: BoxDecoration(
-          color: Colors.grey[900],
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Colors.orange),
         ),
