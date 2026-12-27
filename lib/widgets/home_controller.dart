@@ -37,9 +37,16 @@ class _HomeControllerState extends State<HomeController>
       final prefs = await SharedPreferences.getInstance();
       if (!mounted) return;
       _prefs = prefs;
-      // Always open the app on the Home tab after a fresh app launch.
-      // The last visited tab must not redirect startup to Wallet Top Up.
-      await prefs.setInt('last_tab_index', 0);
+
+      // First launch: no saved tab exists, so Home (index 0) stays active.
+      // Later launches: restore the tab that was last selected by the user.
+      final savedIndex = prefs.getInt('last_tab_index');
+      if (savedIndex == null) {
+        await prefs.setInt('last_tab_index', _currentIndex);
+      } else if (savedIndex >= 0 && savedIndex <= 4 &&
+          savedIndex != _currentIndex) {
+        setState(() => _currentIndex = savedIndex);
+      }
     } catch (_) {
       // Navigation remains usable when local preference storage is unavailable.
     }
