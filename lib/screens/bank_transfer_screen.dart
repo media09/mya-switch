@@ -583,7 +583,7 @@ Future<void> _sendPayment() async {
       message: tr('transfer_success'),
       onAction: () {
         if (mounted) {
-          Navigator.pushReplacement(
+          Navigator.push(
             context,
             MaterialPageRoute(
               builder: (_) => const BankTransferHistoryPage(),
@@ -614,7 +614,7 @@ void _showLoadingDialog() {
           const CircularProgressIndicator(color: Colors.orange),
           const SizedBox(height: 20),
           Text(
-            tr('transaction_processing'),
+            tr('bank_transfer_processing'),
             textAlign: TextAlign.center,
             style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
           ),
