@@ -116,10 +116,10 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.orange,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         title: Text(_hasPin ? 'update_pin'.tr() : 'set_pin'.tr(),
-            style: const TextStyle(color: Colors.black)),
-        iconTheme: const IconThemeData(color: Colors.black),
+            style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
+        iconTheme: IconThemeData(color: Theme.of(context).colorScheme.onPrimary),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: Colors.orange))
@@ -129,20 +129,20 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
                 children: [
                   if (_showPasswordPrompt) ...[
                     Text('please_confirm_password'.tr(),
-                        style: const TextStyle(color: Colors.white70),
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         textAlign: TextAlign.center),
                     const SizedBox(height: 20),
                     TextField(
                       controller: _passwordController,
                       obscureText: true,
                       decoration: _inputDecoration('password'.tr()),
-                      style: const TextStyle(color: Colors.white),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                     ),
                     const SizedBox(height: 20),
                     ElevatedButton(
                       onPressed: _verifyingPassword ? null : _verifyPasswordAndProceed,
                       style: _btnStyle(),
-                      child: _verifyingPassword ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black)) : Text('verify_password'.tr()),
+                      child: _verifyingPassword ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary)) : Text('verify_password'.tr()),
                     ),
                   ] else ...[
                     TextField(
@@ -157,7 +157,7 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
                     ElevatedButton(
                       onPressed: _saving ? null : _savePin,
                       style: _btnStyle(),
-                      child: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black)) : Text(_hasPin ? 'update_pin_button'.tr() : 'set_pin_button'.tr()),
+                      child: _saving ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary)) : Text(_hasPin ? 'update_pin_button'.tr() : 'set_pin_button'.tr()),
                     ),
                   ]
                 ],
@@ -175,16 +175,16 @@ class _UpdatePinPageState extends State<UpdatePinPage> {
 
   InputDecoration _inputDecoration(String hint) => InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: Colors.white54),
+        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
         filled: true,
-        fillColor: Colors.grey[900],
+        fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
         border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
       );
 
   ButtonStyle _btnStyle() => ElevatedButton.styleFrom(
         backgroundColor: Colors.orange,
-        foregroundColor: Colors.black,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
       );
 }
