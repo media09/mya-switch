@@ -169,21 +169,21 @@ Future<void> _promptForPin() async {
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: Colors.black,
+          backgroundColor: Theme.of(context).colorScheme.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text('enter_pin_title'.tr(), style: const TextStyle(color: Colors.white)),
+          title: Text('enter_pin_title'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
           content: TextField(
             obscureText: true,
             maxLength: 4,
             keyboardType: TextInputType.number,
             onChanged: (value) => inputPin = value.trim(),
-            style: const TextStyle(color: Colors.white),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
             decoration: InputDecoration(
               hintText: 'pin_input_hint'.tr(),
-              hintStyle: const TextStyle(color: Colors.white54),
+              hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
               counterText: '',
               filled: true,
-              fillColor: Colors.grey[800],
+              fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             ),
           ),
@@ -238,20 +238,20 @@ Future<void> _submitWithdraw(String pin) async {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: Colors.black,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Icon(Icons.check_circle, color: Colors.green, size: 64),
         content: Text(
           'withdrawal_requested_successfully'.tr(),
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold),
         ),
         actions: [
           Center(
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.orange,
-                foregroundColor: Colors.black,
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: Theme.of(context).colorScheme.onPrimary,
               ),
               onPressed: () {
                 Navigator.pop(context);
@@ -302,10 +302,10 @@ Map<String, double> _calculateFeeAndTotal(double amount) {
                         final maxWithdraw = _getMaxWithdrawableAmount();
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.orange,
-        title: Text('withdraw_funds1'.tr(), style: const TextStyle(color: Colors.black)),
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        title: Text('withdraw_funds1'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -323,7 +323,7 @@ Map<String, double> _calculateFeeAndTotal(double amount) {
             children: [
               Text(
                 '${'your_balance'.tr()}: ${_accountBalance.toStringAsFixed(0)} XAF',
-                style: const TextStyle(color: Colors.white70, fontSize: 18),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 18),
               ),
               const SizedBox(height: 20),
               Form(
@@ -335,12 +335,12 @@ Map<String, double> _calculateFeeAndTotal(double amount) {
     onChanged: (val) => setState(() => _selectedPhone = val.trim()),
     validator: (val) =>
         val == null || val.trim().isEmpty ? 'required_field'.tr() : null,
-    style: const TextStyle(color: Colors.white),
+    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
     decoration: InputDecoration(
       labelText: 'enter_phone'.tr(),
-      labelStyle: const TextStyle(color: Colors.white70),
+      labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
       filled: true,
-      fillColor: Colors.grey,
+      fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
     ),
     keyboardType: TextInputType.phone,
@@ -356,12 +356,12 @@ else
     decoration: InputDecoration(
       labelText: 'select_phone'.tr(),
       filled: true,
-      fillColor: Colors.grey,
+      fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      labelStyle: const TextStyle(color: Colors.white70),
+      labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
     ),
-    dropdownColor: Colors.black87,
-    style: const TextStyle(color: Colors.white),
+    dropdownColor: Theme.of(context).colorScheme.surface,
+    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
   ),
 
                     const SizedBox(height: 12),
@@ -369,12 +369,12 @@ else
                       controller: _fullNameController,
                       validator: (val) =>
                           val == null || val.isEmpty ? 'required_field'.tr() : null,
-                      style: const TextStyle(color: Colors.white),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                       decoration: InputDecoration(
                         labelText: 'full_name'.tr(),
-                        labelStyle: const TextStyle(color: Colors.white70),
+                        labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         filled: true,
-                        fillColor: Colors.grey,
+                        fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                     ),
@@ -401,12 +401,12 @@ else
   return null;
 },
 
-                      style: const TextStyle(color: Colors.white),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                       decoration: InputDecoration(
                         labelText: 'amount'.tr(),
-                        labelStyle: const TextStyle(color: Colors.white70),
+                        labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         filled: true,
-                        fillColor: Colors.grey,
+                        fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                         errorText: _balanceError,
                       ),
@@ -445,12 +445,12 @@ if (maxWithdraw != null && maxWithdraw > 0)
         children: [
           Text(
             '${tr('fee_label1')} (${feePercent.toStringAsFixed(0)}%): ${fee.toStringAsFixed(2)} XAF',
-            style: const TextStyle(color: Colors.white70),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 4),
           Text(
             '${tr('total_label1')}: ${total.toStringAsFixed(2)} XAF',
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold),
           ),
         ],
       );
@@ -469,12 +469,12 @@ if (maxWithdraw != null && maxWithdraw > 0)
                       decoration: InputDecoration(
                         labelText: 'select_method'.tr(),
                         filled: true,
-                        fillColor: Colors.grey,
+                        fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        labelStyle: const TextStyle(color: Colors.white70),
+                        labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
-                      dropdownColor: Colors.black87,
-                      style: const TextStyle(color: Colors.white),
+                      dropdownColor: Theme.of(context).colorScheme.surface,
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                     ),
                     const SizedBox(height: 20),
                     ElevatedButton(
@@ -483,7 +483,7 @@ if (maxWithdraw != null && maxWithdraw > 0)
     : _promptForPin,
 
   child: _isSubmitting || _isProcessingPin
-      ? const CircularProgressIndicator(color: Colors.black)
+      ? CircularProgressIndicator(color: Theme.of(context).colorScheme.onPrimary)
       : Text('withdraw'.tr(), style: const TextStyle(fontSize: 16)),
 ),
 
