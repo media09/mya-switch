@@ -18,18 +18,13 @@ class BankTransferPage extends StatefulWidget {
 }
 
 class _BankTransferPageState extends State<BankTransferPage> {
-  final phoneController = TextEditingController();
-  final bankNumberController = TextEditingController();
-  final nameController = TextEditingController();
-  final expiryController = TextEditingController();
-  final cvvController = TextEditingController();
   final amountController = TextEditingController();
   final noteController = TextEditingController();
   String? _kycStatus;
-
-
-  final List<String> bankTypes = ['ACCESS BANK', 'UBA BANK'];
-  String? selectedbank;
+  bool _loadingAccounts = true;
+  bool _savingAccount = false;
+  List<Map<String, dynamic>> _bankAccounts = [];
+  String? _selectedBankAccountId;
 
   double amount = 0.0;
   double fee = 0.0;
@@ -39,9 +34,6 @@ double percentageFee = 0.0;
 double currentBalance = 0.0;
 
 
-
-  String? carrier; // 'MTN' or 'ORANGE' StreamBuilder()
-  String? carrierLogo; // asset path 
 
   User? user;
 
@@ -71,8 +63,6 @@ double currentBalance = 0.0;
 }
 
 
-  // Payment method choice: true = Use MoMo/Orange number, false = Use Fund Account
-  bool useMoMoNumber = false;
   String? _walletRequestId;
 
 @override
@@ -88,50 +78,11 @@ void initState() {
   }
 
   _fetchKycStatus();
-  _fetchTransactionFees(); // <--- added here
-
+  _fetchTransactionFees();
+  _loadBankAccounts();
   amountController.addListener(_updateSummary);
-  phoneController.addListener(() => _detectCarrier(phoneController.text));
 }
 
-
-
-void _detectCarrier(String input) {
-  var cleaned = input.trim();
-
-  // Remove spaces and non-digit except + _fetchTransactionFees
-  cleaned = cleaned.replaceAll(RegExp(r'[^\d+]'), '');
-
-  // Remove +237 prefix for prefix detection logic
-  if (cleaned.startsWith('+237')) {
-    cleaned = cleaned.substring(4);
-  } else if (cleaned.startsWith('237')) {
-    cleaned = cleaned.substring(3);
-  }
-
-  final mtnPrefixes = ['67', '651', '652', '653', '654', '680', '681', '682', '683', '684'];
-  final orangePrefixes = ['69', '655', '656', '657', '658', '659', '685', '686', '687', '688', '689'];
-
-  bool isMtn = mtnPrefixes.any((prefix) => cleaned.startsWith(prefix));
-  bool isOrange = orangePrefixes.any((prefix) => cleaned.startsWith(prefix));
-
-  if (isMtn) {
-    setState(() {
-      carrier = 'MTN';
-      carrierLogo = 'assets/mtn_logo.png';
-    });
-  } else if (isOrange) {
-    setState(() {
-      carrier = 'ORANGE';
-      carrierLogo = 'assets/orange_logo.png';
-    });
-  } else {
-    setState(() {
-      carrier = null;
-      carrierLogo = null;
-    });
-  }
-}
 
 
 void _updateSummary() {
@@ -144,146 +95,313 @@ void _updateSummary() {
 
 
 bool _validateFields() {
-  final phone = phoneController.text.trim();
-  final bankNum = bankNumberController.text.trim();
-  final name = nameController.text.trim();
-  final amountText = amountController.text.trim();
-
   if (user == null) {
     _showSnackBar(tr('login_required'));
     return false;
   }
-
-  if (selectedbank == null) {
-    _showSnackBar(tr('select_bank'));
+  if (_selectedBankAccount == null || _selectedBankAccount!['status'] != 'approved') {
+    _showResultDialog(success: false, message: tr('bank_account_approval_required'));
     return false;
   }
-  if (bankNum.isEmpty) {
-    _showSnackBar(tr('bank_number_required'));
-    return false;
-  }
-  if (name.isEmpty) {
-    _showSnackBar(tr('bankholder_name_required'));
-    return false;
-  }
-  if (phone.isEmpty) {
-    _showSnackBar(tr('phone_required'));
-    return false;
-  }
-  if (amountText.isEmpty || double.tryParse(amountText) == null || double.parse(amountText) <= 0) {
+  final amountText = amountController.text.trim();
+  final value = double.tryParse(amountText);
+  if (value == null || value <= 0 || value != value.roundToDouble()) {
     _showSnackBar(tr('enter_valid_amount'));
     return false;
   }
-
-  final amount = double.parse(amountText);
-  if (amount != amount.roundToDouble()) {
-    _showSnackBar(tr('enter_valid_amount'));
+  if (value < 10000) {
+    _showSnackBar(tr('minimum_amount_error'));
     return false;
   }
-  if (amount < 10000) {
-    _showSnackBar(tr('minimum_amount_error')); // You should add this key in your translation files
+  if (_kycStatus != 'approved' && value > 10000) {
+    _showDialogWarning(title: tr('kyc_required_title'), message: tr('kyc_limit_error'));
     return false;
   }
-
-  // Bank transfers are always funded from the MYA wallet.
-
-  if (_kycStatus != 'approved' && amount > 10000) {
-    _showDialogWarning(
-      title: tr('kyc_required_title'),
-      message: tr('kyc_limit_error'),
-    );
-    return false;
-  }
-
   return true;
 }
-
 
   void _showSnackBar(String message) {
     showAnimatedFeedbackDialog(context: context, success: false, message: message);
   }
 
+  Map<String, dynamic>? get _selectedBankAccount {
+    for (final account in _bankAccounts) {
+      if (account['id'] == _selectedBankAccountId) return account;
+    }
+    return null;
+  }
+
+  Future<void> _loadBankAccounts() async {
+    if (user == null) return;
+    if (mounted) setState(() => _loadingAccounts = true);
+    try {
+      final response = await FirebaseFunctions.instance.httpsCallable('listBankAccounts').call();
+      final raw = (response.data as Map?)?['accounts'] as List? ?? [];
+      final accounts = raw.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+      if (!mounted) return;
+      setState(() {
+        _bankAccounts = accounts;
+        if (!_bankAccounts.any((a) => a['id'] == _selectedBankAccountId && a['status'] == 'approved')) {
+          final available = _bankAccounts.where((a) => a['status'] == 'approved').toList();
+          _selectedBankAccountId = available.isEmpty ? null : available.first['id'] as String;
+        }
+      });
+    } catch (_) {
+      if (mounted) _showResultDialog(success: false, message: tr('bank_accounts_load_failed'));
+    } finally {
+      if (mounted) setState(() => _loadingAccounts = false);
+    }
+  }
+
+  Future<void> _addBankAccount() async {
+    if (_bankAccounts.length >= 5) {
+      _showResultDialog(success: false, message: tr('bank_account_limit'));
+      return;
+    }
+    final number = TextEditingController();
+    final holder = TextEditingController();
+    final phone = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    String bank = 'ACCESS BANK';
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          backgroundColor: const Color(0xFF171717),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          title: Text(tr('add_bank_account'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          content: Form(
+            key: formKey,
+            child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              DropdownButtonFormField<String>(
+                value: bank, dropdownColor: const Color(0xFF242424),
+                decoration: InputDecoration(labelText: tr('bank_name'), labelStyle: const TextStyle(color: Colors.white70)),
+                style: const TextStyle(color: Colors.white),
+                items: ['ACCESS BANK', 'UBA BANK'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+                onChanged: (v) => refresh(() => bank = v ?? bank),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: number, keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(30)],
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(labelText: tr('bank_number'), labelStyle: const TextStyle(color: Colors.white70)),
+                validator: (v) => v == null || !RegExp(r'^[0-9]{6,30}$').hasMatch(v.trim()) ? tr('bank_number_invalid') : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: holder, textCapitalization: TextCapitalization.words,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(labelText: tr('bankholder_name'), labelStyle: const TextStyle(color: Colors.white70)),
+                validator: (v) => v == null || v.trim().isEmpty ? tr('bankholder_name_required') : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: phone, keyboardType: TextInputType.phone, style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(labelText: tr('phone_number'), hintText: '+237 6XX XXX XXX', labelStyle: const TextStyle(color: Colors.white70)),
+                validator: (v) => RegExp(r'^\+?237[0-9]{9}$').hasMatch(normalizePhoneNumber(v ?? '')) ? null : tr('phone_number_invalid'),
+              ),
+            ])),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('cancel_btn'))),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.black),
+              onPressed: () {
+                if (formKey.currentState?.validate() ?? false) {
+                  Navigator.pop(dialogContext, {
+                    'bankName': bank, 'accountNumber': number.text.trim(),
+                    'accountHolderName': holder.text.trim(), 'phoneNumber': normalizePhoneNumber(phone.text.trim()),
+                  });
+                }
+              },
+              child: Text(tr('save_bank_account')),
+            ),
+          ],
+        ),
+      ),
+    );
+    number.dispose(); holder.dispose(); phone.dispose();
+    if (result == null || !mounted) return;
+    setState(() => _savingAccount = true);
+    try {
+      await FirebaseFunctions.instance.httpsCallable('addBankAccount').call(result);
+      await _loadBankAccounts();
+      if (mounted) await showAnimatedFeedbackDialog(
+        context: context, success: true, title: tr('bank_account_submitted_title'),
+        message: tr('bank_account_submitted_message'));
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) _showResultDialog(success: false, message: e.message ?? tr('bank_account_save_failed'));
+    } catch (_) {
+      if (mounted) _showResultDialog(success: false, message: tr('bank_account_save_failed'));
+    } finally {
+      if (mounted) setState(() => _savingAccount = false);
+    }
+  }
+
+  Future<void> _removeBankAccount(Map<String, dynamic> account) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF171717),
+        title: Text(tr('remove_bank_account'), style: const TextStyle(color: Colors.white)),
+        content: Text(tr('remove_bank_account_confirm'), style: const TextStyle(color: Colors.white70)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('cancel_btn'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('remove'), style: const TextStyle(color: Colors.redAccent))),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await FirebaseFunctions.instance.httpsCallable('deleteBankAccount').call({'accountId': account['id']});
+      if (_selectedBankAccountId == account['id']) _selectedBankAccountId = null;
+      await _loadBankAccounts();
+      if (mounted) _showResultDialog(success: true, message: tr('bank_account_removed'));
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) _showResultDialog(success: false, message: e.message ?? tr('bank_account_remove_failed'));
+    }
+  }
+
+  Widget _accountStatus(String status) {
+    final approved = status == 'approved';
+    final rejected = status == 'rejected';
+    final color = approved ? Colors.greenAccent : rejected ? Colors.redAccent : Colors.amberAccent;
+    final label = approved ? tr('status_approved') : rejected ? tr('status_rejected') : tr('status_pending');
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(color: color.withOpacity(.12), borderRadius: BorderRadius.circular(30), border: Border.all(color: color.withOpacity(.4))),
+      child: Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold)),
+    );
+  }
+
+  Widget _bankAccountSection() {
+    final approved = _bankAccounts.where((a) => a['status'] == 'approved').length;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF242424), Color(0xFF151515)]),
+        borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.white10)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.account_balance_rounded, color: Colors.orange, size: 25),
+          const SizedBox(width: 10),
+          Expanded(child: Text(tr('your_bank_accounts'), style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold))),
+          Text('${_bankAccounts.length}/5', style: const TextStyle(color: Colors.white54, fontWeight: FontWeight.bold)),
+        ]),
+        const SizedBox(height: 6),
+        Text(tr('bank_accounts_description'), style: const TextStyle(color: Colors.white60, fontSize: 12, height: 1.4)),
+        const SizedBox(height: 14),
+        if (_loadingAccounts)
+          const Center(child: Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator(color: Colors.orange)))
+        else if (_bankAccounts.isEmpty)
+          Container(width: double.infinity, padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: Colors.white.withOpacity(.035), borderRadius: BorderRadius.circular(14)),
+            child: Column(children: [
+              const Icon(Icons.account_balance_outlined, color: Colors.white38, size: 34),
+              const SizedBox(height: 8),
+              Text(tr('no_bank_accounts'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+            ]))
+        else
+          ..._bankAccounts.map((account) {
+            final status = String(account['status'] ?? 'pending').toLowerCase();
+            final selected = _selectedBankAccountId == account['id'];
+            final canSelect = status == 'approved';
+            final rawNumber = String(account['accountNumber'] ?? '');
+            final masked = rawNumber.length > 4 ? '${'•' * (rawNumber.length - 4)}${rawNumber.substring(rawNumber.length - 4)}' : rawNumber;
+            return InkWell(
+              onTap: canSelect ? () => setState(() => _selectedBankAccountId = account['id'] as String) : null,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: selected ? Colors.orange.withOpacity(.10) : Colors.white.withOpacity(.035),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: selected ? Colors.orange : Colors.white12, width: selected ? 1.4 : 1)),
+                child: Row(children: [
+                  Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? Colors.orange : Colors.white38),
+                  const SizedBox(width: 10),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(String(account['bankName'] ?? ''), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 3),
+                    Text(masked, style: const TextStyle(color: Colors.white70, letterSpacing: 1.2)),
+                    Text(String(account['accountHolderName'] ?? ''), style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                    if (status == 'rejected' && String(account['rejectionReason'] ?? '').isNotEmpty)
+                      Text(String(account['rejectionReason']), style: const TextStyle(color: Colors.redAccent, fontSize: 11)),
+                  ])),
+                  const SizedBox(width: 8),
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    _accountStatus(status),
+                    if (!canSelect) IconButton(
+                      visualDensity: VisualDensity.compact, tooltip: tr('remove'),
+                      onPressed: () => _removeBankAccount(account),
+                      icon: const Icon(Icons.delete_outline, color: Colors.white54, size: 19)),
+                  ]),
+                ]),
+              ),
+            );
+          }),
+        if (approved == 0 && !_loadingAccounts) ...[
+          const SizedBox(height: 10),
+          Text(tr('bank_account_approval_required'), style: const TextStyle(color: Colors.amberAccent, fontSize: 12, height: 1.4)),
+        ],
+        const SizedBox(height: 14),
+        SizedBox(width: double.infinity, child: OutlinedButton.icon(
+          onPressed: _savingAccount || _bankAccounts.length >= 5 ? null : _addBankAccount,
+          icon: const Icon(Icons.add_card_rounded),
+          label: Text(_savingAccount ? tr('saving') : tr('add_bank_account')),
+          style: OutlinedButton.styleFrom(foregroundColor: Colors.orange, side: const BorderSide(color: Colors.orange), padding: const EdgeInsets.symmetric(vertical: 13)),
+        )),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final hasApprovedAccount = _selectedBankAccount != null && _selectedBankAccount!['status'] == 'approved';
+    final insufficient = total > currentBalance;
     return Scaffold(
       backgroundColor: const Color(0xFF0A0A0A),
       appBar: AppBar(
         backgroundColor: Colors.orange,
-        title: Text('mtn_to_bank_title'.tr(), style: const TextStyle(color: Colors.black)),
-        iconTheme: const IconThemeData(color: Colors.black),
-        elevation: 0,
-      ),
+        title: Text('mtn_to_bank_title'.tr(), style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        iconTheme: const IconThemeData(color: Colors.black), elevation: 0),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(children: [
-                  Icon(Icons.account_balance_wallet, color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(width: 12),
-                  const Expanded(child: Text('Payment source: MYA wallet only. MTN and Orange APIs are not used for bank transfers.')),
-                ]),
-              ),
-            ),
-            _sectionTitle(tr('choose_bank')),
-            _buildDropdown(bankTypes, selectedbank, (val) => setState(() => selectedbank = val)),
-            _buildInput(
-              bankNumberController,
-              tr('bank_number'),
-              keyboard: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(12),
-                _bankNumberFormatter(),
-              ],
-            ),
-            _buildInput(nameController, tr('bankholder_name')),
-            _buildInput(phoneController, tr('phone_number'), keyboard: TextInputType.phone),
-Column(
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
-    _buildInput(amountController, tr('amount_xaf'), keyboard: TextInputType.number),
-
-    if (!useMoMoNumber && total > currentBalance)
-      Padding(
-        padding: const EdgeInsets.only(top: 4, left: 8),
-        child: Text(
-          tr('insufficient_funds'),
-          style: const TextStyle(color: Colors.red, fontSize: 14),
-        ),
-      ),
-  ],
-),
-            _buildInput(noteController, tr('note_optional')),
-            const SizedBox(height: 20),
-            _summarybank(amount, fee, total),
-            const SizedBox(height: 20),
-           ElevatedButton.icon(
-  onPressed: (!useMoMoNumber && total > currentBalance)
-      ? null // disable if insufficient fund
-      : () {
-          if (_validateFields()) {
-            _sendPayment();
-          }
-        },
-  icon: const Icon(Icons.send),
-  label: Text(tr('send_to_bank')),
-  style: ElevatedButton.styleFrom(
-    backgroundColor: (!useMoMoNumber && total > currentBalance)
-        ? Colors.grey // disabled state _buildInput(amountController,
-        : Colors.orange,
-    foregroundColor: (!useMoMoNumber && total > currentBalance)
-        ? Colors.white38
-        : Colors.black,
-    padding: const EdgeInsets.symmetric(horizontal: 94, vertical: 14),
-  ),
-),
-
-          ],
-        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(color: const Color(0xFF1D1D1D), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.orange.withOpacity(.25))),
+            child: Row(children: [
+              const Icon(Icons.shield_rounded, color: Colors.orange, size: 25),
+              const SizedBox(width: 12),
+              Expanded(child: Text(tr('wallet_bank_transfer_note'), style: const TextStyle(color: Colors.white70, height: 1.4, fontSize: 12))),
+            ])),
+          const SizedBox(height: 18),
+          _bankAccountSection(),
+          const SizedBox(height: 18),
+          _sectionTitle(tr('amount_xaf')),
+          _buildInput(amountController, tr('amount_xaf'), keyboard: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(9)]),
+          if (insufficient) Padding(padding: const EdgeInsets.only(top: 4, left: 8),
+            child: Text(tr('insufficient_funds'), style: const TextStyle(color: Colors.redAccent, fontSize: 13))),
+          _buildInput(noteController, tr('note_optional')),
+          const SizedBox(height: 20),
+          _summarybank(amount, fee, total),
+          const SizedBox(height: 20),
+          SizedBox(width: double.infinity, child: ElevatedButton.icon(
+            onPressed: (!hasApprovedAccount || _loadingAccounts || insufficient) ? null : () {
+              if (_validateFields()) _sendPayment();
+            },
+            icon: const Icon(Icons.lock_rounded), label: Text(tr('send_to_bank')),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange, disabledBackgroundColor: Colors.grey.shade800,
+              foregroundColor: Colors.black, disabledForegroundColor: Colors.white38,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+          )),
+          const SizedBox(height: 14),
+        ]),
       ),
     );
   }
@@ -430,10 +548,7 @@ Future<void> _sendPayment() async {
       'pin': pin,
       'amount': amountValue,
       'details': {
-        'bank': selectedbank,
-        'bankNumber': bankNumberController.text,
-        'bankHolder': nameController.text.trim(),
-        'phone': normalizePhoneNumber(phoneController.text.trim()),
+        'bankAccountId': _selectedBankAccountId,
         'note': noteController.text.trim(),
       },
     });
