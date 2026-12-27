@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
 import 'package:uuid/uuid.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -523,28 +521,6 @@ bool _validateFields() {
     );
   }
 
-  Widget _buildDropdown(List<String> items, String? value, ValueChanged<String?> onChanged) {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: Colors.grey[900],
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: DropdownButton<String>(
-        value: value,
-        hint: Text('choose_hint'.tr(), style: const TextStyle(color: Colors.white60)),
-        dropdownColor: Colors.black,
-        isExpanded: true,
-        underline: const SizedBox(),
-        icon: const Icon(Icons.keyboard_arrow_down, color: Colors.white),
-        style: const TextStyle(color: Colors.white),
-        onChanged: onChanged,
-        items: items.map((item) => DropdownMenuItem(value: item, child: Text(item))).toList(),
-      ),
-    );
-  }
-
 Widget _summarybank(double amount, double fee, double total) {
   final double percentPart = amount * (percentageFee / 100);
 
@@ -643,23 +619,6 @@ Future<void> _sendPayment() async {
     if (mounted) Navigator.of(context, rootNavigator: true).pop();
     if (mounted) _showResultDialog(success: false, message: e.toString());
   }
-}
-
-
-// Helper function for normalizing phone numbers Fee)
-String _normalizePhoneNumber(String raw) {
-  var cleaned = raw.replaceAll(RegExp(r'\D'), '');
-
-  if (cleaned.startsWith('237')) {
-    cleaned = cleaned.substring(3);
-  }
-
-  // Add back country code if missing (237)
-  if (!cleaned.startsWith('237')) {
-    cleaned = '237$cleaned';
-  }
-
-  return cleaned;
 }
 
 
@@ -768,19 +727,3 @@ void _showDialogWarning({required String title, required String message}) {
 
 }
 
-class _bankNumberFormatter extends TextInputFormatter {
-  // Add spaces every 4 digits for readability: 1234 5678 9012 3456
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    var digitsOnly = newValue.text.replaceAll(RegExp(r'\D'), '');
-    final buffer = StringBuffer();
-    for (int i = 0; i < digitsOnly.length; i++) {
-      if (i != 0 && i % 4 == 0) buffer.write(' ');
-      buffer.write(digitsOnly[i]);
-    }
-    return TextEditingValue(
-      text: buffer.toString(),
-      selection: TextSelection.collapsed(offset: buffer.length),
-    );
-  }
-}
