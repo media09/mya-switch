@@ -385,16 +385,12 @@ class QuickActionsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Three columns on phones, four on tablets. Each tile receives a
-        // strict width derived from the actual available viewport width.
-        final columns = constraints.maxWidth < 340
-            ? 2
-            : constraints.maxWidth < 720
-                ? 3
-                : 4;
-        const spacing = 8.0;
-        final itemWidth =
-            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        // Keep all four shortcuts on one row on every screen size.
+        // Each tile is constrained to exactly one quarter of the available
+        // width (minus the three gaps), preventing horizontal overflow.
+        const columns = 4;
+        const spacing = 6.0;
+        final itemWidth = (constraints.maxWidth - spacing * 3) / columns;
 
         final actions = <Widget>[
           _QuickAction(
