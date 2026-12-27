@@ -249,12 +249,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                         TextSpan(
                                             text: "Phone: ",
                                             style: TextStyle(
-                                                color: Colors.white70,
+                                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                                                 fontWeight: FontWeight.bold)),
                                         TextSpan(
                                             text: data['phone'] ?? '-',
                                             style: const TextStyle(
-                                                color: Colors.white)),
+                                                color: Theme.of(context).colorScheme.onSurface)),
                                       ],
                                     ),
                                   ),
