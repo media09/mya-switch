@@ -388,7 +388,7 @@ class QuickActionsRow extends StatelessWidget {
       children: [
        _QuickAction(
   icon: Icons.compare_arrows,
-  label: 'Envoie',
+  label: 'send_money'.tr(),
   isPrimary: true,
   onTap: () {
     Navigator.push(
@@ -399,12 +399,12 @@ class QuickActionsRow extends StatelessWidget {
 ),
         _QuickAction(
           icon: Icons.phone_android,
-          label: 'Recharge',
+          label: 'airtime_and_data'.tr(),
           onTap: onRecharge,
         ),
         _QuickAction(
           icon: Icons.credit_card,
-          label: 'Cartes',
+          label: 'prepaid_card_recharge'.tr(),
           onTap: () {
             Navigator.push(
                context,
@@ -414,7 +414,7 @@ class QuickActionsRow extends StatelessWidget {
         ),
         _QuickAction(
           icon: Icons.history,
-          label: 'Historique',
+          label: 'transaction_history'.tr(),
           onTap: () {
             Navigator.push(
               context,
