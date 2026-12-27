@@ -282,6 +282,8 @@ Future<void> _initiatePayment() async {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildInfoCard(),
+            const SizedBox(height: 14),
+            const WalletServiceNavigation(currentService: 'local_transfer'),
             const SizedBox(height: 24),
              Text('receiver_number'.tr(), style: TextStyle(fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface)),
             const SizedBox(height: 8),
