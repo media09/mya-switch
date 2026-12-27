@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:mya_switch/screens/airtime_purchase_page.dart';
+import 'package:mya_switch/screens/airtime_purchase_hub_page.dart';
 import 'package:mya_switch/screens/local_transfer_screen.dart';
 import 'package:mya_switch/screens/wallet_service_history_page.dart';
 
@@ -32,7 +32,7 @@ class WalletServiceNavigation extends StatelessWidget {
             Expanded(child: FilledButton.tonalIcon(
               onPressed: () => Navigator.push(context, MaterialPageRoute(
                 builder: (_) => isLocal
-                    ? const AirtimePurchasePage()
+                    ? const AirtimePurchaseHubPage()
                     : const LocalTransferScreen())),
               icon: Icon(isLocal ? Icons.phone_android : Icons.swap_horiz, size: 18),
               label: Text(isLocal ? 'buy_airtime_action'.tr() : 'local_transfer_title'.tr(),
