@@ -344,6 +344,11 @@ bool _validateFields() {
           const SizedBox(width: 10),
           Expanded(child: Text(tr('your_bank_accounts'), style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold))),
           Text('${_bankAccounts.length}/5', style: const TextStyle(color: Colors.white54, fontWeight: FontWeight.bold)),
+          IconButton(
+            tooltip: tr('refresh'),
+            onPressed: _loadingAccounts ? null : _loadBankAccounts,
+            icon: const Icon(Icons.refresh_rounded, color: Colors.orange, size: 20),
+          ),
         ]),
         const SizedBox(height: 6),
         Text(tr('bank_accounts_description'), style: const TextStyle(color: Colors.white60, fontSize: 12, height: 1.4)),
