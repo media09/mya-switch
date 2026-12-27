@@ -836,5 +836,11 @@
   "view_history_action": "View History",
   "airtime_history_title": "Airtime History",
   "local_transfer_history_title": "Local Transfer History",
-  "no_wallet_service_transactions": "No transactions found for this service yet."
+  "no_wallet_service_transactions": "No transactions found for this service yet.",
+  "bank_transfer_history_title": "Bank Transfer History",
+  "bank_transfer_history_button": "Transaction History",
+  "bank_transfer_search_hint": "Search bank, account holder or transaction ID",
+  "bank_transfer_no_transactions": "No bank transfer transactions found.",
+  "bank_transfer_history_load_failed": "Unable to load bank transfer history. Please try again.",
+  "rejection_reason": "Rejection reason"
 }
