@@ -908,6 +908,82 @@ module.exports = (admin) => {
   });
 
 
+  // Bank-account management is callable-only: clients can never set review status.
+  const addBankAccount = callable(async (data, context) => {
+    const uid = requireUser(context);
+    const bankName = String(data.bankName || "").trim().toUpperCase();
+    const accountNumber = String(data.accountNumber || "").replace(/\s/g, "");
+    const accountHolderName = String(data.accountHolderName || "").trim();
+    const phoneNumber = String(data.phoneNumber || "").replace(/[^0-9+]/g, "");
+    if (!["ACCESS BANK", "UBA BANK"].includes(bankName) ||
+        !/^[0-9]{6,30}$/.test(accountNumber) ||
+        !accountHolderName || accountHolderName.length > 120 ||
+        !/^\+?237[0-9]{9}$/.test(phoneNumber)) {
+      throw new HttpsError("invalid-argument", "Bank account details are invalid.");
+    }
+    const accountsRef = db.collection("users").doc(uid).collection("bank_accounts");
+    const accountRef = accountsRef.doc();
+    await db.runTransaction(async (tx) => {
+      const current = await tx.get(accountsRef);
+      if (current.size >= 5) {
+        throw new HttpsError("resource-exhausted", "You can save up to five bank accounts.");
+      }
+      const duplicate = current.docs.some((doc) =>
+        String(doc.get("bankName") || "").toUpperCase() === bankName &&
+        String(doc.get("accountNumber") || "") === accountNumber);
+      if (duplicate) {
+        throw new HttpsError("already-exists", "This bank account is already saved.");
+      }
+      tx.create(accountRef, {
+        userId: uid, bankName, accountNumber, accountHolderName, phoneNumber,
+        status: "pending", rejectionReason: "",
+        createdAt: FieldValue.serverTimestamp(),
+        reviewedAt: null, reviewedBy: null,
+      });
+    });
+    return {success: true, accountId: accountRef.id, status: "pending"};
+  });
+
+  const listBankAccounts = callable(async (data, context) => {
+    const uid = requireUser(context);
+    const snapshot = await db.collection("users").doc(uid)
+      .collection("bank_accounts").orderBy("createdAt", "desc").get();
+    return {
+      accounts: snapshot.docs.map((doc) => {
+        const value = doc.data();
+        return {
+          id: doc.id, bankName: value.bankName || "",
+          accountNumber: value.accountNumber || "",
+          accountHolderName: value.accountHolderName || "",
+          phoneNumber: value.phoneNumber || "",
+          status: value.status || "pending",
+          rejectionReason: value.rejectionReason || "",
+          createdAt: value.createdAt && typeof value.createdAt.toMillis === "function" ?
+            value.createdAt.toMillis() : null,
+        };
+      }),
+    };
+  });
+
+  const deleteBankAccount = callable(async (data, context) => {
+    const uid = requireUser(context);
+    const accountId = String(data.accountId || "").trim();
+    if (!/^[A-Za-z0-9_-]{1,150}$/.test(accountId)) {
+      throw new HttpsError("invalid-argument", "Invalid bank account reference.");
+    }
+    const accountRef = db.collection("users").doc(uid).collection("bank_accounts").doc(accountId);
+    await db.runTransaction(async (tx) => {
+      const account = await tx.get(accountRef);
+      if (!account.exists) throw new HttpsError("not-found", "Bank account not found.");
+      const status = String(account.get("status") || "pending").toLowerCase();
+      if (!["pending", "rejected"].includes(status)) {
+        throw new HttpsError("failed-precondition", "Only pending or rejected accounts can be removed.");
+      }
+      tx.delete(accountRef);
+    });
+    return {success: true};
+  });
+
   // All wallet-funded app services use the same server-side PIN verifier and
   // atomically debit the existing wallet while creating the existing request document.
   const createWalletFundDebit = callable(async (data, context) => {
@@ -931,11 +1007,15 @@ module.exports = (admin) => {
     const feeRef = db.collection("fees").doc(FEE_DOC_ID);
     const collectionName = operation === "western_union_send" ? "west_union" : "mtn_payments";
     const transactionRef = db.collection(collectionName).doc(requestId);
+    const bankAccountId = operation === "bank_transfer" ? String(details.bankAccountId || "").trim() : "";
+    const bankAccountRef = operation === "bank_transfer" && bankAccountId ?
+      userRef.collection("bank_accounts").doc(bankAccountId) : null;
     return db.runTransaction(async (tx) => {
-      const [existing, userSnap, feeSnap, kycSnap] = await Promise.all([
+      const [existing, userSnap, feeSnap, kycSnap, bankAccountSnap] = await Promise.all([
         tx.get(transactionRef), tx.get(userRef), tx.get(feeRef),
         tx.get(db.collection("kyc_submissions").where("user_id", "==", uid)
           .orderBy("timestamp", "desc").limit(1)),
+        bankAccountRef ? tx.get(bankAccountRef) : Promise.resolve(null),
       ]);
       if (existing.exists) {
         const sameOwner = existing.get("user_id") === uid;
@@ -958,8 +1038,8 @@ module.exports = (admin) => {
             (operation === "prepaid_card" ?
               existing.get("card") === String(details.card || "") &&
                 String(existing.get("cardNumber") || "") === String(details.cardNumber || "").replace(/\s/g, "") :
-              existing.get("bank") === String(details.bank || "") &&
-                String(existing.get("bankNumber") || "") === String(details.bankNumber || "").trim());
+              existing.get("service_type") === "bank_transfer" &&
+                String(existing.get("bank_account_id") || "") === bankAccountId);
         if (!sameOwner || !sameAmount || !sameOperation) {
           throw new HttpsError("already-exists", "This transaction reference belongs to a different request.");
         }
@@ -1037,18 +1117,27 @@ module.exports = (admin) => {
           timestamp: now, wallet_debited: true, refunded: false,
         };
       } else if (operation === "bank_transfer") {
-        const bank = String(details.bank || "");
-        const bankNumber = String(details.bankNumber || "").trim();
-        const holder = String(details.bankHolder || "").trim();
-        const phone = String(details.phone || "").trim();
-        if (!["ACCESS BANK", "UBA BANK"].includes(bank) || !bankNumber ||
-            bankNumber.length > 40 || !holder || holder.length > 120 ||
-            !/^\+?[0-9]{8,16}$/.test(phone)) {
-          throw new HttpsError("invalid-argument", "Bank transfer details are invalid.");
+        if (!bankAccountId || !bankAccountSnap || !bankAccountSnap.exists) {
+          throw new HttpsError("failed-precondition", "Add a bank account before requesting a transfer.");
+        }
+        const account = bankAccountSnap.data();
+        const bank = String(account.bankName || "").toUpperCase();
+        const bankNumber = String(account.accountNumber || "");
+        const holder = String(account.accountHolderName || "").trim();
+        const phone = String(account.phoneNumber || "").trim();
+        if (String(account.userId || "") !== uid ||
+            String(account.status || "").toLowerCase() !== "approved") {
+          throw new HttpsError("failed-precondition", "This bank account has not been approved yet.");
+        }
+        if (!["ACCESS BANK", "UBA BANK"].includes(bank) ||
+            !/^[0-9]{6,30}$/.test(bankNumber) || !holder || holder.length > 120 ||
+            !/^\+?237[0-9]{9}$/.test(phone)) {
+          throw new HttpsError("failed-precondition", "The approved bank account details are invalid.");
         }
         record = {
           transactionId: requestId, user_id: uid, userEmail: String(userSnap.get("email") || ""),
           fullName, service_type: "bank_transfer", type: "bank_transfer",
+          bank_account_id: bankAccountId,
           bank, bankNumber, bankHolder: holder, phone, amount,
           fixed_fee: fixedFee, percentage_fee: percentage, fee, total,
           note: String(details.note || "").slice(0, 500),
@@ -1190,6 +1279,9 @@ module.exports = (admin) => {
     setWithdrawalPin,
     createWithdrawal,
     createWalletFundDebit,
+    addBankAccount,
+    listBankAccounts,
+    deleteBankAccount,
     adminProcessWalletFundRequest,
     createVertoTransfer,
     listAdminFinancialQueue,
