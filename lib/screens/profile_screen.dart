@@ -152,7 +152,7 @@ class _ProfilePageState extends State<ProfilePage> {
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (_loading) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.orange)),
                 if (!_loading) Text(_kycLabel(), style: TextStyle(color: _kycColor(), fontSize: 12)),
-                const Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ])),
             _tile('my_kyc_documents'.tr(), Icons.folder_open, () => _open(const KycDocumentsPage())),
             const SizedBox(height: 18),
@@ -175,7 +175,7 @@ class _ProfilePageState extends State<ProfilePage> {
               label: Text('logout'.tr(), style: const TextStyle(color: Colors.redAccent)),
               style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.redAccent), padding: const EdgeInsets.symmetric(vertical: 14))),
             const SizedBox(height: 12),
-            Center(child: Text('mya_switch_account_footer'.tr(), style: const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11))),
+            Center(child: Text('mya_switch_account_footer'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11))),
           ],
         ),
       ),
@@ -195,9 +195,9 @@ class _ProfilePageState extends State<ProfilePage> {
         const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_profileLoading ? 'loading'.tr() : fullName,
-            style: const TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 18, fontWeight: FontWeight.bold)),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 5),
-          Text(email, style: const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(email, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),
           const SizedBox(height: 3),
           Text(phone, style: const TextStyle(color: Colors.white54)),
         ])),
@@ -214,7 +214,7 @@ class _ProfilePageState extends State<ProfilePage> {
     color: Theme.of(context).colorScheme.surface, margin: const EdgeInsets.only(bottom: 7),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     child: ListTile(onTap: onTap, leading: Icon(icon, color: Colors.orange),
-      title: Text(title, style: const TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w500)),
+      title: Text(title, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w500)),
       trailing: trailing ?? const Icon(Icons.chevron_right, color: Colors.white54)),
   );
 }
