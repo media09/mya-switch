@@ -372,7 +372,7 @@
   "email_verified": "Email (vérifié)",
   "please_enter_phone_number": "Veuillez entrer votre numéro de téléphone",
   "failed_to_create_user": "Échec de la création de l'utilisateur.",
-  "signup_successful_verify_email": "Inscription réussie ! Veuillez vérifier votre email avant de vous connecter.",
+  "signup_successful_verify_email": "Inscription terminée, mais votre compte n’est pas encore activé. Nous avons envoyé un lien de vérification à votre adresse e-mail. Ouvrez votre boîte mail et cliquez sur ce lien pour vérifier votre adresse avant de vous connecter.",
   "email_already_in_use": "Email déjà utilisé.",
   "password_too_weak": "Le mot de passe est trop faible.",
   "signup_failed_error": "Échec de l'inscription : {0}",
