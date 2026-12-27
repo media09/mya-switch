@@ -253,7 +253,7 @@ bool _validateFields() {
               const SizedBox(height: 12),
               TextFormField(
                 controller: phone, keyboardType: TextInputType.phone, style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                decoration: InputDecoration(labelText: tr('phone_number'), hintText: '+237 6XX XXX XXX', labelStyle: const TextStyle(color: Colors.white70)),
+                decoration: InputDecoration(labelText: tr('phone_number'), hintText: '+237 6XX XXX XXX', labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 validator: (v) => RegExp(r'^\+?237[0-9]{9}$').hasMatch(normalizePhoneNumber(v ?? '')) ? null : tr('phone_number_invalid'),
               ),
             ])),
