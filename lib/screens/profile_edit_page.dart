@@ -60,17 +60,17 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFF0A0A0A),
-    appBar: AppBar(backgroundColor: Colors.orange, foregroundColor: Colors.black, title: Text('personal_information'.tr())),
+    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+    appBar: AppBar(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary, title: Text('personal_information'.tr())),
     body: _loading ? const Center(child: CircularProgressIndicator(color: Colors.orange))
       : ListView(padding: const EdgeInsets.all(20), children: [
-        Text('edit_profile_note'.tr(), style: const TextStyle(color: Colors.white60)),
+        Text('edit_profile_note'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 20),
         Form(key: _formKey, child: TextFormField(
           controller: _nameController, textCapitalization: TextCapitalization.words,
-          style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(labelText: 'full_name'.tr(), labelStyle: const TextStyle(color: Colors.white70),
-            filled: true, fillColor: const Color(0xFF171717), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+          decoration: InputDecoration(labelText: 'full_name'.tr(), labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            filled: true, fillColor: Theme.of(context).colorScheme.surfaceContainerLow, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
           validator: (value) => value == null || value.trim().length < 2 ? 'please_enter_full_name'.tr() : null,
         )),
         const SizedBox(height: 14),
@@ -79,17 +79,17 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
         _readOnlyField('phone'.tr(), _phone),
         const SizedBox(height: 24),
         ElevatedButton.icon(onPressed: _saving ? null : _save,
-          icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black)) : const Icon(Icons.save),
+          icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary)) : const Icon(Icons.save),
           label: Text(_saving ? 'saving'.tr() : 'save'.tr()),
-          style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14))),
+          style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary, padding: const EdgeInsets.symmetric(vertical: 14))),
       ]),
   );
 
   Widget _readOnlyField(String label, String value) => Container(
-    padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF171717), borderRadius: BorderRadius.circular(12)),
+    padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(12)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-      const SizedBox(height: 5), Text(value, style: const TextStyle(color: Colors.white)),
+      Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+      const SizedBox(height: 5), Text(value, style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
     ]),
   );
 }
