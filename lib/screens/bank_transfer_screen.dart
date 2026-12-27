@@ -363,10 +363,10 @@ bool _validateFields() {
             ]))
         else
           ..._bankAccounts.map((account) {
-            final status = String(account['status'] ?? 'pending').toLowerCase();
+            final status = (account['status'] ?? 'pending').toString().toLowerCase();
             final selected = _selectedBankAccountId == account['id'];
             final canSelect = status == 'approved';
-            final rawNumber = String(account['accountNumber'] ?? '');
+            final rawNumber = (account['accountNumber'] ?? '').toString();
             final masked = rawNumber.length > 4 ? List.filled(rawNumber.length - 4, '•').join() + rawNumber.substring(rawNumber.length - 4) : rawNumber;
             return InkWell(
               onTap: canSelect ? () => setState(() => _selectedBankAccountId = account['id'] as String) : null,
@@ -381,12 +381,12 @@ bool _validateFields() {
                   Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? Colors.orange : Colors.white38),
                   const SizedBox(width: 10),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(String(account['bankName'] ?? ''), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    Text((account['bankName'] ?? '').toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 3),
                     Text(masked, style: const TextStyle(color: Colors.white70, letterSpacing: 1.2)),
-                    Text(String(account['accountHolderName'] ?? ''), style: const TextStyle(color: Colors.white54, fontSize: 11)),
-                    if (status == 'rejected' && String(account['rejectionReason'] ?? '').isNotEmpty)
-                      Text(String(account['rejectionReason']), style: const TextStyle(color: Colors.redAccent, fontSize: 11)),
+                    Text((account['accountHolderName'] ?? '').toString(), style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                    if (status == 'rejected' && (account['rejectionReason'] ?? '').toString().isNotEmpty)
+                      Text((account['rejectionReason'] ?? '').toString(), style: const TextStyle(color: Colors.redAccent, fontSize: 11)),
                   ])),
                   const SizedBox(width: 8),
                   Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
