@@ -139,7 +139,7 @@ Future<void> _checkAuthAndFetchData() async {
       title: Center(
         child: Text(
           'WESTERN UNION',
-          style: const TextStyle(
+          style: TextStyle(
             color: Theme.of(context).colorScheme.primary,
             fontSize: 18,
             fontWeight: FontWeight.bold,
