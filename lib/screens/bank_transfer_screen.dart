@@ -526,23 +526,14 @@ Widget _summarybank(double amount, double fee, double total) {
 
 
 
-Future<String?> _askWalletPin() async {
-  final controller = TextEditingController();
-  final pin = await showDialog<String>(
+Future<String?> _askWalletPin() {
+  // The dialog owns its controller until its route is fully removed.
+  // Disposing it immediately after showDialog returns can race the reverse
+  // transition and cause a transient Flutter framework error.
+  return showDialog<String>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: const Text('Confirm wallet debit'),
-      content: TextField(controller: controller, keyboardType: TextInputType.number,
-        obscureText: true, maxLength: 4,
-        decoration: const InputDecoration(labelText: '4-digit PIN')),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-        TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Confirm')),
-      ],
-    ),
+    builder: (_) => const _WalletPinDialog(),
   );
-  controller.dispose();
-  return pin;
 }
 
 Future<void> _sendPayment() async {
@@ -670,6 +661,51 @@ void _showDialogWarning({required String title, required String message}) {
 }
 
 
+}
+
+/// Self-contained wallet PIN dialog.
+///
+/// The TextEditingController is disposed with the dialog widget, after the
+/// route transition has completed, rather than as soon as showDialog returns.
+class _WalletPinDialog extends StatefulWidget {
+  const _WalletPinDialog();
+
+  @override
+  State<_WalletPinDialog> createState() => _WalletPinDialogState();
+}
+
+class _WalletPinDialogState extends State<_WalletPinDialog> {
+  final _pinController = TextEditingController();
+
+  @override
+  void dispose() {
+    _pinController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Confirm wallet debit'),
+      content: TextField(
+        controller: _pinController,
+        keyboardType: TextInputType.number,
+        obscureText: true,
+        maxLength: 4,
+        decoration: const InputDecoration(labelText: '4-digit PIN'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(_pinController.text),
+          child: const Text('Confirm'),
+        ),
+      ],
+    );
+  }
 }
 
 /// Self-contained Add Bank Account dialog.
