@@ -213,82 +213,42 @@ bool _validateFields() {
       _showResultDialog(success: false, message: tr('bank_account_limit'));
       return;
     }
-    final number = TextEditingController();
-    final holder = TextEditingController();
-    final phone = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-    String bank = 'ACCESS BANK';
+
     final result = await showDialog<Map<String, String>>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, refresh) => AlertDialog(
-          backgroundColor: Theme.of(context).colorScheme.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-          title: Text(tr('add_bank_account'), style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold)),
-          content: Form(
-            key: formKey,
-            child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-              DropdownButtonFormField<String>(
-                value: bank, dropdownColor: Theme.of(context).colorScheme.surface,
-                decoration: InputDecoration(labelText: tr('bank_name'), labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                items: ['ACCESS BANK', 'UBA BANK'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-                onChanged: (v) => refresh(() => bank = v ?? bank),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: number, keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(30)],
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                decoration: InputDecoration(labelText: tr('bank_number'), labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                validator: (v) => v == null || !RegExp(r'^[0-9]{6,30}$').hasMatch(v.trim()) ? tr('bank_number_invalid') : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: holder, textCapitalization: TextCapitalization.words,
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                decoration: InputDecoration(labelText: tr('bankholder_name'), labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                validator: (v) => v == null || v.trim().isEmpty ? tr('bankholder_name_required') : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: phone, keyboardType: TextInputType.phone, style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                decoration: InputDecoration(labelText: tr('phone_number'), hintText: '+237 6XX XXX XXX', labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                validator: (v) => RegExp(r'^\+?237[0-9]{9}$').hasMatch(normalizePhoneNumber(v ?? '')) ? null : tr('phone_number_invalid'),
-              ),
-            ])),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('cancel_btn'))),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary),
-              onPressed: () {
-                if (formKey.currentState?.validate() ?? false) {
-                  Navigator.pop(dialogContext, {
-                    'bankName': bank, 'accountNumber': number.text.trim(),
-                    'accountHolderName': holder.text.trim(), 'phoneNumber': normalizePhoneNumber(phone.text.trim()),
-                  });
-                }
-              },
-              child: Text(tr('save_bank_account')),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => const _AddBankAccountDialog(),
     );
-    number.dispose(); holder.dispose(); phone.dispose();
+
     if (result == null || !mounted) return;
+
     setState(() => _savingAccount = true);
     try {
-      await FirebaseFunctions.instance.httpsCallable('addBankAccount').call(result);
+      await FirebaseFunctions.instance
+          .httpsCallable('addBankAccount')
+          .call(result);
       await _loadBankAccounts();
-      if (mounted) await showAnimatedFeedbackDialog(
-        context: context, success: true, title: tr('bank_account_submitted_title'),
-        message: tr('bank_account_submitted_message'));
+      if (mounted) {
+        await showAnimatedFeedbackDialog(
+          context: context,
+          success: true,
+          title: tr('bank_account_submitted_title'),
+          message: tr('bank_account_submitted_message'),
+        );
+      }
     } on FirebaseFunctionsException catch (e) {
-      if (mounted) _showResultDialog(success: false, message: e.message ?? tr('bank_account_save_failed'));
+      if (mounted) {
+        _showResultDialog(
+          success: false,
+          message: e.message ?? tr('bank_account_save_failed'),
+        );
+      }
     } catch (_) {
-      if (mounted) _showResultDialog(success: false, message: tr('bank_account_save_failed'));
+      if (mounted) {
+        _showResultDialog(
+          success: false,
+          message: tr('bank_account_save_failed'),
+        );
+      }
     } finally {
       if (mounted) setState(() => _savingAccount = false);
     }
@@ -713,3 +673,146 @@ void _showDialogWarning({required String title, required String message}) {
 
 }
 
+/// Owns the Add Bank Account form controllers for the full dialog lifecycle.
+class _AddBankAccountDialog extends StatefulWidget {
+  const _AddBankAccountDialog();
+
+  @override
+  State<_AddBankAccountDialog> createState() => _AddBankAccountDialogState();
+}
+
+class _AddBankAccountDialogState extends State<_AddBankAccountDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _numberController = TextEditingController();
+  final _holderController = TextEditingController();
+  final _phoneController = TextEditingController();
+
+  String _bank = 'ACCESS BANK';
+
+  String _normalizePhoneNumber(String input) {
+    var number = input.trim().replaceAll(RegExp(r'[^\\d+]'), '');
+    if (number.startsWith('+237')) return number;
+    if (number.startsWith('237')) return '+$number';
+    if (number.startsWith('0')) return '+237${number.substring(1)}';
+    return '+237$number';
+  }
+
+  @override
+  void dispose() {
+    _numberController.dispose();
+    _holderController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AlertDialog(
+      backgroundColor: scheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: Text(
+        tr('add_bank_account'),
+        style: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.bold),
+      ),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                value: _bank,
+                dropdownColor: scheme.surface,
+                decoration: InputDecoration(
+                  labelText: tr('bank_name'),
+                  labelStyle: TextStyle(color: scheme.onSurfaceVariant),
+                ),
+                style: TextStyle(color: scheme.onSurface),
+                items: ['ACCESS BANK', 'UBA BANK']
+                    .map((value) => DropdownMenuItem(
+                          value: value,
+                          child: Text(value),
+                        ))
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) setState(() => _bank = value);
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _numberController,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(30),
+                ],
+                style: TextStyle(color: scheme.onSurface),
+                decoration: InputDecoration(
+                  labelText: tr('bank_number'),
+                  labelStyle: TextStyle(color: scheme.onSurfaceVariant),
+                ),
+                validator: (value) =>
+                    value == null ||
+                            !RegExp(r'^[0-9]{6,30}$').hasMatch(value.trim())
+                        ? tr('bank_number_invalid')
+                        : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _holderController,
+                textCapitalization: TextCapitalization.words,
+                style: TextStyle(color: scheme.onSurface),
+                decoration: InputDecoration(
+                  labelText: tr('bankholder_name'),
+                  labelStyle: TextStyle(color: scheme.onSurfaceVariant),
+                ),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? tr('bankholder_name_required')
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _phoneController,
+                keyboardType: TextInputType.phone,
+                style: TextStyle(color: scheme.onSurface),
+                decoration: InputDecoration(
+                  labelText: tr('phone_number'),
+                  hintText: '+237 6XX XXX XXX',
+                  labelStyle: TextStyle(color: scheme.onSurfaceVariant),
+                ),
+                validator: (value) =>
+                    RegExp(r'^\\+?237[0-9]{9}$')
+                            .hasMatch(_normalizePhoneNumber(value ?? ''))
+                        ? null
+                        : tr('phone_number_invalid'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(tr('cancel_btn')),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: scheme.primary,
+            foregroundColor: scheme.onPrimary,
+          ),
+          onPressed: () {
+            if (!(_formKey.currentState?.validate() ?? false)) return;
+            Navigator.of(context).pop({
+              'bankName': _bank,
+              'accountNumber': _numberController.text.trim(),
+              'accountHolderName': _holderController.text.trim(),
+              'phoneNumber': _normalizePhoneNumber(_phoneController.text.trim()),
+            });
+          },
+          child: Text(tr('save_bank_account')),
+        ),
+      ],
+    );
+  }
+}
