@@ -397,7 +397,7 @@ SizedBox(
       elevation: 4,
     ),
     child: _isSubmitting
-        ? const SizedBox(
+        ? SizedBox(
             width: 20,
             height: 20,
             child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary),
