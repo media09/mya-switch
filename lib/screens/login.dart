@@ -280,7 +280,7 @@ hintText: 'phone'.tr(),
             decoration: InputDecoration(
               hintText: 'email'.tr(),
               filled: true,
-              fillColor: darkSurface,
+              fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
               border: const UnderlineInputBorder(),
             ),
             validator: (value) {
@@ -300,7 +300,7 @@ hintText: 'phone'.tr(),
             decoration: InputDecoration(
               hintText: 'password'.tr(),
               filled: true,
-              fillColor: darkSurface,
+              fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
               border: const UnderlineInputBorder(),
               suffixIcon: IconButton(
                 icon: Icon(
