@@ -19,6 +19,197 @@ import 'package:mya_switch/prepaid_trans/my_transactions_page.dart';
 import 'package:mya_switch/verto_transfer/SendMoneyHomePage.dart';
 
 
+class _WalletTopUpDialog extends StatefulWidget {
+  final double feePercentage;
+
+  const _WalletTopUpDialog({required this.feePercentage});
+
+  @override
+  State<_WalletTopUpDialog> createState() => _WalletTopUpDialogState();
+}
+
+class _WalletTopUpDialogState extends State<_WalletTopUpDialog> {
+  final TextEditingController _numberController = TextEditingController();
+  final TextEditingController _amountController = TextEditingController();
+
+  double _fee = 0;
+  double _total = 0;
+
+  @override
+  void dispose() {
+    _numberController.dispose();
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  void _updateFee() {
+    final parsed = double.tryParse(_amountController.text) ?? 0;
+    final fee = parsed * widget.feePercentage;
+    setState(() {
+      _fee = fee;
+      _total = parsed + fee;
+    });
+  }
+
+  void _submit() {
+    final phone = _numberController.text.trim();
+    final amountText = _amountController.text.trim();
+    final parsedAmount = double.tryParse(amountText);
+
+    if (phone.isEmpty || parsedAmount == null || parsedAmount <= 0) {
+      showAnimatedFeedbackDialog(
+        context: context,
+        success: false,
+        message: "please_fill_all_fields".tr(),
+      );
+      return;
+    }
+
+    if (parsedAmount != parsedAmount.roundToDouble()) {
+      showAnimatedFeedbackDialog(
+        context: context,
+        success: false,
+        message: "enter_valid_amount".tr(),
+      );
+      return;
+    }
+
+    Navigator.pop(context, {
+      'phone': phone,
+      'amount': parsedAmount,
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  const Spacer(),
+                  IconButton(
+                    icon: Icon(
+                      Icons.close,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                    onPressed: () {
+                      FocusScope.of(context).unfocus();
+                      Navigator.pop(context);
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                "add_funds_to_account".tr(),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: _numberController,
+                keyboardType: TextInputType.phone,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+                decoration: InputDecoration(
+                  hintText: "enter_mtn_number".tr(),
+                  hintStyle: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  filled: true,
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _amountController,
+                keyboardType: TextInputType.number,
+                onChanged: (_) => _updateFee(),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+                decoration: InputDecoration(
+                  hintText: "enter_amount".tr(),
+                  hintStyle: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  filled: true,
+                  fillColor: Colors.grey,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (_amountController.text.isNotEmpty)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "${'wallet_credit_amount'.tr()}: ${double.tryParse(_amountController.text)?.toStringAsFixed(0) ?? '0'} XAF",
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      "${'fee'.tr()}: ${_fee.toStringAsFixed(0)} XAF",
+                      style: const TextStyle(
+                        color: Colors.orangeAccent,
+                        fontSize: 14,
+                      ),
+                    ),
+                    Text(
+                      "${'total'.tr()}: ${_total.toStringAsFixed(0)} XAF",
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              // The former disabled "account" field is intentionally hidden.
+              // It was display-only and is not part of the top-up request.
+              const SizedBox(height: 20),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 40,
+                    vertical: 14,
+                  ),
+                ),
+                onPressed: _submit,
+                child: Text("fund".tr()),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class MainBoardScreen extends StatefulWidget {
   const MainBoardScreen({super.key});
 
@@ -156,195 +347,33 @@ void _detectCarrier(String number) {
 
 
   Future<void> _showFundModal(BuildContext context) async {
-  final numberController = TextEditingController();
-  final amountController = TextEditingController();
-
-  double fee = 0;
-  double total = 0;
-
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null) {
-    showAnimatedFeedbackDialog(context: context, success: false, message: "user_not_logged_in".tr());;
-    return;
-  }
-
-  final feePercentage = await _getMoMoFeePercentage();
-
-  final topUpDetails = await showDialog<Map<String, dynamic>>(
-    context: context,
-    barrierDismissible: true,
-    builder: (context) {
-      return StatefulBuilder(
-        builder: (context, setModalState) {
-          void _updateFee() {
-            final parsed = double.tryParse(amountController.text) ?? 0;
-            final f = parsed * feePercentage;
-            final t = parsed + f;
-            setModalState(() {
-              fee = f;
-              total = t;
-            });
-          }
-
-          return Dialog(
-            backgroundColor: Theme.of(context).colorScheme.surface,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
-            child: SingleChildScrollView(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        const Spacer(),
-                        IconButton(
-                          icon: Icon(Icons.close, color: Theme.of(context).colorScheme.onSurface),
-                          onPressed: () => Navigator.pop(context),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      "add_funds_to_account".tr(),
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    TextField(
-                      controller: numberController,
-                      keyboardType: TextInputType.phone,
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                      decoration: InputDecoration(
-                        hintText: "enter_mtn_number".tr(),
-                        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                        filled: true,
-                        fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: amountController,
-                      keyboardType: TextInputType.number,
-                      onChanged: (_) => _updateFee(),
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                      decoration: InputDecoration(
-                        hintText: "enter_amount".tr(),
-                        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                        filled: true,
-                        fillColor: Colors.grey,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-
-                    // 👇 Display Fee and Total dynamically
-                    const SizedBox(height: 8),
-                    if (amountController.text.isNotEmpty)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "${'wallet_credit_amount'.tr()}: ${double.tryParse(amountController.text)?.toStringAsFixed(0) ?? '0'} XAF",
-                            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14, fontWeight: FontWeight.w600),
-                          ),
-                          Text(
-                            "${'fee'.tr()}: ${fee.toStringAsFixed(0)} XAF",
-                            style: const TextStyle(color: Colors.orangeAccent, fontSize: 14),
-                          ),
-                          Text(
-                            "${'total'.tr()}: ${total.toStringAsFixed(0)} XAF",
-                            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
-                          ),
-                        ],
-                      ),
-
-                    const SizedBox(height: 15),
-                    TextField(
-                      enabled: false,
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                      decoration: InputDecoration(
-                        hintText: "account".tr(),
-                        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                        filled: true,
-                        fillColor: Colors.grey,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Theme.of(context).colorScheme.primary,
-                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 40,
-                          vertical: 14,
-                        ),
-                      ),
-                      onPressed: () {
-                        final phone = numberController.text.trim();
-                        final amountText = amountController.text.trim();
-                        final parsedAmount = double.tryParse(amountText);
-
-                        if (phone.isEmpty || parsedAmount == null || parsedAmount <= 0) {
-                          showAnimatedFeedbackDialog(context: context, success: false, message: "please_fill_all_fields".tr());
-                          return;
-                        }
-                        if (parsedAmount != parsedAmount.roundToDouble()) {
-                          showAnimatedFeedbackDialog(context: context, success: false, message: "enter_valid_amount".tr());
-                          return;
-                        }
-
-                        _detectCarrier(phone);
-
-                        if (carrier != 'MTN') {
-                          showAnimatedFeedbackDialog(context: context, success: false, message: "only_mtn_supported".tr());;
-                          return;
-                        }
-
-                        Navigator.pop(context, {
-                          'phone': phone,
-                          'amount': parsedAmount,
-                        });
-                      },
-                      child: Text("fund".tr()),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      showAnimatedFeedbackDialog(
+        context: context,
+        success: false,
+        message: "user_not_logged_in".tr(),
       );
-    },
-  );
+      return;
+    }
 
-  numberController.dispose();
-  amountController.dispose();
+    final feePercentage = await _getMoMoFeePercentage();
+    if (!mounted) return;
 
-  // Start provider processing after the input dialog has completely closed.
-  // Avoid replacing a route while its dialog subtree is deactivating.
-  if (!mounted || topUpDetails == null) return;
-  await _processMoMoPayment(
-    topUpDetails['phone'] as String,
-    (topUpDetails['amount'] as num).toDouble(),
-  );
-}
+    final topUpDetails = await showDialog<Map<String, dynamic>>(
+      context: context,
+      barrierDismissible: true,
+      builder: (_) => _WalletTopUpDialog(feePercentage: feePercentage),
+    );
 
-
+    // The dialog owns and disposes its controllers with its widget lifecycle.
+    // Start provider processing only after the dialog has fully closed.
+    if (!mounted || topUpDetails == null) return;
+    await _processMoMoPayment(
+      topUpDetails['phone'] as String,
+      (topUpDetails['amount'] as num).toDouble(),
+    );
+  }
 
   /* ─────────────────────────  PAYMENT CORE  ───────────────────────── */
 Future<void> _reconcilePendingWalletTopUps() async {
