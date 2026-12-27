@@ -107,7 +107,7 @@ Future<void> _checkAuthAndFetchData() async {
                   children:  [
                     WelcomeHeader(),
                     SizedBox(height: 18),
-                    QuickActionsRow(onRecharge: () => widget.onTabChange(2)),
+                    QuickActionsRow(onRecharge: () => widget.onTabChange(1)),
                     SizedBox(height: 22),
                     SectionHeader(text: tr('available_services')),
                     SizedBox(height: 12),
