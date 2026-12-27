@@ -222,6 +222,7 @@ exports.sendApprovalEmail = functions.firestore
 
 // Secure financial operations: callable functions with server-side PIN and admin authorization.
 Object.assign(exports, require("./financial_security")(admin));
+Object.assign(exports, require("./bank_accounts")(admin));
 Object.assign(exports, require("./wallet_topup")(admin));
 Object.assign(exports, require("./kyc_notifications")(admin));
 Object.assign(exports, require("./phone_registry"));
