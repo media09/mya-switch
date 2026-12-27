@@ -164,9 +164,19 @@ class _WalletTopUpDialogState extends State<_WalletTopUpDialog> {
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   filled: true,
-                  fillColor: Colors.grey,
-                  border: OutlineInputBorder(
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
+                  enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: Theme.of(context).colorScheme.primary,
+                      width: 1.8,
+                    ),
                   ),
                 ),
               ),
