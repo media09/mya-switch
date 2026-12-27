@@ -149,7 +149,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.primary,
-        title: const Text(
+        title: Text(
           'Admin Dashboard - Transactions',
           style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.bold),
         ),
@@ -232,7 +232,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                   Text.rich(
                                     TextSpan(
                                       children: [
-                                        const TextSpan(
+                                        TextSpan(
                                             text: "Transaction ID: ",
                                             style: TextStyle(
                                                 color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -246,7 +246,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                   Text.rich(
                                     TextSpan(
                                       children: [
-                                        const TextSpan(
+                                        TextSpan(
                                             text: "Phone: ",
                                             style: TextStyle(
                                                 color: Colors.white70,
@@ -261,7 +261,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                   Text.rich(
                                     TextSpan(
                                       children: [
-                                        const TextSpan(
+                                        TextSpan(
                                             text: "Card Type: ",
                                             style: TextStyle(
                                                 color: Colors.white70,
@@ -276,7 +276,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                   Text.rich(
                                     TextSpan(
                                       children: [
-                                        const TextSpan(
+                                        TextSpan(
                                             text: "Amount: ",
                                             style: TextStyle(
                                                 color: Colors.white70,
