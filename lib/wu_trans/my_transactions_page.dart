@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:my_switch/theme.dart';
 import 'transaction_list.dart';
 
 class MyTransactionsPage extends StatefulWidget {
@@ -22,7 +23,14 @@ class _MyTransactionsPageState extends State<MyTransactionsPage>
     _tabController = TabController(length: 2, vsync: this);
   }
 
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
   Widget _buildFilterChips(String type) {
+    final scheme = Theme.of(context).colorScheme;
     final selected = type == 'send' ? sendFilter : receiveFilter;
     final onSelect = (String val) {
       setState(() {
@@ -33,19 +41,26 @@ class _MyTransactionsPageState extends State<MyTransactionsPage>
 
     return Wrap(
       spacing: 8,
+      runSpacing: 8,
       children: ['all', 'pending', 'approved', 'rejected'].map((status) {
         final isSelected = selected == status;
         return ChoiceChip(
-          label: Text(
-            status.tr(),
-            style: TextStyle(
-              color: isSelected ? Colors.white : Colors.grey[300],
-            ),
-          ),
+          label: Text(status.tr()),
           selected: isSelected,
           onSelected: (_) => onSelect(status),
-          selectedColor: Theme.of(context).colorScheme.primary,
-          backgroundColor: Colors.grey[800],
+          selectedColor: MyaColors.brand,
+          backgroundColor: scheme.surfaceContainerLow,
+          side: BorderSide(
+            color: isSelected ? MyaColors.brand : scheme.outline,
+          ),
+          labelStyle: TextStyle(
+            color: isSelected
+                ? scheme.onPrimary
+                : scheme.onSurface,
+            fontWeight: FontWeight.w600,
+          ),
+          showCheckmark: isSelected,
+          checkmarkColor: scheme.onPrimary,
         );
       }).toList(),
     );
@@ -54,18 +69,18 @@ class _MyTransactionsPageState extends State<MyTransactionsPage>
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return const SizedBox(); // Or redirect to login
+    if (user == null) return const SizedBox.shrink();
 
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: Colors.black,
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        title: Text('my_transactions'.tr(), style: const TextStyle(color: Colors.white)),
+        title: Text('my_transactions'.tr()),
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: Theme.of(context).colorScheme.primary,
-          labelColor: Theme.of(context).colorScheme.primary,
-          unselectedLabelColor: Colors.grey[500],
+          onTap: (_) => setState(() {}),
+          indicatorColor: scheme.primary,
+          labelColor: scheme.primary,
+          unselectedLabelColor: scheme.onSurfaceVariant,
           tabs: [
             Tab(text: 'send'.tr()),
             Tab(text: 'receive'.tr()),
@@ -74,12 +89,15 @@ class _MyTransactionsPageState extends State<MyTransactionsPage>
       ),
       body: Column(
         children: [
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: _tabController.index == 0
-                ? _buildFilterChips('send')
-                : _buildFilterChips('receive'),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _buildFilterChips(
+                _tabController.index == 0 ? 'send' : 'receive',
+              ),
+            ),
           ),
           const SizedBox(height: 8),
           Expanded(
