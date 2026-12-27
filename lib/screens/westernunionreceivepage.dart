@@ -302,7 +302,7 @@ class _WesternUnionReceivePageState extends State<WesternUnionReceivePage> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
               decoration: BoxDecoration(
-                color: Colors.grey[900],
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: Colors.orange),
               ),
@@ -313,7 +313,7 @@ class _WesternUnionReceivePageState extends State<WesternUnionReceivePage> {
                   Text(
                     tr('wallet_account'),
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
