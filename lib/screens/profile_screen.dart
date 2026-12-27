@@ -129,7 +129,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_user == null) return const Scaffold(backgroundColor: Color(0xFF0A0A0A), body: Center(child: CircularProgressIndicator()));
+    if (_user == null) return Scaffold(backgroundColor: Theme.of(context).scaffoldBackgroundColor, body: const Center(child: CircularProgressIndicator()));
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
@@ -199,7 +199,7 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 5),
           Text(email, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),
           const SizedBox(height: 3),
-          Text(phone, style: const TextStyle(color: Colors.white54)),
+          Text(phone, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ])),
         IconButton(tooltip: 'edit'.tr(), onPressed: () => _open(const ProfileEditPage()),
           icon: const Icon(Icons.edit_outlined, color: Colors.orange)),
@@ -215,6 +215,6 @@ class _ProfilePageState extends State<ProfilePage> {
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     child: ListTile(onTap: onTap, leading: Icon(icon, color: Colors.orange),
       title: Text(title, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w500)),
-      trailing: trailing ?? const Icon(Icons.chevron_right, color: Colors.white54)),
+      trailing: trailing ?? Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant)),
   );
 }
