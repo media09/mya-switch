@@ -33,7 +33,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
       if (!mounted) return;
       await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
         title: const Icon(Icons.check_circle, color: Colors.green, size: 56),
-        content: Text('password_updated_successfully'.tr(), style: const TextStyle(color: Colors.white), textAlign: TextAlign.center),
+        content: Text('password_updated_successfully'.tr(), style: TextStyle(color: Theme.of(dialogContext).colorScheme.onSurface), textAlign: TextAlign.center),
         actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text('ok'.tr()))],
       ));
       if (mounted) Navigator.pop(context);
@@ -60,21 +60,21 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
   Widget build(BuildContext context) {
     final user = currentUser;
     return Scaffold(
-      appBar: AppBar(backgroundColor: Colors.orange, foregroundColor: Colors.black, title: Text('change_password'.tr())),
+      appBar: AppBar(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary, title: Text('change_password'.tr())),
       body: user == null
-        ? Center(child: Text('user_not_signed_in'.tr(), style: const TextStyle(color: Colors.white70)))
+        ? Center(child: Text('user_not_signed_in'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)))
         : !_supportsPasswordChange
           ? Padding(padding: const EdgeInsets.all(24), child: Center(child: Text('password_change_unavailable'.tr(),
-              style: const TextStyle(color: Colors.white70, height: 1.5), textAlign: TextAlign.center)))
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.5), textAlign: TextAlign.center)))
           : SingleChildScrollView(padding: const EdgeInsets.all(20), child: Form(key: _formKey, child: Column(children: [
               _field(currentPasswordController, 'current_password'.tr()),
               _field(newPasswordController, 'new_password'.tr()),
               _field(confirmPasswordController, 'confirm_new_password'.tr()),
               const SizedBox(height: 20),
               SizedBox(width: double.infinity, child: ElevatedButton.icon(
-                icon: isLoading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black)) : const Icon(Icons.save),
+                icon: isLoading ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary)) : const Icon(Icons.save),
                 label: Text(isLoading ? 'saving'.tr() : 'update_password'.tr()),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary, padding: const EdgeInsets.symmetric(vertical: 14)),
                 onPressed: isLoading ? null : _changePassword,
               )),
             ]))),
@@ -83,8 +83,8 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
 
   Widget _field(TextEditingController controller, String label) => Padding(
     padding: const EdgeInsets.only(bottom: 16),
-    child: TextFormField(controller: controller, obscureText: true, style: const TextStyle(color: Colors.white),
-      decoration: InputDecoration(labelText: label, labelStyle: const TextStyle(color: Colors.white70), filled: true, fillColor: Colors.grey[900],
+    child: TextFormField(controller: controller, obscureText: true, style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+      decoration: InputDecoration(labelText: label, labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant), filled: true, fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none)),
       validator: (value) => value == null || value.isEmpty ? 'required'.tr() : null),
   );

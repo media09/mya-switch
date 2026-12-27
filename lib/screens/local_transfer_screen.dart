@@ -427,7 +427,7 @@ void _showResultDialog({required bool success, required String message}) {
     context: context,
     barrierDismissible: false,
     builder: (_) => AlertDialog(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Icon(
         success ? Icons.check_circle : Icons.error,
@@ -437,8 +437,8 @@ void _showResultDialog({required bool success, required String message}) {
       content: Text(
         success ? '$message 🎉' : 'Payment Failed ❌\n\n$message',
         textAlign: TextAlign.center,
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurface,
           fontWeight: FontWeight.bold,
           fontSize: 18,
         ),
@@ -447,8 +447,8 @@ void _showResultDialog({required bool success, required String message}) {
         Center(
           child: ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
             ),
             onPressed: () => Navigator.pop(context),
             child: const Text('OK'),
