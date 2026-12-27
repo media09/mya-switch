@@ -437,7 +437,7 @@ void _showResultDialog({required bool success, required String message}) {
       content: Text(
         success ? '$message 🎉' : 'Payment Failed ❌\n\n$message',
         textAlign: TextAlign.center,
-        style: const TextStyle(
+        style: TextStyle(
           color: Theme.of(context).colorScheme.onSurface,
           fontWeight: FontWeight.bold,
           fontSize: 18,
