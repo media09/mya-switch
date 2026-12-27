@@ -695,7 +695,7 @@ Text('prepaid_funds'.tr(), style: TextStyle(color: Theme.of(context).colorScheme
                             onPressed: () => _showFundModal(context),
                             child: Text('fund'.tr(),
                               style: TextStyle(
-                                  color: Theme.of(ctx).colorScheme.onSurface,
+                                  color: Theme.of(context).colorScheme.onPrimary,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 16),
                             ),
@@ -898,7 +898,7 @@ void _showWesternUnionOptions() {
       title: Center(
         child: Text(
           'WESTERN UNION',
-          style: const TextStyle(
+          style: TextStyle(
             color: Theme.of(context).colorScheme.primary,
             fontSize: 18,
             fontWeight: FontWeight.bold,
