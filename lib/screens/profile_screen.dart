@@ -12,6 +12,7 @@ import 'package:mya_switch/screens/waitingPage_screen.dart';
 import 'package:mya_switch/screens/setting_screen.dart';
 import 'package:mya_switch/screens/profile_edit_page.dart';
 import 'package:mya_switch/admin/admin_financial_operations_page.dart';
+import 'package:mya_switch/theme.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -116,7 +117,7 @@ class _ProfilePageState extends State<ProfilePage> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text('cancel'.tr())),
           ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.black),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary),
             child: Text('logout'.tr())),
         ],
       ),
@@ -132,13 +133,13 @@ class _ProfilePageState extends State<ProfilePage> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.orange, foregroundColor: Colors.black,
+        backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary,
         title: Text('profile'.tr()),
         actions: [IconButton(tooltip: 'settings'.tr(), icon: const Icon(Icons.settings_outlined),
           onPressed: () => _open(const SettingPage()))],
       ),
       body: RefreshIndicator(
-        color: Colors.orange,
+        color: Theme.of(context).colorScheme.primary,
         onRefresh: () async { await Future.wait([_fetchUserProfile(), _loadKycStatus()]); },
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
@@ -151,7 +152,7 @@ class _ProfilePageState extends State<ProfilePage> {
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (_loading) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.orange)),
                 if (!_loading) Text(_kycLabel(), style: TextStyle(color: _kycColor(), fontSize: 12)),
-                const Icon(Icons.chevron_right, color: Colors.white54),
+                const Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ])),
             _tile('my_kyc_documents'.tr(), Icons.folder_open, () => _open(const KycDocumentsPage())),
             const SizedBox(height: 18),
@@ -174,7 +175,7 @@ class _ProfilePageState extends State<ProfilePage> {
               label: Text('logout'.tr(), style: const TextStyle(color: Colors.redAccent)),
               style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.redAccent), padding: const EdgeInsets.symmetric(vertical: 14))),
             const SizedBox(height: 12),
-            Center(child: Text('mya_switch_account_footer'.tr(), style: const TextStyle(color: Colors.white38, fontSize: 11))),
+            Center(child: Text('mya_switch_account_footer'.tr(), style: const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11))),
           ],
         ),
       ),
@@ -186,7 +187,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final initial = trimmed.isEmpty || trimmed == '—' ? 'M' : trimmed[0].toUpperCase();
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: const Color(0xFF171717), borderRadius: BorderRadius.circular(18),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(18),
         border: Border.all(color: Colors.orange.withOpacity(.25))),
       child: Row(children: [
         CircleAvatar(radius: 31, backgroundColor: Colors.orange,
@@ -194,9 +195,9 @@ class _ProfilePageState extends State<ProfilePage> {
         const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_profileLoading ? 'loading'.tr() : fullName,
-            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+            style: const TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 5),
-          Text(email, style: const TextStyle(color: Colors.white70), maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(email, style: const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),
           const SizedBox(height: 3),
           Text(phone, style: const TextStyle(color: Colors.white54)),
         ])),
@@ -210,10 +211,10 @@ class _ProfilePageState extends State<ProfilePage> {
     child: Text(title, style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 15)));
 
   Widget _tile(String title, IconData icon, VoidCallback onTap, {Widget? trailing}) => Card(
-    color: const Color(0xFF131313), margin: const EdgeInsets.only(bottom: 7),
+    color: Theme.of(context).colorScheme.surface, margin: const EdgeInsets.only(bottom: 7),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     child: ListTile(onTap: onTap, leading: Icon(icon, color: Colors.orange),
-      title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500)),
+      title: Text(title, style: const TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w500)),
       trailing: trailing ?? const Icon(Icons.chevron_right, color: Colors.white54)),
   );
 }
