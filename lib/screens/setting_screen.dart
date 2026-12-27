@@ -25,7 +25,7 @@ class _SettingPageState extends State<SettingPage> {
         ListTile(leading: const Text('🇬🇧'), title: const Text('English', style: TextStyle(color: Colors.white)),
           trailing: current == 'en' ? Icon(Icons.check, color: Theme.of(ctx).colorScheme.primary) : null, onTap: () => Navigator.pop(ctx, 'en')),
         ListTile(leading: const Text('🇫🇷'), title: const Text('Français', style: TextStyle(color: Colors.white)),
-          trailing: current == 'fr' ? const Icon(Icons.check, color: Theme.of(context).colorScheme.primary) : null, onTap: () => Navigator.pop(ctx, 'fr')),
+          trailing: current == 'fr' ? Icon(Icons.check, color: Theme.of(ctx).colorScheme.primary) : null, onTap: () => Navigator.pop(ctx, 'fr')),
       ])),
     );
     if (selected != null && mounted) await context.setLocale(Locale(selected));
