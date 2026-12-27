@@ -32,10 +32,10 @@ class _WithdrawalHistoryPageState extends State<WithdrawalHistoryPage> {
         : withdrawalsRef.where('status', isEqualTo: _selectedStatus);
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.orange,
-        title: Text('withdrawal_history'.tr(), style: const TextStyle(color: Colors.black)),
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        title: Text('withdrawal_history'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
       ),
       body: Column(
         children: [
@@ -53,12 +53,12 @@ class _WithdrawalHistoryPageState extends State<WithdrawalHistoryPage> {
               decoration: InputDecoration(
                 labelText: 'filter_status'.tr(),
                 filled: true,
-                fillColor: Colors.grey[850],
-                labelStyle: const TextStyle(color: Colors.white70),
+                fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
+                labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              dropdownColor: Colors.black,
-              style: const TextStyle(color: Colors.white),
+              dropdownColor: Theme.of(context).colorScheme.surface,
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
             ),
           ),
           Expanded(
@@ -71,7 +71,7 @@ class _WithdrawalHistoryPageState extends State<WithdrawalHistoryPage> {
 
                 if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
                   return Center(
-                    child: Text('no_withdrawals_found'.tr(), style: const TextStyle(color: Colors.white54)),
+                    child: Text('no_withdrawals_found'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   );
                 }
 
@@ -111,15 +111,15 @@ class _WithdrawalHistoryPageState extends State<WithdrawalHistoryPage> {
                                   DateFormat.yMMMd().add_Hm().format(
                                     (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
                                   ),
-                                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 8),
                             Text('${'amount'.tr()}: ${data['base_amount']} XAF',
-                                style: const TextStyle(color: Colors.white)),
+                                style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
                             Text('${'method'.tr()}: ${data['method']}',
-                                style: const TextStyle(color: Colors.white70)),
+                                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                             Text('Fee: ${data['fee'] ?? 0} XAF · Total: ${data['total'] ?? data['base_amount'] ?? data['amount'] ?? 0} XAF', style: const TextStyle(color: Colors.white54)),
                             if ((data['rejection_reason'] ?? '').toString().isNotEmpty)
                               Text('Reason: ${data['rejection_reason']}', style: const TextStyle(color: Colors.redAccent)),
@@ -179,9 +179,9 @@ class _WithdrawalHistoryPageState extends State<WithdrawalHistoryPage> {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: Colors.black,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('withdrawal_details'.tr(), style: const TextStyle(color: Colors.white)),
+        title: Text('withdrawal_details'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -205,7 +205,7 @@ class _WithdrawalHistoryPageState extends State<WithdrawalHistoryPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('close'.tr(), style: const TextStyle(color: Colors.orange)),
+            child: Text('close'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.primary)),
           ),
         ],
       ),
@@ -217,9 +217,9 @@ class _WithdrawalHistoryPageState extends State<WithdrawalHistoryPage> {
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         children: [
-          Expanded(child: Text(label, style: const TextStyle(color: Colors.white70))),
+          Expanded(child: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
           const SizedBox(width: 8),
-          Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          Text(value, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold)),
         ],
       ),
     );
