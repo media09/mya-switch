@@ -64,7 +64,7 @@ Future<void> showAnimatedFeedbackDialog({
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: success ? Colors.green : Colors.redAccent,
-                foregroundColor: Theme.of(dialogContext).colorScheme.onPrimary,
+                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
