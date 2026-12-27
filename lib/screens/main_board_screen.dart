@@ -695,7 +695,7 @@ Text('prepaid_funds'.tr(), style: TextStyle(color: Theme.of(context).colorScheme
                             onPressed: () => _showFundModal(context),
                             child: Text('fund'.tr(),
                               style: TextStyle(
-                                  color: Colors.black,
+                                  color: Theme.of(ctx).colorScheme.onSurface,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 16),
                             ),
@@ -808,7 +808,7 @@ _buildActionButton(
 
               builder: (ctx, snap) {
                 if (snap.connectionState == ConnectionState.waiting) {
-                  return const CircularProgressIndicator(color: Colors.white);
+                  return CircularProgressIndicator(color: Theme.of(ctx).colorScheme.primary);
                 }
                 if (snap.hasError) {
                   
@@ -816,7 +816,7 @@ return Text('no_recent_funding'.tr(),                      style: TextStyle(colo
                 }
                 if (!snap.hasData || snap.data!.docs.isEmpty) {
                   return  Text('no_recent_funding'.tr(),
-                      style: TextStyle(color: Colors.white70));
+                      style: TextStyle(color: Theme.of(ctx).colorScheme.onSurfaceVariant));
                 }
 
                 final docs = snap.data!.docs;
@@ -893,7 +893,7 @@ void _showWesternUnionOptions() {
   showDialog(
     context: context,
     builder: (_) => AlertDialog(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Center(
         child: Text(
@@ -930,7 +930,7 @@ void _showWesternUnionOptions() {
             label: Text('receive_money'.tr()),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
@@ -947,7 +947,7 @@ void _showWesternUnionOptions() {
             label: Text('transaction_status'.tr()),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
@@ -968,7 +968,7 @@ void _showPrepaidOptions() {
   showDialog(
     context: context,
     builder: (_) => AlertDialog(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Center(
         child: Text(
@@ -988,7 +988,7 @@ void _showPrepaidOptions() {
             label: Text('send_money_prepaid'.tr()),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
@@ -1006,7 +1006,7 @@ void _showPrepaidOptions() {
             label: Text('transaction_status_prepaid'.tr()),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
@@ -1028,7 +1028,7 @@ void _showWithdrawOptions() {
   showDialog(
     context: context,
     builder: (_) => AlertDialog(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Center(
         child: Text(
@@ -1048,7 +1048,7 @@ void _showWithdrawOptions() {
             label: Text('withdrawal'.tr()),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
@@ -1066,7 +1066,7 @@ void _showWithdrawOptions() {
             label: Text('withdrawal_status'.tr()),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
