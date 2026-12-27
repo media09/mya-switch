@@ -238,7 +238,7 @@ class _SignupSecurityScreenState extends State<SignupSecurityScreen> {
               const SizedBox(height: 8),
 Text(
   tr('signup_redirect_notice'),
-  style: const TextStyle(
+  style: TextStyle(
     color: Theme.of(context).colorScheme.onSurface,
     fontWeight: FontWeight.bold,
     letterSpacing: 1.2,
