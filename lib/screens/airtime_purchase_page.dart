@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
+import 'package:mya_switch/widgets/wallet_service_navigation.dart';
 
 class AirtimePurchasePage extends StatefulWidget {
   const AirtimePurchasePage({super.key});
@@ -92,6 +93,7 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
               const SizedBox(width: 12),
               const Expanded(child: Text('Airtime is paid only from your MYA wallet. MTN and Orange APIs are reserved for wallet top-ups.')),
             ]))),
+            const WalletServiceNavigation(currentService: 'airtime'),
             const SizedBox(height: 18),
             Text('Available balance: ${balance.toStringAsFixed(0)} XAF', style: theme.textTheme.titleMedium),
             const SizedBox(height: 18),
