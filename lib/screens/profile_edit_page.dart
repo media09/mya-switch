@@ -79,7 +79,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
         _readOnlyField('phone'.tr(), _phone),
         const SizedBox(height: 24),
         ElevatedButton.icon(onPressed: _saving ? null : _save,
-          icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary)) : const Icon(Icons.save),
+          icon: _saving ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary)) : const Icon(Icons.save),
           label: Text(_saving ? 'saving'.tr() : 'save'.tr()),
           style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary, padding: const EdgeInsets.symmetric(vertical: 14))),
       ]),
