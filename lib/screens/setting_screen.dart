@@ -22,9 +22,9 @@ class _SettingPageState extends State<SettingPage> {
       context: context, backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(title: Text('language'.tr(), style: TextStyle(color: Theme.of(ctx).colorScheme.onSurface, fontWeight: FontWeight.bold))),
-        ListTile(leading: const Text('🇬🇧'), title: const Text('English', style: TextStyle(color: Colors.white)),
+        ListTile(leading: const Text('🇬🇧'), title: Text('English', style: TextStyle(color: Theme.of(ctx).colorScheme.onSurface)),
           trailing: current == 'en' ? Icon(Icons.check, color: Theme.of(ctx).colorScheme.primary) : null, onTap: () => Navigator.pop(ctx, 'en')),
-        ListTile(leading: const Text('🇫🇷'), title: const Text('Français', style: TextStyle(color: Colors.white)),
+        ListTile(leading: const Text('🇫🇷'), title: Text('Français', style: TextStyle(color: Theme.of(ctx).colorScheme.onSurface)),
           trailing: current == 'fr' ? Icon(Icons.check, color: Theme.of(ctx).colorScheme.primary) : null, onTap: () => Navigator.pop(ctx, 'fr')),
       ])),
     );
@@ -102,14 +102,14 @@ class _SettingPageState extends State<SettingPage> {
     final googleLinked = user?.providerData.any((p) => p.providerId == 'google.com') ?? false;
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(backgroundColor: Colors.orange, foregroundColor: Colors.black, title: Text('settings'.tr())),
+      appBar: AppBar(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary, title: Text('settings'.tr())),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         _heading('account_settings'.tr()),
         _tile(Icons.account_circle_outlined, 'link_google_account'.tr(),
           googleLinked ? 'google_already_linked'.tr() : 'link_google_description'.tr(),
           onTap: googleLinked || _linkingGoogle ? null : _linkGoogle,
           trailing: _linkingGoogle ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.orange))
-            : Icon(googleLinked ? Icons.check_circle : Icons.chevron_right, color: googleLinked ? Colors.green : Colors.white54)),
+            : Icon(googleLinked ? Icons.check_circle : Icons.chevron_right, color: googleLinked ? MyaColors.success : Theme.of(context).colorScheme.onSurfaceVariant)),
         _tile(Icons.phone_android, 'payer_numbers'.tr(), 'payer_numbers_description'.tr(),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PhoneVerificationPage()))),
         const SizedBox(height: 18),
