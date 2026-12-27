@@ -22,8 +22,6 @@ class _SignupScreenState extends State<SignupScreen> {
   final _emailController = TextEditingController();
   bool _isLoading = false;
 
-  final Color darkBackground = const Color(0xFF121212);
-  final Color darkSurface = const Color(0xFF1E1E1E);
 
   @override
   void dispose() {
@@ -165,11 +163,11 @@ Future<void> _handleGoogleSignup() async {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: darkBackground,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.primary,
-        leading: const BackButton(color: Colors.black),
-        title: Text(tr('email'), style: const TextStyle(color: Colors.black)),
+        leading: BackButton(color: Theme.of(context).colorScheme.onPrimary),
+        title: Text(tr('email'), style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
         systemOverlayStyle: SystemUiOverlayStyle.light,
       ),
       body: SafeArea(
@@ -186,7 +184,7 @@ Future<void> _handleGoogleSignup() async {
                   style: TextStyle(color: Theme.of(context).colorScheme.primaryFixed),
                   decoration: InputDecoration(
                     filled: true,
-                    fillColor: darkSurface,
+                    fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
                     labelText: tr('email'),
                     labelStyle: TextStyle(color: Theme.of(context).colorScheme.primaryFixed),
                     border: UnderlineInputBorder(
