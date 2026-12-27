@@ -843,5 +843,6 @@
   "bank_transfer_search_hint": "Rechercher une banque, un titulaire ou une référence",
   "bank_transfer_no_transactions": "Aucun transfert bancaire trouvé.",
   "bank_transfer_history_load_failed": "Impossible de charger l'historique des transferts bancaires. Réessayez.",
-  "rejection_reason": "Motif du rejet"
+  "rejection_reason": "Motif du rejet",
+  "bank_transfer_processing": "Traitement sécurisé de votre virement bancaire. Veuillez patienter..."
 }
