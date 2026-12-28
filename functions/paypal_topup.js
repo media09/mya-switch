@@ -1,11 +1,12 @@
 const {FieldValue} = require("firebase-admin/firestore");
 const crypto = require("crypto");
-const {defineSecret} = require("firebase-functions/params");
+const {defineSecret, defineString} = require("firebase-functions/params");
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 
 const paypalClientId = defineSecret("PAYPAL_CLIENT_ID");
 const paypalClientSecret = defineSecret("PAYPAL_CLIENT_SECRET");
-const paypalMerchantId = defineSecret("PAYPAL_MERCHANT_ID");
+// Public PayPal merchant account ID required by the native Android SDK; not a secret.
+const paypalMerchantId = defineString("PAYPAL_MERCHANT_ID");
 const paypalTopUpSigningKey = defineSecret("PAYPAL_TOPUP_SIGNING_KEY");
 
 const FEE_DOC_ID = "FiUJtTbIkhH9GFbMdssD";
@@ -111,7 +112,7 @@ module.exports = (admin) => {
   }
 
   const paypalGetMobileConfig = onCall({
-    secrets: [paypalClientId, paypalMerchantId],
+    secrets: [paypalClientId],
   }, async (request) => {
     requireUser(request);
     const environment = String(process.env.PAYPAL_ENVIRONMENT || "sandbox").toLowerCase() === "live" ?
@@ -129,7 +130,7 @@ module.exports = (admin) => {
   });
 
   const paypalCreateTopUpOrder = onCall({
-    secrets: [paypalClientId, paypalClientSecret, paypalMerchantId, paypalTopUpSigningKey],
+    secrets: [paypalClientId, paypalClientSecret, paypalTopUpSigningKey],
   }, async (request) => {
     const uid = requireUser(request);
     const requestId = String(request.data && request.data.requestId || "");
