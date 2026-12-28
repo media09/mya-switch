@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.myafrique.mya_switch",
+      "sha256_cert_fingerprints": [
+        "14:5B:DC:FB:62:D7:1A:78:8E:D3:2B:19:FE:29:0E:4C:41:DF:E5:CC:39:CB:87:A6:3C:5D:F8:13:72:5F:6A:E6"
+      ]
+    }
+  }
+]
