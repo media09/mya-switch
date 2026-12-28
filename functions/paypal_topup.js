@@ -10,7 +10,7 @@ const FEE_DOC_ID = "FiUJtTbIkhH9GFbMdssD";
 const USD_TO_XAF_RATE = 656;
 const RETURN_URL = "https://mya-switch.transfluo.com/paypal/return";
 const CANCEL_URL = "https://mya-switch.transfluo.com/paypal/cancel";
-const FALLBACK_SCHEME_URL = "myaswitch://paypal/return";
+const FALLBACK_SCHEME_URL = "myaswitch";
 
 module.exports = (admin) => {
   const db = admin.firestore();
@@ -54,6 +54,7 @@ module.exports = (admin) => {
         "Authorization": "Bearer " + accessToken,
         "Content-Type": "application/json",
         ...(options.requestId ? {"PayPal-Request-Id": options.requestId} : {}),
+        ...(options.clientMetadataId ? {"PayPal-Client-Metadata-Id": options.clientMetadataId} : {}),
       },
       ...(options.body ? {body: JSON.stringify(options.body)} : {}),
     });
@@ -65,8 +66,9 @@ module.exports = (admin) => {
     return body;
   }
 
-  function formatUsd(amount) {
-    return (Math.round((amount + Number.EPSILON) * 100) / 100).toFixed(2);
+  function formatUsdFromXaf(amountXaf) {
+    const cents = Math.ceil(amountXaf * 100 / USD_TO_XAF_RATE);
+    return (cents / 100).toFixed(2);
   }
 
   async function readWalletFeePercent() {
@@ -85,9 +87,11 @@ module.exports = (admin) => {
     requireUser(request);
     const environment = String(process.env.PAYPAL_ENVIRONMENT || "sandbox").toLowerCase() === "live" ?
       "live" : "sandbox";
+    const feePercent = await readWalletFeePercent();
     return {
       clientId: paypalClientId.value(),
       merchantId: paypalMerchantId.value(),
+      feePercent,
       environment,
       returnUrl: RETURN_URL,
       cancelUrl: CANCEL_URL,
@@ -96,11 +100,12 @@ module.exports = (admin) => {
   });
 
   const paypalCreateTopUpOrder = onCall({
-    secrets: [paypalClientId, paypalClientSecret],
+    secrets: [paypalClientId, paypalClientSecret, paypalMerchantId],
   }, async (request) => {
     const uid = requireUser(request);
     const requestId = String(request.data && request.data.requestId || "");
     const amountXaf = Number(request.data && request.data.amountXaf);
+    const clientMetadataId = String(request.data && request.data.clientMetadataId || "").trim();
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
       throw new HttpsError("invalid-argument", "Invalid top-up reference.");
     }
@@ -141,7 +146,7 @@ module.exports = (admin) => {
     const feeXaf = amountXaf * feePercent / 100;
     // MTN charges the requested amount plus the configured wallet fee, rounded to whole XAF.
     const totalXaf = Math.round(amountXaf + feeXaf);
-    const amountUsd = formatUsd(totalXaf / USD_TO_XAF_RATE);
+    const amountUsd = formatUsdFromXaf(totalXaf);
     if (Number(amountUsd) <= 0) {
       throw new HttpsError("invalid-argument", "The top-up amount is too small for PayPal.");
     }
@@ -170,11 +175,13 @@ module.exports = (admin) => {
       const order = await paypalRequest("/v2/checkout/orders", accessToken, {
         method: "POST",
         requestId,
+        clientMetadataId,
         body: {
           intent: "CAPTURE",
           purchase_units: [{
             reference_id: requestId,
             custom_id: requestId,
+            payee: {merchant_id: paypalMerchantId.value()},
             invoice_id: "MYA-" + requestId,
             description: "MYA SWITCH wallet top-up",
             amount: {
@@ -218,7 +225,7 @@ module.exports = (admin) => {
   });
 
   const paypalCaptureTopUpOrder = onCall({
-    secrets: [paypalClientId, paypalClientSecret],
+    secrets: [paypalClientId, paypalClientSecret, paypalMerchantId],
   }, async (request) => {
     const uid = requireUser(request);
     const requestId = String(request.data && request.data.requestId || "");
@@ -255,7 +262,8 @@ module.exports = (admin) => {
     const expectedUsd = String(topUpSnap.get("amount_usd"));
     if (order.status !== "COMPLETED" || !capture || capture.status !== "COMPLETED" ||
         capture.amount.currency_code !== "USD" || capture.amount.value !== expectedUsd ||
-        purchaseUnit.custom_id !== requestId) {
+        purchaseUnit.custom_id !== requestId ||
+        !purchaseUnit.payee || purchaseUnit.payee.merchant_id !== paypalMerchantId.value()) {
       throw new HttpsError("failed-precondition", "PayPal has not confirmed the exact payment. Your wallet has not been credited.");
     }
 
