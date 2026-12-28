@@ -36,6 +36,11 @@ jobs:
           node --check functions/scripts/manage-admin.js
       - name: Resolve Flutter dependencies
         run: flutter pub get
+      - name: Set up Java 17 for Android Gradle
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
       - name: Configure placeholder signing values for debug-only CI build
         run: |
           printf 'storePassword=ci-placeholder\nkeyPassword=ci-placeholder\nkeyAlias=ci-placeholder\nstoreFile=ci-placeholder.jks\n' > android/key.properties
