@@ -317,30 +317,20 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
             const SizedBox(height: 10),
             SizedBox(
               height: 58,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  IgnorePointer(
-                    ignoring: _loading || !_configLoaded || _inputXaf <= 0,
-                    child: const AndroidView(
-                      viewType: 'mya_switch/paypal_button',
-                      layoutDirection: TextDirection.ltr,
-                    ),
-                  ),
-                  if (_loading)
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surface.withOpacity(.88),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: const Center(
-                          child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
+              child: _loading
+                  ? const Center(
+                      child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
+                    )
+                  : Opacity(
+                      opacity: _configLoaded && _inputXaf > 0 ? 1 : .45,
+                      child: IgnorePointer(
+                        ignoring: !_configLoaded || _inputXaf <= 0,
+                        child: const AndroidView(
+                          viewType: 'mya_switch/paypal_button',
+                          layoutDirection: TextDirection.ltr,
                         ),
                       ),
                     ),
-                ],
-              ),
             ),
             const SizedBox(height: 12),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
