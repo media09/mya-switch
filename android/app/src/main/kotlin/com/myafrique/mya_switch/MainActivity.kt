@@ -35,6 +35,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var eventSink: EventChannel.EventSink? = null
     private var pendingEvent: Map<String, Any?>? = null
     private var lastHandledReturnUri: String? = null
+    private var checkoutInFlight = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -77,6 +78,7 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     "createSession" -> {
                         lastHandledReturnUri = null
+                        checkoutInFlight = false
                         val client = paypalClient
                         val urlConfig = returnUrlConfig
                         if (client == null || urlConfig == null) {
@@ -117,16 +119,19 @@ class MainActivity : FlutterFragmentActivity() {
                         if (orderId.isNullOrBlank() || client == null) {
                             result.error("PAYPAL_NOT_READY", "PayPal checkout is not ready.", null)
                         } else try {
+                            checkoutInFlight = true
                             client.start(this, orderId) { authResult ->
                                 when (authResult) {
                                     is PayPalPresentAuthChallengeResult.Success -> Unit
-                                    is PayPalPresentAuthChallengeResult.Failure -> emit(
-                                        mapOf("status" to "error", "message" to authResult.error.errorDescription)
-                                    )
+                                    is PayPalPresentAuthChallengeResult.Failure -> {
+                                        checkoutInFlight = false
+                                        emit(mapOf("status" to "error", "message" to authResult.error.errorDescription))
+                                    }
                                 }
                             }
                             result.success(null)
                         } catch (error: Exception) {
+                            checkoutInFlight = false
                             result.error("PAYPAL_START_FAILED", error.message, null)
                         }
                     }
@@ -146,7 +151,10 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onResume() {
         super.onResume()
-        handlePayPalReturn(intent)
+        if (checkoutInFlight && !handlePayPalReturn(intent)) {
+            checkoutInFlight = false
+            emit(mapOf("status" to "resume_pending"))
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -155,22 +163,28 @@ class MainActivity : FlutterFragmentActivity() {
         handlePayPalReturn(intent)
     }
 
-    private fun handlePayPalReturn(intent: Intent?) {
-        val returnUri = intent?.data?.toString() ?: return
-        if (returnUri == lastHandledReturnUri) return
-        val client = paypalClient ?: return
+    private fun handlePayPalReturn(intent: Intent?): Boolean {
+        val returnUri = intent?.data?.toString() ?: return false
+        if (returnUri == lastHandledReturnUri) return false
+        val client = paypalClient ?: return false
         lastHandledReturnUri = returnUri
         when (val outcome = client.finishStart(intent)) {
-            is PayPalFinishStartResult.Success -> emit(
-                mapOf("status" to "success", "orderId" to outcome.orderId, "payerId" to outcome.payerId)
-            )
-            is PayPalFinishStartResult.Canceled -> emit(
-                mapOf("status" to "cancelled", "orderId" to outcome.orderId)
-            )
-            is PayPalFinishStartResult.Failure -> emit(
-                mapOf("status" to "error", "message" to outcome.error.errorDescription)
-            )
-            PayPalFinishStartResult.NoResult, null -> Unit
+            is PayPalFinishStartResult.Success -> {
+                checkoutInFlight = false
+                emit(mapOf("status" to "success", "orderId" to outcome.orderId, "payerId" to outcome.payerId))
+                true
+            }
+            is PayPalFinishStartResult.Canceled -> {
+                checkoutInFlight = false
+                emit(mapOf("status" to "cancelled", "orderId" to outcome.orderId))
+                true
+            }
+            is PayPalFinishStartResult.Failure -> {
+                checkoutInFlight = false
+                emit(mapOf("status" to "error", "message" to outcome.error.errorDescription))
+                true
+            }
+            PayPalFinishStartResult.NoResult, null -> false
         }
     }
 
