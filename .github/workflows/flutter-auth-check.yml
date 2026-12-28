@@ -36,6 +36,9 @@ jobs:
           node --check functions/scripts/manage-admin.js
       - name: Resolve Flutter dependencies
         run: flutter pub get
+      - name: Configure placeholder signing values for debug-only CI build
+        run: |
+          printf 'storePassword=ci-placeholder\nkeyPassword=ci-placeholder\nkeyAlias=ci-placeholder\nstoreFile=ci-placeholder.jks\n' > android/key.properties
       - name: Compile Android debug APK (including native SDKs)
         run: flutter build apk --debug --no-pub
       - name: Analyze Flutter project
