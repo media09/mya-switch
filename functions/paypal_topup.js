@@ -259,22 +259,17 @@ module.exports = (admin) => {
         status: "PENDING_APPROVAL",
       };
     } catch (error) {
-      const failedRecord = {
-        user_id: uid,
-        amount_xaf: amountXaf,
-        fee_percent: feePercent,
-        fee_xaf: feeXaf,
-        total_xaf: totalXaf,
-        exchange_rate_usd_xaf: USD_TO_XAF_RATE,
-        amount_usd: amountUsd,
-        paypal_order_id: "",
-        status: "FAILED",
-        credited: false,
-      };
+      const currentSnap = await topUpRef.get();
+      const currentData = currentSnap.exists ? currentSnap.data() : initialRecord;
+      const keepRecoverable = Boolean(currentData.paypal_order_id);
+      const nextStatus = keepRecoverable ? "PENDING_APPROVAL" : "FAILED";
+      const failedRecord = {...currentData, status: nextStatus};
       await topUpRef.set({
-        status: "FAILED",
-        payment_status: "FAILED",
-        failure_reason: "PayPal order creation failed.",
+        status: nextStatus,
+        payment_status: nextStatus,
+        failure_reason: keepRecoverable ?
+          "PayPal order was created; approval or confirmation is still recoverable." :
+          "PayPal order creation failed.",
         integrity_signature: topUpSignature(failedRecord, requestId),
         updated_at: FieldValue.serverTimestamp(),
       }, {merge: true});
