@@ -185,6 +185,7 @@ class MainActivity : FlutterFragmentActivity() {
                 true
             }
             PayPalFinishStartResult.NoResult, null -> false
+            else -> false
         }
     }
 
