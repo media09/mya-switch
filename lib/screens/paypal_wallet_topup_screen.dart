@@ -26,15 +26,15 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
   String? _requestId;
   String? _paypalOrderId;
   int _creditedXaf = 0;
-  int _totalXaf = 0;
+  double _totalXaf = 0;
   String _amountUsd = '0.00';
-  int _feeXaf = 0;
+  double _feeXaf = 0;
   int _amountXaf = 0;
   bool _serverQuoteReady = false;
 
   int get _inputXaf => int.tryParse(_amountController.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-  int get _previewFee => (_inputXaf * _feePercent / 100).round();
-  int get _previewTotal => _inputXaf + _previewFee;
+  double get _previewFee => _inputXaf * _feePercent / 100;
+  double get _previewTotal => _inputXaf + _previewFee;
   int get _previewUsdCents => _previewTotal <= 0 ? 0 : (_previewTotal * 100 / _rate).ceil();
 
   @override
@@ -114,8 +114,8 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
       final data = Map<String, dynamic>.from(create.data as Map);
       _feePercent = (data['feePercent'] as num).toDouble();
       _amountXaf = (data['amountXaf'] as num).round();
-      _feeXaf = (data['feeXaf'] as num).round();
-      _totalXaf = (data['totalXaf'] as num).round();
+      _feeXaf = (data['feeXaf'] as num).toDouble();
+      _totalXaf = (data['totalXaf'] as num).toDouble();
       _creditedXaf = _amountXaf;
       _amountUsd = data['amountUsd'].toString();
       _paypalOrderId = data['orderId'].toString();
