@@ -168,7 +168,7 @@ class MainActivity : FlutterFragmentActivity() {
         if (returnUri == lastHandledReturnUri) return false
         val client = paypalClient ?: return false
         lastHandledReturnUri = returnUri
-        when (val outcome = client.finishStart(intent)) {
+        return when (val outcome = client.finishStart(intent)) {
             is PayPalFinishStartResult.Success -> {
                 checkoutInFlight = false
                 emit(mapOf("status" to "success", "orderId" to outcome.orderId, "payerId" to outcome.payerId))
