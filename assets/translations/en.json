@@ -843,5 +843,11 @@
   "bank_transfer_no_transactions": "No bank transfer transactions found.",
   "bank_transfer_history_load_failed": "Unable to load bank transfer history. Please try again.",
   "rejection_reason": "Rejection reason",
-  "bank_transfer_processing": "Processing your bank transfer securely. Please wait..."
+  "bank_transfer_processing": "Processing your bank transfer securely. Please wait...",
+  "bank_certificate_label": "Bank certificate",
+  "bank_certificate_choose": "Choose bank certificate (PDF or image)",
+  "bank_certificate_hint": "Upload a bank-issued document showing that this account belongs to you. PDF, JPG or PNG, up to 10 MB.",
+  "bank_certificate_required": "Please attach your bank certificate before submitting the account.",
+  "bank_certificate_size_error": "The bank certificate must be no larger than 10 MB.",
+  "bank_certificate_upload_failed": "We couldn't upload your bank certificate. Please try again."
 }
