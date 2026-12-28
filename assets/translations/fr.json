@@ -872,5 +872,7 @@
   "paypal_cancelled": "Paiement PayPal annulé. Votre portefeuille n'a pas été crédité.",
   "paypal_confirmation_pending": "L'approbation PayPal a été reçue, mais la confirmation est en attente. Vérifiez votre solde avant de réessayer.",
   "paypal_topup_success_title": "Portefeuille rechargé avec succès",
-  "paypal_topup_success_message": "{} XAF ont été ajoutés à votre portefeuille MYA SWITCH."
+  "paypal_topup_success_message": "{} XAF ont été ajoutés à votre portefeuille MYA SWITCH.",
+  "paypal_topup_recovered": "Une recharge PayPal en attente a été confirmée et ajoutée à votre portefeuille.",
+  "paypal_check_again": "Vérifier le paiement"
 }
