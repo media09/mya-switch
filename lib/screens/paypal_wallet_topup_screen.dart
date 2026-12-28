@@ -310,6 +310,8 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
               ]),
             ),
             const SizedBox(height: 14),
+            Text('paypal_pay_securely'.tr(), textAlign: TextAlign.center, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
             SizedBox(
               height: 58,
               child: Stack(
