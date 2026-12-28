@@ -390,7 +390,8 @@ void _detectCarrier(String number) {
             const SizedBox(height: 18),
             _topUpMethodTile(context: sheetContext, icon: Icons.phone_android_rounded, title: 'mtn_mobile_money'.tr(), subtitle: 'mtn_existing_flow'.tr(), color: const Color(0xFFFFC400), onTap: () => Navigator.pop(sheetContext, 'mtn')),
             const SizedBox(height: 12),
-            _topUpMethodTile(context: sheetContext, icon: Icons.payments_rounded, title: 'paypal'.tr(), subtitle: 'paypal_wallet_topup_subtitle'.tr(), color: const Color(0xFF0070BA), onTap: () => Navigator.pop(sheetContext, 'paypal')),
+            if (defaultTargetPlatform == TargetPlatform.android)
+              _topUpMethodTile(context: sheetContext, icon: Icons.payments_rounded, title: 'paypal'.tr(), subtitle: 'paypal_wallet_topup_subtitle'.tr(), color: const Color(0xFF0070BA), onTap: () => Navigator.pop(sheetContext, 'paypal')),
           ]),
         ),
       ),
