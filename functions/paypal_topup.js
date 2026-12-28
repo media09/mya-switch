@@ -7,6 +7,7 @@ const paypalClientId = defineSecret("PAYPAL_CLIENT_ID");
 const paypalClientSecret = defineSecret("PAYPAL_CLIENT_SECRET");
 // Public PayPal merchant account ID required by the native Android SDK; not a secret.
 const paypalMerchantId = defineString("PAYPAL_MERCHANT_ID", {default: ""});
+const paypalEnvironment = defineString("PAYPAL_ENVIRONMENT", {default: "sandbox"});
 const paypalTopUpSigningKey = defineSecret("PAYPAL_TOPUP_SIGNING_KEY");
 
 const FEE_DOC_ID = "FiUJtTbIkhH9GFbMdssD";
@@ -53,7 +54,7 @@ module.exports = (admin) => {
   }
 
   function paypalBaseUrl() {
-    return String(process.env.PAYPAL_ENVIRONMENT || "sandbox").toLowerCase() === "live" ?
+    return String(paypalEnvironment.value() || "sandbox").toLowerCase() === "live" ?
       "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
   }
 
@@ -115,7 +116,7 @@ module.exports = (admin) => {
     secrets: [paypalClientId],
   }, async (request) => {
     requireUser(request);
-    const environment = String(process.env.PAYPAL_ENVIRONMENT || "sandbox").toLowerCase() === "live" ?
+    const environment = String(paypalEnvironment.value() || "sandbox").toLowerCase() === "live" ?
       "live" : "sandbox";
     const merchantId = paypalMerchantId.value().trim();
     if (!merchantId) {
@@ -285,7 +286,7 @@ module.exports = (admin) => {
   });
 
   const paypalCaptureTopUpOrder = onCall({
-    secrets: [paypalClientId, paypalClientSecret, paypalMerchantId, paypalTopUpSigningKey],
+    secrets: [paypalClientId, paypalClientSecret, paypalTopUpSigningKey],
   }, async (request) => {
     const uid = requireUser(request);
     const requestId = String(request.data && request.data.requestId || "");
