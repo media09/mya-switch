@@ -1,6 +1,103 @@
 package com.myafrique.mya_switch
 
+import android.content.Intent
 import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodChannel
+import com.paypal.android.corepayments.CoreConfig
+import com.paypal.android.corepayments.CoreEnvironment
+import com.paypal.android.corepayments.model.TokenType
+import com.paypal.android.paypalpayments.PayPalClient
+import com.paypal.android.paypalpayments.PayPalFinishStartResult
+import com.paypal.android.paypalpayments.PayPalPresentAuthChallengeResult
+import com.paypal.android.paypalpayments.PayPalUserAction
+import com.paypal.android.paypalpayments.ReturnToAppUrlConfig
 
-class MainActivity: FlutterFragmentActivity() {
+class MainActivity : FlutterFragmentActivity() {
+    private val methodChannelName = "com.myafrique.mya_switch/paypal"
+    private val eventChannelName = "com.myafrique.mya_switch/paypal_events"
+    private var paypalClient: PayPalClient? = null
+    private var eventSink: EventChannel.EventSink? = null
+    private var pendingEvent: Map<String, Any?>? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, methodChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "prepare" -> try {
+                        val clientId = call.argument<String>("clientId") ?: error("Missing PayPal Client ID")
+                        val merchantId = call.argument<String>("merchantId") ?: error("Missing PayPal Merchant ID")
+                        val environment = call.argument<String>("environment") ?: "sandbox"
+                        val returnUrl = call.argument<String>("returnUrl") ?: error("Missing return URL")
+                        val cancelUrl = call.argument<String>("cancelUrl") ?: error("Missing cancel URL")
+                        val fallbackScheme = call.argument<String>("fallbackScheme") ?: "myaswitch"
+                        val coreEnvironment = if (environment.equals("live", true)) CoreEnvironment.LIVE else CoreEnvironment.SANDBOX
+                        paypalClient = PayPalClient(applicationContext, CoreConfig(clientId, merchantId, coreEnvironment)).also {
+                            it.createPayPalSession(
+                                tokenType = TokenType.ORDER_ID,
+                                userIdentity = null,
+                                urlConfig = ReturnToAppUrlConfig(returnUrl, cancelUrl, fallbackScheme),
+                                userAction = PayPalUserAction.PAY_NOW
+                            )
+                        }
+                        result.success(null)
+                    } catch (error: Exception) {
+                        result.error("PAYPAL_PREPARE_FAILED", error.message, null)
+                    }
+                    "startCheckout" -> {
+                        val orderId = call.argument<String>("orderId")
+                        val client = paypalClient
+                        if (orderId.isNullOrBlank() || client == null) {
+                            result.error("PAYPAL_NOT_READY", "PayPal checkout is not ready.", null)
+                        } else try {
+                            client.start(this, orderId) { authResult ->
+                                when (authResult) {
+                                    is PayPalPresentAuthChallengeResult.Success -> Unit
+                                    is PayPalPresentAuthChallengeResult.Failure -> emit(mapOf("status" to "error", "message" to authResult.error.errorDescription))
+                                }
+                            }
+                            result.success(null)
+                        } catch (error: Exception) {
+                            result.error("PAYPAL_START_FAILED", error.message, null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, eventChannelName)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    eventSink = events
+                    pendingEvent?.let { events?.success(it); pendingEvent = null }
+                }
+                override fun onCancel(arguments: Any?) { eventSink = null }
+            })
+        handlePayPalReturn(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handlePayPalReturn(intent)
+    }
+
+    private fun handlePayPalReturn(intent: Intent?) {
+        if (intent?.data == null) return
+        val client = paypalClient ?: return
+        when (val outcome = client.finishStart(intent)) {
+            is PayPalFinishStartResult.Success -> emit(mapOf("status" to "success", "orderId" to outcome.orderId, "payerId" to outcome.payerId))
+            is PayPalFinishStartResult.Canceled -> emit(mapOf("status" to "cancelled", "orderId" to outcome.orderId))
+            is PayPalFinishStartResult.Failure -> emit(mapOf("status" to "error", "message" to outcome.error.errorDescription))
+            PayPalFinishStartResult.NoResult, null -> Unit
+        }
+    }
+
+    private fun emit(event: Map<String, Any?>) {
+        runOnUiThread {
+            val sink = eventSink
+            if (sink != null) sink.success(event) else pendingEvent = event
+        }
+    }
 }
