@@ -134,6 +134,7 @@ module.exports = (admin) => {
     const uid = requireUser(request);
     const requestId = String(request.data && request.data.requestId || "");
     const amountXaf = Number(request.data && request.data.amountXaf);
+    const clientMetadataId = String(request.data && request.data.clientMetadataId || "").trim();
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
       throw new HttpsError("invalid-argument", "Invalid top-up reference.");
     }
@@ -208,17 +209,9 @@ module.exports = (admin) => {
       const order = await paypalRequest("/v2/checkout/orders", accessToken, {
         method: "POST",
         requestId,
+        clientMetadataId,
         body: {
           intent: "CAPTURE",
-          payment_source: {
-            paypal: {
-              experience_context: {
-                return_url: RETURN_URL,
-                cancel_url: CANCEL_URL,
-                payment_method_selected: "PAYPAL",
-              },
-            },
-          },
           purchase_units: [{
             reference_id: requestId,
             custom_id: requestId,
@@ -292,7 +285,6 @@ module.exports = (admin) => {
     const uid = requireUser(request);
     const requestId = String(request.data && request.data.requestId || "");
     const orderId = String(request.data && request.data.orderId || "");
-    const clientMetadataId = String(request.data && request.data.clientMetadataId || "").trim();
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId) ||
         !/^[A-Z0-9]{8,}$/i.test(orderId)) {
       throw new HttpsError("invalid-argument", "Invalid PayPal payment reference.");
@@ -319,7 +311,7 @@ module.exports = (admin) => {
     if (order.status === "APPROVED") {
       try {
         await paypalRequest("/v2/checkout/orders/" + encodeURIComponent(orderId) + "/capture",
-          accessToken, {method: "POST", requestId: requestId + "-capture", clientMetadataId, body: {}});
+          accessToken, {method: "POST", requestId: requestId + "-capture", body: {}});
       } catch (captureError) {
         order = await paypalRequest("/v2/checkout/orders/" + encodeURIComponent(orderId), accessToken);
         if (order.status !== "COMPLETED") throw captureError;
