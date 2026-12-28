@@ -8,6 +8,8 @@ import io.flutter.plugin.common.MethodChannel
 import com.paypal.android.corepayments.CoreConfig
 import com.paypal.android.corepayments.CoreEnvironment
 import com.paypal.android.corepayments.model.TokenType
+import com.paypal.android.fraudprotection.PayPalDataCollector
+import com.paypal.android.fraudprotection.PayPalDataCollectorRequest
 import com.paypal.android.paypalpayments.PayPalClient
 import com.paypal.android.paypalpayments.PayPalFinishStartResult
 import com.paypal.android.paypalpayments.PayPalPresentAuthChallengeResult
@@ -18,6 +20,8 @@ class MainActivity : FlutterFragmentActivity() {
     private val methodChannelName = "com.myafrique.mya_switch/paypal"
     private val eventChannelName = "com.myafrique.mya_switch/paypal_events"
     private var paypalClient: PayPalClient? = null
+    private var dataCollector: PayPalDataCollector? = null
+    private var returnUrlConfig: ReturnToAppUrlConfig? = null
     private var eventSink: EventChannel.EventSink? = null
     private var pendingEvent: Map<String, Any?>? = null
 
@@ -32,19 +36,50 @@ class MainActivity : FlutterFragmentActivity() {
                         val environment = call.argument<String>("environment") ?: "sandbox"
                         val returnUrl = call.argument<String>("returnUrl") ?: error("Missing return URL")
                         val cancelUrl = call.argument<String>("cancelUrl") ?: error("Missing cancel URL")
-                        val fallbackScheme = call.argument<String>("fallbackScheme") ?: "myaswitch"
+                        val fallbackUrl = call.argument<String>("fallbackSchemeUrl") ?: "myaswitch://paypal/return"
                         val coreEnvironment = if (environment.equals("live", true)) CoreEnvironment.LIVE else CoreEnvironment.SANDBOX
-                        paypalClient = PayPalClient(applicationContext, CoreConfig(clientId, merchantId, coreEnvironment)).also {
-                            it.createPayPalSession(
-                                tokenType = TokenType.ORDER_ID,
-                                userIdentity = null,
-                                urlConfig = ReturnToAppUrlConfig(returnUrl, cancelUrl, fallbackScheme),
-                                userAction = PayPalUserAction.PAY_NOW
-                            )
-                        }
+                        val config = CoreConfig(clientId, merchantId, coreEnvironment)
+                        paypalClient = PayPalClient(applicationContext, config)
+                        dataCollector = PayPalDataCollector(config)
+                        returnUrlConfig = ReturnToAppUrlConfig(returnUrl, cancelUrl, fallbackUrl)
                         result.success(null)
                     } catch (error: Exception) {
                         result.error("PAYPAL_PREPARE_FAILED", error.message, null)
+                    }
+                    "createSession" -> {
+                        val client = paypalClient
+                        val urlConfig = returnUrlConfig
+                        if (client == null || urlConfig == null) {
+                            result.error("PAYPAL_NOT_READY", "PayPal is not configured.", null)
+                        } else try {
+                            client.createPayPalSession(
+                                tokenType = TokenType.ORDER_ID,
+                                userIdentity = null,
+                                urlConfig = urlConfig,
+                                userAction = PayPalUserAction.PAY_NOW
+                            )
+                            result.success(null)
+                        } catch (error: Exception) {
+                            result.error("PAYPAL_SESSION_FAILED", error.message, null)
+                        }
+                    }
+                    "collectDeviceData" -> {
+                        val collector = dataCollector
+                        if (collector == null) {
+                            result.error("PAYPAL_NOT_READY", "PayPal risk data collector is not configured.", null)
+                        } else {
+                            Thread {
+                                try {
+                                    val metadataId = collector.collectDeviceData(
+                                        applicationContext,
+                                        PayPalDataCollectorRequest(hasUserLocationConsent = false)
+                                    )
+                                    runOnUiThread { result.success(metadataId) }
+                                } catch (error: Exception) {
+                                    runOnUiThread { result.error("PAYPAL_DEVICE_DATA_FAILED", error.message, null) }
+                                }
+                            }.start()
+                        }
                     }
                     "startCheckout" -> {
                         val orderId = call.argument<String>("orderId")
@@ -55,7 +90,9 @@ class MainActivity : FlutterFragmentActivity() {
                             client.start(this, orderId) { authResult ->
                                 when (authResult) {
                                     is PayPalPresentAuthChallengeResult.Success -> Unit
-                                    is PayPalPresentAuthChallengeResult.Failure -> emit(mapOf("status" to "error", "message" to authResult.error.errorDescription))
+                                    is PayPalPresentAuthChallengeResult.Failure -> emit(
+                                        mapOf("status" to "error", "message" to authResult.error.errorDescription)
+                                    )
                                 }
                             }
                             result.success(null)
@@ -87,9 +124,15 @@ class MainActivity : FlutterFragmentActivity() {
         if (intent?.data == null) return
         val client = paypalClient ?: return
         when (val outcome = client.finishStart(intent)) {
-            is PayPalFinishStartResult.Success -> emit(mapOf("status" to "success", "orderId" to outcome.orderId, "payerId" to outcome.payerId))
-            is PayPalFinishStartResult.Canceled -> emit(mapOf("status" to "cancelled", "orderId" to outcome.orderId))
-            is PayPalFinishStartResult.Failure -> emit(mapOf("status" to "error", "message" to outcome.error.errorDescription))
+            is PayPalFinishStartResult.Success -> emit(
+                mapOf("status" to "success", "orderId" to outcome.orderId, "payerId" to outcome.payerId)
+            )
+            is PayPalFinishStartResult.Canceled -> emit(
+                mapOf("status" to "cancelled", "orderId" to outcome.orderId)
+            )
+            is PayPalFinishStartResult.Failure -> emit(
+                mapOf("status" to "error", "message" to outcome.error.errorDescription)
+            )
             PayPalFinishStartResult.NoResult, null -> Unit
         }
     }
