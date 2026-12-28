@@ -68,4 +68,5 @@ dependencies {
     implementation("com.google.firebase:firebase-appcheck-debug")
     implementation("com.paypal.android:paypal-payments:3.2.0")
     implementation("com.paypal.android:fraud-protection:3.2.0")
+    implementation("com.paypal.android:payment-buttons:3.2.0")
 }
