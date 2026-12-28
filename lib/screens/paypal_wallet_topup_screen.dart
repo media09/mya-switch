@@ -87,6 +87,9 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
         return;
       }
       unawaited(_capturePayment(requestId, orderId));
+    } else if (status == 'resume_pending') {
+      setState(() { _loading = false; });
+      _showMessage('paypal_checkout_resumed'.tr());
     } else if (status == 'cancelled') {
       setState(() { _loading = false; _requestId = null; _paypalOrderId = null; });
       _showMessage('paypal_cancelled'.tr());
