@@ -24,6 +24,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var returnUrlConfig: ReturnToAppUrlConfig? = null
     private var eventSink: EventChannel.EventSink? = null
     private var pendingEvent: Map<String, Any?>? = null
+    private var lastHandledReturnUri: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -47,6 +48,7 @@ class MainActivity : FlutterFragmentActivity() {
                         result.error("PAYPAL_PREPARE_FAILED", error.message, null)
                     }
                     "createSession" -> {
+                        lastHandledReturnUri = null
                         val client = paypalClient
                         val urlConfig = returnUrlConfig
                         if (client == null || urlConfig == null) {
@@ -114,6 +116,11 @@ class MainActivity : FlutterFragmentActivity() {
         handlePayPalReturn(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        handlePayPalReturn(intent)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -121,8 +128,10 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun handlePayPalReturn(intent: Intent?) {
-        if (intent?.data == null) return
+        val returnUri = intent?.data?.toString() ?: return
+        if (returnUri == lastHandledReturnUri) return
         val client = paypalClient ?: return
+        lastHandledReturnUri = returnUri
         when (val outcome = client.finishStart(intent)) {
             is PayPalFinishStartResult.Success -> emit(
                 mapOf("status" to "success", "orderId" to outcome.orderId, "payerId" to outcome.payerId)
