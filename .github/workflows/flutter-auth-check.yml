@@ -1,5 +1,9 @@
 name: Flutter and Functions checks
 
+concurrency:
+  group: flutter-functions-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
