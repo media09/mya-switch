@@ -112,6 +112,7 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
         'clientMetadataId': clientMetadataId ?? '',
       });
       final data = Map<String, dynamic>.from(create.data as Map);
+      _feePercent = (data['feePercent'] as num).toDouble();
       _amountXaf = (data['amountXaf'] as num).round();
       _feeXaf = (data['feeXaf'] as num).round();
       _totalXaf = (data['totalXaf'] as num).round();
