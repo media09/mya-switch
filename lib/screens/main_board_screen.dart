@@ -1,4 +1,5 @@
 import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
+import 'package:mya_switch/screens/paypal_wallet_topup_screen.dart';
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -368,6 +369,63 @@ void _detectCarrier(String number) {
 }
 
 
+
+  Future<void> _showTopUpMethodSelector(BuildContext context) async {
+    if (FirebaseAuth.instance.currentUser == null) {
+      showAnimatedFeedbackDialog(context: context, success: false, message: "user_not_logged_in".tr());
+      return;
+    }
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 42, height: 4, decoration: BoxDecoration(color: Theme.of(context).colorScheme.outlineVariant, borderRadius: BorderRadius.circular(8))),
+            const SizedBox(height: 20),
+            Text('select_topup_method'.tr(), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 18),
+            _topUpMethodTile(context: sheetContext, icon: Icons.phone_android_rounded, title: 'mtn_mobile_money'.tr(), subtitle: 'mtn_existing_flow'.tr(), color: const Color(0xFFFFC400), onTap: () => Navigator.pop(sheetContext, 'mtn')),
+            const SizedBox(height: 12),
+            _topUpMethodTile(context: sheetContext, icon: Icons.payments_rounded, title: 'paypal'.tr(), subtitle: 'paypal_wallet_topup_subtitle'.tr(), color: const Color(0xFF0070BA), onTap: () => Navigator.pop(sheetContext, 'paypal')),
+          ]),
+        ),
+      ),
+    );
+    if (!mounted || selected == null) return;
+    if (selected == 'mtn') {
+      await _showFundModal(context);
+    } else if (selected == 'paypal') {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => const PayPalWalletTopUpScreen()));
+      if (mounted) await _fetchAccountBalance();
+    }
+  }
+
+  Widget _topUpMethodTile({required BuildContext context, required IconData icon, required String title, required String subtitle, required Color color, required VoidCallback onTap}) {
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(.45),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(children: [
+            Container(width: 48, height: 48, decoration: BoxDecoration(color: color.withOpacity(.14), borderRadius: BorderRadius.circular(14)), child: Icon(icon, color: color, size: 27)),
+            const SizedBox(width: 14),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(height: 3),
+              Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+            ])),
+            Icon(Icons.arrow_forward_ios_rounded, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ]),
+        ),
+      ),
+    );
+  }
 
   Future<void> _showFundModal(BuildContext context) async {
     final user = FirebaseAuth.instance.currentUser;
@@ -756,7 +814,7 @@ Text('prepaid_funds'.tr(), style: TextStyle(color: Theme.of(context).colorScheme
                                   fontSize: 17,
                                 ),
                               ),
-                              onPressed: () => _showFundModal(context),
+                              onPressed: () => _showTopUpMethodSelector(context),
                               icon: const Icon(Icons.add_circle_outline, size: 22),
                               label: Text('fund'.tr()),
                             ),
