@@ -84,3 +84,10 @@ match /west_union/{transactionId} {
 match /users/{userId}/bank_accounts/{accountId} {
   allow read, create, update, delete: if false;
 }
+
+// PayPal wallet top-ups are server-owned financial records. Users see the resulting
+// successful transaction through the read-only fund_transactions history above.
+// Admin SDK callable functions bypass these client rules.
+match /paypal_wallet_topups/{topUpId} {
+  allow read, create, update, delete: if false;
+}
