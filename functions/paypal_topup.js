@@ -176,8 +176,8 @@ module.exports = (admin) => {
 
     const feePercent = await readWalletFeePercent();
     const feeXaf = amountXaf * feePercent / 100;
-    // MTN charges the requested amount plus the configured wallet fee, rounded to whole XAF.
-    const totalXaf = Math.round(amountXaf + feeXaf);
+    // Match MTN exactly: total is the requested XAF amount plus the configured percentage fee.
+    const totalXaf = amountXaf + feeXaf;
     const amountUsd = formatUsdFromXaf(totalXaf);
     if (Number(amountUsd) <= 0) {
       throw new HttpsError("invalid-argument", "The top-up amount is too small for PayPal.");
