@@ -47,7 +47,7 @@ class MainActivity : FlutterFragmentActivity() {
                         label = PayPalButtonLabel.PAYPAL
                         shape = PaymentButtonShape.PILL
                         size = PaymentButtonSize.LARGE
-                        setOnClickListener { emit(mapOf("status" to "button_clicked")) }
+                        setOnClickListener { this@MainActivity.emit(mapOf("status" to "button_clicked")) }
                     }
                     return object : PlatformView {
                         override fun getView(): View = button
