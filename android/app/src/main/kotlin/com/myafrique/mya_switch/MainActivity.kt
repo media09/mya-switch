@@ -1,10 +1,20 @@
 package com.myafrique.mya_switch
 
+import android.content.Context
 import android.content.Intent
+import android.view.View
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMessageCodec
+import io.flutter.plugin.platform.PlatformView
+import io.flutter.plugin.platform.PlatformViewFactory
+import com.paypal.android.paymentbuttons.PayPalButton
+import com.paypal.android.paymentbuttons.PayPalButtonColor
+import com.paypal.android.paymentbuttons.PayPalButtonLabel
+import com.paypal.android.paymentbuttons.PaymentButtonShape
+import com.paypal.android.paymentbuttons.PaymentButtonSize
 import com.paypal.android.corepayments.CoreConfig
 import com.paypal.android.corepayments.CoreEnvironment
 import com.paypal.android.corepayments.model.TokenType
@@ -28,6 +38,24 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        flutterEngine.platformViewsController.registry.registerViewFactory(
+            "mya_switch/paypal_button",
+            object : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
+                override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
+                    val button = PayPalButton(context).apply {
+                        color = PayPalButtonColor.GOLD
+                        label = PayPalButtonLabel.CHECKOUT
+                        shape = PaymentButtonShape.PILL
+                        size = PaymentButtonSize.LARGE
+                        setOnClickListener { emit(mapOf("status" to "button_clicked")) }
+                    }
+                    return object : PlatformView {
+                        override fun getView(): View = button
+                        override fun dispose() = Unit
+                    }
+                }
+            }
+        )
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, methodChannelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
