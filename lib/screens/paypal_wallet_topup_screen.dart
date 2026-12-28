@@ -271,9 +271,9 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
                 child: Column(children: [
                   _breakdownRow('paypal_wallet_credit'.tr(), '${_serverQuoteReady ? _amountXaf : _inputXaf} XAF'),
                   const SizedBox(height: 10),
-                  _breakdownRow('paypal_wallet_fee'.tr(args: [_feePercent.toStringAsFixed(2)]), '${_serverQuoteReady ? _feeXaf : _previewFee} XAF'),
+                  _breakdownRow('paypal_wallet_fee'.tr(args: [_feePercent.toStringAsFixed(2)]), '${(_serverQuoteReady ? _feeXaf : _previewFee).toStringAsFixed(0)} XAF'),
                   const Divider(height: 24),
-                  _breakdownRow('paypal_total_xaf'.tr(), '${_serverQuoteReady ? _totalXaf : _previewTotal} XAF', bold: true),
+                  _breakdownRow('paypal_total_xaf'.tr(), '${(_serverQuoteReady ? _totalXaf : _previewTotal).toStringAsFixed(0)} XAF', bold: true),
                   const SizedBox(height: 10),
                   _breakdownRow('paypal_exchange_rate'.tr(), '1 USD = $_rate XAF'),
                   const SizedBox(height: 10),
