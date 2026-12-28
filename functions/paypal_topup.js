@@ -251,9 +251,28 @@ module.exports = (admin) => {
     const accessToken = await getPayPalAccessToken();
     let order = await paypalRequest("/v2/checkout/orders/" + encodeURIComponent(orderId), accessToken);
     if (order.status === "APPROVED") {
-      await paypalRequest("/v2/checkout/orders/" + encodeURIComponent(orderId) + "/capture",
-        accessToken, {method: "POST", requestId: requestId + "-capture", body: {}});
-      order = await paypalRequest("/v2/checkout/orders/" + encodeURIComponent(orderId), accessToken);
+      try {
+        await paypalRequest("/v2/checkout/orders/" + encodeURIComponent(orderId) + "/capture",
+          accessToken, {method: "POST", requestId: requestId + "-capture", body: {}});
+      } catch (captureError) {
+        order = await paypalRequest("/v2/checkout/orders/" + encodeURIComponent(orderId), accessToken);
+        if (order.status !== "COMPLETED") throw captureError;
+      }
+      if (order.status !== "COMPLETED") {
+        order = await paypalRequest("/v2/checkout/orders/" + encodeURIComponent(orderId), accessToken);
+      }
+    }
+    if (order.status === "VOIDED") {
+      await topUpRef.set({
+        status: "FAILED",
+        payment_status: "FAILED",
+        failure_reason: "PayPal order was voided.",
+        updated_at: FieldValue.serverTimestamp(),
+      }, {merge: true});
+      return {status: "FAILED", credited: false};
+    }
+    if (order.status !== "COMPLETED") {
+      return {status: "PENDING", credited: false};
     }
 
     const purchaseUnit = order.purchase_units && order.purchase_units[0];
@@ -294,7 +313,7 @@ module.exports = (admin) => {
       }
       const timestamp = FieldValue.serverTimestamp();
       const historyRef = db.collection("fund_transactions").doc("paypal_" + requestId);
-      tx.create(historyRef, {
+      tx.set(historyRef, {
         user_id: uid,
         sender_name: String(userSnap.get("fullName") || "PayPal"),
         receiver_name: "MY AFRIQUE",
@@ -327,9 +346,28 @@ module.exports = (admin) => {
     return result;
   });
 
+  const paypalListPendingTopUps = onCall(async (request) => {
+    const uid = requireUser(request);
+    const snapshot = await db.collection("paypal_wallet_topups")
+      .where("user_id", "==", uid)
+      .limit(20)
+      .get();
+    return {
+      items: snapshot.docs
+        .filter((doc) => doc.get("credited") !== true &&
+          doc.get("status") !== "FAILED" && Boolean(doc.get("paypal_order_id")))
+        .map((doc) => ({
+          requestId: doc.id,
+          orderId: doc.get("paypal_order_id"),
+          status: doc.get("status"),
+        })),
+    };
+  });
+
   return {
     paypalGetMobileConfig,
     paypalCreateTopUpOrder,
     paypalCaptureTopUpOrder,
+    paypalListPendingTopUps,
   };
 };
