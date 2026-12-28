@@ -257,6 +257,7 @@ void initState() {
   _secureAccessCheck();
   _fetchAccountBalance();
   unawaited(_reconcilePendingWalletTopUps());
+  unawaited(_reconcilePendingPayPalTopUps());
   final uid = FirebaseAuth.instance.currentUser?.uid;
   if (uid != null) {
     _balanceSubscription = FirebaseFirestore.instance.collection('users').doc(uid).snapshots().listen((snapshot) {
@@ -488,6 +489,35 @@ Future<void> _reconcilePendingWalletTopUps() async {
     }
   } catch (error) {
     debugPrint('Could not load pending wallet top-ups: $error');
+  }
+}
+
+Future<void> _reconcilePendingPayPalTopUps() async {
+  final functions = FirebaseFunctions.instance;
+  try {
+    final response = await functions.httpsCallable('paypalListPendingTopUps').call();
+    final data = Map<String, dynamic>.from(response.data as Map);
+    final items = (data['items'] as List? ?? const []);
+    var creditedAny = false;
+    for (final raw in items) {
+      final item = Map<String, dynamic>.from(raw as Map);
+      final requestId = item['requestId']?.toString();
+      final orderId = item['orderId']?.toString();
+      if (requestId == null || orderId == null) continue;
+      try {
+        final settled = await functions.httpsCallable('paypalCaptureTopUpOrder').call({
+          'requestId': requestId,
+          'orderId': orderId,
+        });
+        final result = Map<String, dynamic>.from(settled.data as Map);
+        if (result['credited'] == true) creditedAny = true;
+      } catch (error) {
+        debugPrint('PayPal top-up $requestId remains pending: $error');
+      }
+    }
+    if (creditedAny && mounted) await _fetchAccountBalance();
+  } catch (error) {
+    debugPrint('PayPal pending top-up recovery deferred: $error');
   }
 }
 
