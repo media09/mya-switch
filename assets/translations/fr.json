@@ -844,5 +844,11 @@
   "bank_transfer_no_transactions": "Aucun transfert bancaire trouvé.",
   "bank_transfer_history_load_failed": "Impossible de charger l'historique des transferts bancaires. Réessayez.",
   "rejection_reason": "Motif du rejet",
-  "bank_transfer_processing": "Traitement sécurisé de votre virement bancaire. Veuillez patienter..."
+  "bank_transfer_processing": "Traitement sécurisé de votre virement bancaire. Veuillez patienter...",
+  "bank_certificate_label": "Certificat bancaire",
+  "bank_certificate_choose": "Choisir le certificat bancaire (PDF ou image)",
+  "bank_certificate_hint": "Joignez un document délivré par la banque prouvant que ce compte vous appartient. PDF, JPG ou PNG, 10 Mo maximum.",
+  "bank_certificate_required": "Veuillez joindre votre certificat bancaire avant de soumettre le compte.",
+  "bank_certificate_size_error": "Le certificat bancaire ne doit pas dépasser 10 Mo.",
+  "bank_certificate_upload_failed": "Impossible de téléverser votre certificat bancaire. Veuillez réessayer."
 }
