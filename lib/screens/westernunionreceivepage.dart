@@ -180,20 +180,20 @@ class _WesternUnionReceivePageState extends State<WesternUnionReceivePage> {
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) => AlertDialog(
-          backgroundColor: Colors.black,
+          backgroundColor: Theme.of(context).colorScheme.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Icon(Icons.check_circle, color: Colors.green, size: 64),
           content: Text(
             tr('wu_receive_pending'),
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
           ),
           actions: [
             Center(
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.orange,
-                  foregroundColor: Colors.black,
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                 ),
                 onPressed: () {
                   Navigator.pop(dialogContext);
@@ -225,13 +225,13 @@ class _WesternUnionReceivePageState extends State<WesternUnionReceivePage> {
     return showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: Colors.black,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           title,
           style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold),
         ),
-        content: Text(message, style: const TextStyle(color: Colors.white)),
+        content: Text(message, style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
@@ -252,12 +252,12 @@ class _WesternUnionReceivePageState extends State<WesternUnionReceivePage> {
       child: TextField(
         controller: controller,
         keyboardType: keyboard,
-        style: const TextStyle(color: Colors.white),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
         decoration: InputDecoration(
           filled: true,
-          fillColor: Colors.grey[900],
+          fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
           hintText: hint,
-          hintStyle: const TextStyle(color: Colors.white54),
+          hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide.none,
@@ -280,11 +280,11 @@ class _WesternUnionReceivePageState extends State<WesternUnionReceivePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: Colors.orange,
-        iconTheme: const IconThemeData(color: Colors.black),
-        title: Text(tr('wu_receive_title'), style: const TextStyle(color: Colors.black)),
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        iconTheme: IconThemeData(color: Theme.of(context).colorScheme.onPrimary),
+        title: Text(tr('wu_receive_title'), style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -297,12 +297,12 @@ class _WesternUnionReceivePageState extends State<WesternUnionReceivePage> {
             _buildInput(amountController, tr('wu_amount'), keyboard: TextInputType.number),
             _buildInput(phoneController, tr('wu_receiver_phone'), keyboard: TextInputType.phone),
             const SizedBox(height: 16),
-            Text(tr('wu_receive_method'), style: const TextStyle(color: Colors.white70)),
+            Text(tr('wu_receive_method'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
               decoration: BoxDecoration(
-                color: Colors.grey[900],
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: Colors.orange),
               ),
@@ -312,8 +312,8 @@ class _WesternUnionReceivePageState extends State<WesternUnionReceivePage> {
                   const SizedBox(width: 12),
                   Text(
                     tr('wallet_account'),
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
@@ -326,15 +326,15 @@ class _WesternUnionReceivePageState extends State<WesternUnionReceivePage> {
               onPressed: _isSubmitting ? null : _submit,
               icon: const Icon(Icons.download),
               label: _isSubmitting
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary),
                     )
                   : Text(tr('wu_receive_now')),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.orange,
-                foregroundColor: Colors.black,
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: Theme.of(context).colorScheme.onPrimary,
                 padding: const EdgeInsets.symmetric(horizontal: 94, vertical: 14),
               ),
             ),

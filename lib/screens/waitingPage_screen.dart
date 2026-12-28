@@ -45,10 +45,10 @@ class _WaitingPageState extends State<WaitingPage>
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.orange,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         title: Text(
           'pending_transactions'.tr(),
-          style: const TextStyle(color: Colors.black),
+          style: TextStyle(color: Theme.of(context).colorScheme.onPrimary),
         ),
       ),
       body: SingleChildScrollView(
@@ -154,7 +154,7 @@ Query<Map<String, dynamic>> finalQuery = FirebaseFirestore.instance
           return Center(
             child: Text(
               'no_pending_transactions'.tr(),
-              style: const TextStyle(color: Colors.white54),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           );
         }
@@ -171,7 +171,7 @@ Query<Map<String, dynamic>> finalQuery = FirebaseFirestore.instance
             final note = (tx['note'] ?? 'waiting_for_admin'.tr()).toString();
 
             return Card(
-              color: const Color(0xFF131313),
+              color: Theme.of(context).colorScheme.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
@@ -193,10 +193,10 @@ Query<Map<String, dynamic>> finalQuery = FirebaseFirestore.instance
                 ),
                 subtitle: Text(
                   '$typeLabel\n$note',
-                  style: const TextStyle(color: Colors.white70, fontSize: 14),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 14),
                 ),
                 trailing:
-                    const Icon(Icons.more_horiz, color: Colors.white54),
+                    Icon(Icons.more_horiz, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             );
           },

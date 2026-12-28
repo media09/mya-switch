@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:mya_switch/theme.dart';
 import 'login.dart';
 import 'mtn_to_prepaid.dart';
 import 'westernunionsendpage.dart';
@@ -17,6 +18,220 @@ import 'package:mya_switch/prepaid_trans/my_transactions_page.dart';
 // ignore: unused_import
 import 'package:mya_switch/verto_transfer/SendMoneyHomePage.dart';
 
+
+class _WalletTopUpDialog extends StatefulWidget {
+  final double feePercentage;
+  final bool Function(String phone) isMtnNumber;
+
+  const _WalletTopUpDialog({
+    required this.feePercentage,
+    required this.isMtnNumber,
+  });
+
+  @override
+  State<_WalletTopUpDialog> createState() => _WalletTopUpDialogState();
+}
+
+class _WalletTopUpDialogState extends State<_WalletTopUpDialog> {
+  final TextEditingController _numberController = TextEditingController();
+  final TextEditingController _amountController = TextEditingController();
+
+  double _fee = 0;
+  double _total = 0;
+
+  @override
+  void dispose() {
+    _numberController.dispose();
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  void _updateFee() {
+    final parsed = double.tryParse(_amountController.text) ?? 0;
+    final fee = parsed * widget.feePercentage;
+    setState(() {
+      _fee = fee;
+      _total = parsed + fee;
+    });
+  }
+
+  void _submit() {
+    final phone = _numberController.text.trim();
+    final amountText = _amountController.text.trim();
+    final parsedAmount = double.tryParse(amountText);
+
+    if (phone.isEmpty || parsedAmount == null || parsedAmount <= 0) {
+      showAnimatedFeedbackDialog(
+        context: context,
+        success: false,
+        message: "please_fill_all_fields".tr(),
+      );
+      return;
+    }
+
+    if (parsedAmount != parsedAmount.roundToDouble()) {
+      showAnimatedFeedbackDialog(
+        context: context,
+        success: false,
+        message: "enter_valid_amount".tr(),
+      );
+      return;
+    }
+
+    if (!widget.isMtnNumber(phone)) {
+      showAnimatedFeedbackDialog(
+        context: context,
+        success: false,
+        message: "only_mtn_supported".tr(),
+      );
+      return;
+    }
+
+    Navigator.pop(context, {
+      'phone': phone,
+      'amount': parsedAmount,
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  const Spacer(),
+                  IconButton(
+                    icon: Icon(
+                      Icons.close,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                    onPressed: () {
+                      FocusScope.of(context).unfocus();
+                      Navigator.pop(context);
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                "add_funds_to_account".tr(),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: _numberController,
+                keyboardType: TextInputType.phone,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+                decoration: InputDecoration(
+                  hintText: "enter_mtn_number".tr(),
+                  hintStyle: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  filled: true,
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _amountController,
+                keyboardType: TextInputType.number,
+                onChanged: (_) => _updateFee(),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+                decoration: InputDecoration(
+                  hintText: "enter_amount".tr(),
+                  hintStyle: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  filled: true,
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: Theme.of(context).colorScheme.primary,
+                      width: 1.8,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (_amountController.text.isNotEmpty)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "${'wallet_credit_amount'.tr()}: ${double.tryParse(_amountController.text)?.toStringAsFixed(0) ?? '0'} XAF",
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      "${'fee'.tr()}: ${_fee.toStringAsFixed(0)} XAF",
+                      style: const TextStyle(
+                        color: Colors.orangeAccent,
+                        fontSize: 14,
+                      ),
+                    ),
+                    Text(
+                      "${'total'.tr()}: ${_total.toStringAsFixed(0)} XAF",
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              // The former disabled "account" field is intentionally hidden.
+              // It was display-only and is not part of the top-up request.
+              const SizedBox(height: 20),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 40,
+                    vertical: 14,
+                  ),
+                ),
+                onPressed: _submit,
+                child: Text("fund".tr()),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class MainBoardScreen extends StatefulWidget {
   const MainBoardScreen({super.key});
@@ -155,195 +370,39 @@ void _detectCarrier(String number) {
 
 
   Future<void> _showFundModal(BuildContext context) async {
-  final numberController = TextEditingController();
-  final amountController = TextEditingController();
-
-  double fee = 0;
-  double total = 0;
-
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null) {
-    showAnimatedFeedbackDialog(context: context, success: false, message: "user_not_logged_in".tr());;
-    return;
-  }
-
-  final feePercentage = await _getMoMoFeePercentage();
-
-  final topUpDetails = await showDialog<Map<String, dynamic>>(
-    context: context,
-    barrierDismissible: true,
-    builder: (context) {
-      return StatefulBuilder(
-        builder: (context, setModalState) {
-          void _updateFee() {
-            final parsed = double.tryParse(amountController.text) ?? 0;
-            final f = parsed * feePercentage;
-            final t = parsed + f;
-            setModalState(() {
-              fee = f;
-              total = t;
-            });
-          }
-
-          return Dialog(
-            backgroundColor: Colors.black,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
-            child: SingleChildScrollView(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        const Spacer(),
-                        IconButton(
-                          icon: const Icon(Icons.close, color: Colors.white),
-                          onPressed: () => Navigator.pop(context),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      "add_funds_to_account".tr(),
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    TextField(
-                      controller: numberController,
-                      keyboardType: TextInputType.phone,
-                      style: const TextStyle(color: Colors.white),
-                      decoration: InputDecoration(
-                        hintText: "enter_mtn_number".tr(),
-                        hintStyle: const TextStyle(color: Colors.white70),
-                        filled: true,
-                        fillColor: Colors.grey,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: amountController,
-                      keyboardType: TextInputType.number,
-                      onChanged: (_) => _updateFee(),
-                      style: const TextStyle(color: Colors.white),
-                      decoration: InputDecoration(
-                        hintText: "enter_amount".tr(),
-                        hintStyle: const TextStyle(color: Colors.white70),
-                        filled: true,
-                        fillColor: Colors.grey,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-
-                    // 👇 Display Fee and Total dynamically
-                    const SizedBox(height: 8),
-                    if (amountController.text.isNotEmpty)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "${'wallet_credit_amount'.tr()}: ${double.tryParse(amountController.text)?.toStringAsFixed(0) ?? '0'} XAF",
-                            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
-                          ),
-                          Text(
-                            "${'fee'.tr()}: ${fee.toStringAsFixed(0)} XAF",
-                            style: const TextStyle(color: Colors.orangeAccent, fontSize: 14),
-                          ),
-                          Text(
-                            "${'total'.tr()}: ${total.toStringAsFixed(0)} XAF",
-                            style: const TextStyle(color: Colors.white70, fontSize: 13),
-                          ),
-                        ],
-                      ),
-
-                    const SizedBox(height: 15),
-                    TextField(
-                      enabled: false,
-                      style: const TextStyle(color: Colors.white),
-                      decoration: InputDecoration(
-                        hintText: "account".tr(),
-                        hintStyle: const TextStyle(color: Colors.white),
-                        filled: true,
-                        fillColor: Colors.grey,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.orange,
-                        foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 40,
-                          vertical: 14,
-                        ),
-                      ),
-                      onPressed: () {
-                        final phone = numberController.text.trim();
-                        final amountText = amountController.text.trim();
-                        final parsedAmount = double.tryParse(amountText);
-
-                        if (phone.isEmpty || parsedAmount == null || parsedAmount <= 0) {
-                          showAnimatedFeedbackDialog(context: context, success: false, message: "please_fill_all_fields".tr());
-                          return;
-                        }
-                        if (parsedAmount != parsedAmount.roundToDouble()) {
-                          showAnimatedFeedbackDialog(context: context, success: false, message: "enter_valid_amount".tr());
-                          return;
-                        }
-
-                        _detectCarrier(phone);
-
-                        if (carrier != 'MTN') {
-                          showAnimatedFeedbackDialog(context: context, success: false, message: "only_mtn_supported".tr());;
-                          return;
-                        }
-
-                        Navigator.pop(context, {
-                          'phone': phone,
-                          'amount': parsedAmount,
-                        });
-                      },
-                      child: Text("fund".tr()),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      showAnimatedFeedbackDialog(
+        context: context,
+        success: false,
+        message: "user_not_logged_in".tr(),
       );
-    },
-  );
+      return;
+    }
 
-  numberController.dispose();
-  amountController.dispose();
+    final feePercentage = await _getMoMoFeePercentage();
+    if (!mounted) return;
 
-  // Start provider processing after the input dialog has completely closed.
-  // Avoid replacing a route while its dialog subtree is deactivating.
-  if (!mounted || topUpDetails == null) return;
-  await _processMoMoPayment(
-    topUpDetails['phone'] as String,
-    (topUpDetails['amount'] as num).toDouble(),
-  );
-}
+    final topUpDetails = await showDialog<Map<String, dynamic>>(
+      context: context,
+      barrierDismissible: true,
+      builder: (_) => _WalletTopUpDialog(
+        feePercentage: feePercentage,
+        isMtnNumber: (phone) {
+          _detectCarrier(phone);
+          return carrier == 'MTN';
+        },
+      ),
+    );
 
-
+    // The dialog owns and disposes its controllers with its widget lifecycle.
+    // Start provider processing only after the dialog has fully closed.
+    if (!mounted || topUpDetails == null) return;
+    await _processMoMoPayment(
+      topUpDetails['phone'] as String,
+      (topUpDetails['amount'] as num).toDouble(),
+    );
+  }
 
   /* ─────────────────────────  PAYMENT CORE  ───────────────────────── */
 Future<void> _reconcilePendingWalletTopUps() async {
@@ -530,7 +589,7 @@ Future<void> _processMoMoPayment(String number, double amount) async {
       context: context,
       barrierDismissible: false,
       builder: (_) => AlertDialog( 
-        backgroundColor: Colors.black87,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -539,7 +598,7 @@ Future<void> _processMoMoPayment(String number, double amount) async {
             SizedBox(height: 20),
             Text('transaction_processing'.tr(),
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
             ),
           ],
         ),
@@ -581,7 +640,7 @@ Widget _buildActionButton(
         const SizedBox(height: 6),
         Text(
           label,
-          style: const TextStyle(fontSize: 13, color: Colors.white70),
+          style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ],
     ),
@@ -594,15 +653,15 @@ Widget _buildActionButton(
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.primary,
         elevation: 0,
         title:
-Text('prepaid_funds'.tr(), style: const TextStyle(color: Colors.black)),
+Text('prepaid_funds'.tr(), style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
         actions: [
           IconButton(
-            icon: const Icon(Icons.more_vert, color: Colors.black),
+            icon: Icon(Icons.more_vert, color: Theme.of(context).colorScheme.onPrimary),
             onPressed: () {},
           ),
         ],
@@ -680,23 +739,26 @@ Text('prepaid_funds'.tr(), style: const TextStyle(color: Colors.black)),
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 12),
-                          OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              side: BorderSide(
-                                  color:
-                                      Theme.of(context).colorScheme.primary,
-                                  width: 1.5),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
-                              padding: const EdgeInsets.symmetric(
-                                  vertical: 12, horizontal: 40),
-                            ),
-                            onPressed: () => _showFundModal(context),
-                            child: Text('fund'.tr(),
-                              style: TextStyle(
-                                  color: Colors.black,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Theme.of(context).colorScheme.primary,
+                                foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                                minimumSize: const Size.fromHeight(54),
+                                elevation: 4,
+                                shadowColor: Theme.of(context).colorScheme.primary.withOpacity(.35),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                textStyle: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 17,
+                                ),
+                              ),
+                              onPressed: () => _showFundModal(context),
+                              icon: const Icon(Icons.add_circle_outline, size: 22),
+                              label: Text('fund'.tr()),
                             ),
                           ),
                         ],
@@ -807,7 +869,7 @@ _buildActionButton(
 
               builder: (ctx, snap) {
                 if (snap.connectionState == ConnectionState.waiting) {
-                  return const CircularProgressIndicator(color: Colors.white);
+                  return CircularProgressIndicator(color: Theme.of(ctx).colorScheme.primary);
                 }
                 if (snap.hasError) {
                   
@@ -815,7 +877,7 @@ return Text('no_recent_funding'.tr(),                      style: TextStyle(colo
                 }
                 if (!snap.hasData || snap.data!.docs.isEmpty) {
                   return  Text('no_recent_funding'.tr(),
-                      style: TextStyle(color: Colors.white70));
+                      style: TextStyle(color: Theme.of(ctx).colorScheme.onSurfaceVariant));
                 }
 
                 final docs = snap.data!.docs;
@@ -825,7 +887,7 @@ return Text('no_recent_funding'.tr(),                      style: TextStyle(colo
                     width: double.infinity,
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFDFF4FC),
+                      color: Theme.of(context).colorScheme.surface,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Column(
@@ -836,10 +898,10 @@ return Text('no_recent_funding'.tr(),                      style: TextStyle(colo
                           children: [
                             Text('recent_transactions'.tr(),
                                 style: TextStyle(
-                                    color: Colors.black,
+                                    color: Theme.of(context).colorScheme.onSurface,
                                     fontWeight: FontWeight.bold)),
                             Text('see_all'.tr(),
-                                style: TextStyle(color: Colors.black87)),
+                                style: TextStyle(color: Theme.of(context).colorScheme.primary)),
                           ],
                         ),
                         const SizedBox(height: 8),
@@ -861,8 +923,8 @@ return Text('no_recent_funding'.tr(),                      style: TextStyle(colo
                               contentPadding: EdgeInsets.zero,
                               title: Text('${'funded'.tr()}: ${amount.toStringAsFixed(0)} XAF',
 
-                                style: const TextStyle(
-                                    color: Colors.black,
+                                style: TextStyle(
+                                    color: Theme.of(ctx).colorScheme.onSurface,
                                     fontWeight: FontWeight.w500),
                               ),
                               subtitle: Text('${'fee'.tr()}: ${fee.toStringAsFixed(0)} | ${'total'.tr()}: ${total.toStringAsFixed(0)}'),
@@ -892,13 +954,13 @@ void _showWesternUnionOptions() {
   showDialog(
     context: context,
     builder: (_) => AlertDialog(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Center(
         child: Text(
           'WESTERN UNION',
-          style: const TextStyle(
-            color: Colors.orange,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.primary,
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
@@ -911,8 +973,8 @@ void _showWesternUnionOptions() {
             icon: const Icon(Icons.send),
             label: Text('send_money'.tr()),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
@@ -929,7 +991,7 @@ void _showWesternUnionOptions() {
             label: Text('receive_money'.tr()),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
@@ -946,7 +1008,7 @@ void _showWesternUnionOptions() {
             label: Text('transaction_status'.tr()),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
@@ -967,7 +1029,7 @@ void _showPrepaidOptions() {
   showDialog(
     context: context,
     builder: (_) => AlertDialog(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Center(
         child: Text(
@@ -987,7 +1049,7 @@ void _showPrepaidOptions() {
             label: Text('send_money_prepaid'.tr()),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
@@ -1005,7 +1067,7 @@ void _showPrepaidOptions() {
             label: Text('transaction_status_prepaid'.tr()),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
@@ -1027,7 +1089,7 @@ void _showWithdrawOptions() {
   showDialog(
     context: context,
     builder: (_) => AlertDialog(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Center(
         child: Text(
@@ -1047,7 +1109,7 @@ void _showWithdrawOptions() {
             label: Text('withdrawal'.tr()),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
@@ -1065,7 +1127,7 @@ void _showWithdrawOptions() {
             label: Text('withdrawal_status'.tr()),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {

@@ -218,19 +218,19 @@ class ForceUpdateScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black87,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.system_update,
-                  size: 100, color: Colors.orangeAccent),
+              Icon(Icons.system_update,
+                  size: 100, color: Theme.of(context).colorScheme.primary),
               const SizedBox(height: 24),
               Text(
                 tr('update_required'),
-                style: const TextStyle(color: Colors.white, fontSize: 18),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 18),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),

@@ -18,7 +18,7 @@ Future<void> showAnimatedFeedbackDialog({
       child: Material(
         type: MaterialType.transparency,
         child: AlertDialog(
-          backgroundColor: const Color(0xFF171717),
+          backgroundColor: Theme.of(dialogContext).colorScheme.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
             side: BorderSide(color: success ? Colors.greenAccent.withOpacity(0.35) : Colors.redAccent.withOpacity(0.35)),
@@ -56,7 +56,7 @@ Future<void> showAnimatedFeedbackDialog({
             child: Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w500, fontSize: 15, height: 1.45),
+              style: TextStyle(color: Theme.of(dialogContext).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w500, fontSize: 15, height: 1.45),
             ),
           ),
           actionsAlignment: MainAxisAlignment.center,

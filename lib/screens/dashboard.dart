@@ -8,6 +8,7 @@ import 'mtn_to_prepaid.dart';
 import 'local_transfer_screen.dart';
 import 'bank_transfer_screen.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:mya_switch/theme.dart';
 import 'package:mya_switch/wu_trans/my_transactions_page.dart';
 import 'westernunionsendpage.dart';
 import 'westernunionreceivepage.dart';
@@ -21,8 +22,8 @@ class AppColors {
   static const Color cardBg = Color(0xFF141414);
   static const Color cardBgSoft = Color(0xFF0D0D0D); // slight contrast area
   static const Color cardBorder = Color(0xFF252525);
-  static const Color orange = Color(0xFFFF9A2E);
-  static const Color orangeDark = Color(0xFFF97B2D);
+  static const Color orange = MyaColors.brand;
+  static const Color orangeDark = MyaColors.brandDeep;
   static const Color muted = Color(0xFF9B9B9B);
   static const Color onBlackSoft = Color(0xFFCCCCCC);
 }
@@ -106,7 +107,7 @@ Future<void> _checkAuthAndFetchData() async {
                   children:  [
                     WelcomeHeader(),
                     SizedBox(height: 18),
-                    QuickActionsRow(onRecharge: () => widget.onTabChange(2)),
+                    QuickActionsRow(onRecharge: () => widget.onTabChange(1)),
                     SizedBox(height: 22),
                     SectionHeader(text: tr('available_services')),
                     SizedBox(height: 12),
@@ -133,13 +134,13 @@ Future<void> _checkAuthAndFetchData() async {
   showDialog(
     context: context,
     builder: (_) => AlertDialog(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Center(
         child: Text(
           'WESTERN UNION',
-          style: const TextStyle(
-            color: Colors.orange,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.primary,
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
@@ -152,8 +153,8 @@ Future<void> _checkAuthAndFetchData() async {
             icon: const Icon(Icons.send),
             label: Text('send_money'.tr()),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
@@ -170,7 +171,7 @@ Future<void> _checkAuthAndFetchData() async {
             label: Text('receive_money'.tr()),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
@@ -187,7 +188,7 @@ Future<void> _checkAuthAndFetchData() async {
             label: Text('transaction_status'.tr()),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
@@ -207,7 +208,7 @@ void _showPrepaidOptions() {
   showDialog(
     context: context,
     builder: (_) => AlertDialog(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Center(
         child: Text(
@@ -227,7 +228,7 @@ void _showPrepaidOptions() {
             label: Text('send_money_prepaid'.tr()),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
@@ -245,7 +246,7 @@ void _showPrepaidOptions() {
             label: Text('transaction_status_prepaid'.tr()),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange,
-              foregroundColor: Colors.black,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               minimumSize: const Size(double.infinity, 45),
             ),
             onPressed: () {
@@ -357,7 +358,7 @@ class WelcomeHeader extends StatelessWidget {
           style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w700,
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.onSurface,
             height: 1.2,
           ),
         ),
@@ -382,46 +383,73 @@ class QuickActionsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-       _QuickAction(
-  icon: Icons.compare_arrows,
-  label: 'Envoie',
-  isPrimary: true,
-  onTap: () {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const SendMoneyHomePage()),
-    );
-  },
-),
-        _QuickAction(
-          icon: Icons.phone_android,
-          label: 'Recharge',
-          onTap: onRecharge,
-        ),
-        _QuickAction(
-          icon: Icons.credit_card,
-          label: 'Cartes',
-          onTap: () {
-            Navigator.push(
-               context,
-               MaterialPageRoute(builder: (context) => const MtnToPrepaidCardPage()),
-            );
-          },
-        ),
-        _QuickAction(
-          icon: Icons.history,
-          label: 'Historique',
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const TransactionHistoryPage()),
-            );
-          },
-        ),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Keep all four shortcuts on one row on every screen size.
+        // Each tile is constrained to exactly one quarter of the available
+        // width (minus the three gaps), preventing horizontal overflow.
+        const columns = 4;
+        const spacing = 6.0;
+        final itemWidth = (constraints.maxWidth - spacing * 3) / columns;
+
+        final actions = <Widget>[
+          _QuickAction(
+            icon: Icons.compare_arrows,
+            label: 'send_money'.tr(),
+            isPrimary: true,
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const SendMoneyHomePage(),
+                ),
+              );
+            },
+          ),
+          _QuickAction(
+            icon: Icons.phone_android,
+            label: 'airtime_and_data'.tr(),
+            onTap: onRecharge,
+          ),
+          _QuickAction(
+            icon: Icons.credit_card,
+            label: 'prepaid_card_recharge'.tr(),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const MtnToPrepaidCardPage(),
+                ),
+              );
+            },
+          ),
+          _QuickAction(
+            icon: Icons.history,
+            label: 'transaction_history'.tr(),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const TransactionHistoryPage(),
+                ),
+              );
+            },
+          ),
+        ];
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: 14,
+          children: actions
+              .map(
+                (action) => SizedBox(
+                  width: itemWidth,
+                  child: action,
+                ),
+              )
+              .toList(growable: false),
+        );
+      },
     );
   }
 }
@@ -440,70 +468,89 @@ class _QuickAction extends StatelessWidget {
     this.isPrimary = false,
   });
 
-@override
-Widget build(BuildContext context) {
-  return Column(
-    children: [
-      GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: isPrimary ? 70 : 60,
-          height: isPrimary ? 70 : 60,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-
-            // 🔥 PRIMARY BUTTON STYLE
-            gradient: isPrimary
-                ? const LinearGradient(
-                    colors: [AppColors.orange, AppColors.orangeDark],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : null,
-
-            color: isPrimary ? null : Theme.of(context).cardColor,
-
-            border: Border.all(
-              color: isPrimary
-                  ? Colors.transparent
-                  : Theme.of(context).dividerColor,
-            ),
-
-            // 🔥 GLOW EFFECT
-            boxShadow: isPrimary
-                ? [
-                    BoxShadow(
-                      color: AppColors.orange.withOpacity(0.6),
-                      blurRadius: 18,
-                      spreadRadius: 2,
-                    )
-                  ]
-                : [],
-          ),
-          child: Center(
-            child: Icon(
-              icon,
-              color: isPrimary ? Colors.black : AppColors.orange,
-              size: isPrimary ? 28 : 24,
-            ),
-          ),
-        ),
-      ),
-
-      const SizedBox(height: 8),
-
-      Text(
-        label,
-        style: TextStyle(
-          color: isPrimary ? AppColors.orange : Theme.of(context).colorScheme.onSurface,
-          fontSize: 12.5,
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.maxWidth;
+        final iconBoxSize = (availableWidth * 0.62).clamp(44.0, 70.0).toDouble();
+        final iconSize = (iconBoxSize * 0.40).clamp(20.0, 28.0).toDouble();
+        final labelStyle = TextStyle(
+          color: isPrimary
+              ? AppColors.orange
+              : Theme.of(context).colorScheme.onSurface,
+          fontSize: 11.5,
+          height: 1.12,
           fontWeight: FontWeight.w700,
-        ),
-      ),
-    ],
-  );
-}
+        );
+
+        // Put every word on its own line so translated labels never force
+        // the tile wider than its allocated column.
+        final stackedLabel = label
+            .trim()
+            .split(RegExp(r'\s+'))
+            .where((word) => word.isNotEmpty)
+            .join('\n');
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: GestureDetector(
+                onTap: onTap,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: iconBoxSize,
+                  height: iconBoxSize,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    gradient: isPrimary
+                        ? const LinearGradient(
+                            colors: [AppColors.orange, AppColors.orangeDark],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          )
+                        : null,
+                    color: isPrimary ? null : Theme.of(context).cardColor,
+                    border: Border.all(
+                      color: isPrimary
+                          ? Colors.transparent
+                          : Theme.of(context).dividerColor,
+                    ),
+                    boxShadow: isPrimary
+                        ? [
+                            BoxShadow(
+                              color: AppColors.orange.withOpacity(0.35),
+                              blurRadius: 12,
+                              spreadRadius: 1,
+                            ),
+                          ]
+                        : const [],
+                  ),
+                  child: Center(
+                    child: Icon(
+                      icon,
+                      color: isPrimary ? Colors.black : AppColors.orange,
+                      size: iconSize,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              stackedLabel,
+              textAlign: TextAlign.center,
+              softWrap: true,
+              overflow: TextOverflow.clip,
+              style: labelStyle,
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 
@@ -668,9 +715,9 @@ class _ServiceCardCentered extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: AppColors.cardBg,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.cardBorder),
+          border: Border.all(color: Theme.of(context).dividerColor),
         ),
         child: Center(
           child: Column(
@@ -683,11 +730,11 @@ class _ServiceCardCentered extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.fade,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   height: 1.2,
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               const SizedBox(height: 6),
@@ -754,7 +801,7 @@ class BottomPromoBanner extends StatelessWidget {
                 Text(
   'wu_banner_title'.tr(),
   style: TextStyle(
-    color: Colors.black,
+    color: Theme.of(context).colorScheme.onPrimary,
     fontSize: 18,
     fontWeight: FontWeight.w800,
     height: 1.1,
@@ -764,7 +811,7 @@ SizedBox(height: 6),
 Text(
   'wu_banner_subtitle'.tr(),
   style: TextStyle(
-    color: Colors.black87,
+    color: Theme.of(context).colorScheme.onPrimary,
     fontSize: 14,
     height: 1.25,
   ),
@@ -796,7 +843,7 @@ class FooterNote extends StatelessWidget {
         'footer_note'.tr(),
         textAlign: TextAlign.center,
         style: TextStyle(
-          color: AppColors.muted,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
           fontSize: 12,
           letterSpacing: 0.3,
         ),

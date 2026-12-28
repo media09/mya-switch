@@ -4,11 +4,15 @@ permissions:
   contents: read
 
 on:
+  push:
+    branches:
+      - feature/**
   pull_request:
     branches:
       - main
       - fix/**
       - feature/**
+      - test/**
 
 jobs:
   analyze:
@@ -54,12 +58,10 @@ jobs:
       run:
         working-directory: functions
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+          ref: ${{ github.head_ref || github.ref_name }}
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
@@ -77,12 +79,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.ref }}
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm

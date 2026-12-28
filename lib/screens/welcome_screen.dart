@@ -47,14 +47,14 @@ class _WelcomePageState extends State<WelcomePage> with TickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Stack(
         children: [
           // Background gradient
           Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFF1D1D1D), Colors.black],
+                colors: [Theme.of(context).colorScheme.surface, Theme.of(context).scaffoldBackgroundColor],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -82,8 +82,8 @@ class _WelcomePageState extends State<WelcomePage> with TickerProviderStateMixin
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<Locale>(
                         value: context.locale,
-                        dropdownColor: Colors.black87,
-                        icon: const Icon(Icons.language, color: Colors.white),
+                        dropdownColor: Theme.of(context).colorScheme.surface,
+                        icon: Icon(Icons.language, color: Theme.of(context).colorScheme.onSurface),
                         onChanged: (Locale? locale) {
                           if (locale != null) {
                             context.setLocale(locale);
@@ -98,7 +98,7 @@ class _WelcomePageState extends State<WelcomePage> with TickerProviderStateMixin
                                 const SizedBox(width: 8),
                                 Text('EN',
                                     style: TextStyle(
-                                        color: Theme.of(context).colorScheme.secondary,
+                                        color: Theme.of(context).colorScheme.primary,
                                         fontWeight: FontWeight.bold)),
                               ],
                             ),
@@ -136,8 +136,8 @@ class _WelcomePageState extends State<WelcomePage> with TickerProviderStateMixin
                           const SizedBox(height: 12),
                           Text(
                             'move_money'.tr(), // KEY: "move_money"
-                            style: const TextStyle(
-                              color: Colors.white70,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                               fontSize: 16,
                               fontStyle: FontStyle.italic,
                             ),
@@ -156,8 +156,8 @@ class _WelcomePageState extends State<WelcomePage> with TickerProviderStateMixin
                       children: [
                         ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.orange,
-                            foregroundColor: Colors.black,
+                            backgroundColor: Theme.of(context).colorScheme.primary,
+                            foregroundColor: Theme.of(context).colorScheme.onPrimary,
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
@@ -170,8 +170,8 @@ class _WelcomePageState extends State<WelcomePage> with TickerProviderStateMixin
                         const SizedBox(height: 16),
                         OutlinedButton(
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Colors.orange),
-                            foregroundColor: Colors.orange,
+                            side: BorderSide(color: Theme.of(context).colorScheme.primary),
+                            foregroundColor: Theme.of(context).colorScheme.primary,
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),

@@ -87,7 +87,23 @@ class _SignupSecurityScreenState extends State<SignupSecurityScreen> {
 
       await FirebaseAuth.instance.signOut();
       if (!mounted) return;
-      _showMessage('signup_successful_verify_email');
+
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('verify_email').tr(),
+          content: Text('signup_successful_verify_email').tr(),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text('ok').tr(),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted) return;
       Navigator.popUntil(context, (route) => route.isFirst);
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
@@ -118,11 +134,11 @@ class _SignupSecurityScreenState extends State<SignupSecurityScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.orange,
-        title: Text('signup', style: const TextStyle(color: Colors.black)).tr(),
-        iconTheme: const IconThemeData(color: Colors.black),
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        title: Text('signup', style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)).tr(),
+        iconTheme: IconThemeData(color: Theme.of(context).colorScheme.onPrimary),
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -132,12 +148,12 @@ class _SignupSecurityScreenState extends State<SignupSecurityScreen> {
             children: [
               TextFormField(
                 controller: _fullNameController,
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                 decoration: InputDecoration(
                   labelText: 'full_name'.tr(),
-                  labelStyle: const TextStyle(color: Colors.white70),
+                  labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   filled: true,
-                  fillColor: Colors.grey[900],
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 validator: (value) {
@@ -152,12 +168,12 @@ class _SignupSecurityScreenState extends State<SignupSecurityScreen> {
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
                 enabled: false,
-                style: const TextStyle(color: Colors.white54),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 decoration: InputDecoration(
                   labelText: 'email_verified'.tr(),
-                  labelStyle: const TextStyle(color: Colors.white70),
+                  labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   filled: true,
-                  fillColor: Colors.grey[900],
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),
               ),
@@ -165,12 +181,12 @@ class _SignupSecurityScreenState extends State<SignupSecurityScreen> {
               TextFormField(
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                 decoration: InputDecoration(
                   labelText: 'phone_number'.tr(),
-                  labelStyle: const TextStyle(color: Colors.white70),
+                  labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   filled: true,
-                  fillColor: Colors.grey[900],
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 validator: (value) {
@@ -184,15 +200,15 @@ class _SignupSecurityScreenState extends State<SignupSecurityScreen> {
               TextFormField(
                 controller: _passwordController,
                 obscureText: _obscurePassword,
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                 decoration: InputDecoration(
                   labelText: 'password'.tr(),
-                  labelStyle: const TextStyle(color: Colors.white70),
+                  labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   filled: true,
-                  fillColor: Colors.grey[900],
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   suffixIcon: IconButton(
-                    icon: Icon(_obscurePassword ? Icons.visibility : Icons.visibility_off, color: Colors.white70),
+                    icon: Icon(_obscurePassword ? Icons.visibility : Icons.visibility_off, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     onPressed: () {
                       setState(() {
                         _obscurePassword = !_obscurePassword;
@@ -211,12 +227,12 @@ class _SignupSecurityScreenState extends State<SignupSecurityScreen> {
               TextFormField(
                 controller: _confirmPasswordController,
                 obscureText: _obscureConfirmPassword,
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                 decoration: InputDecoration(
                   labelText: 'confirm_password'.tr(),
-                  labelStyle: const TextStyle(color: Colors.white70),
+                  labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   filled: true,
-                  fillColor: Colors.grey[900],
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   suffixIcon: IconButton(
                     icon: Icon(_obscureConfirmPassword ? Icons.visibility : Icons.visibility_off, color: Colors.white70),
@@ -238,8 +254,8 @@ class _SignupSecurityScreenState extends State<SignupSecurityScreen> {
               const SizedBox(height: 8),
 Text(
   tr('signup_redirect_notice'),
-  style: const TextStyle(
-    color: Colors.white,
+  style: TextStyle(
+    color: Theme.of(context).colorScheme.onSurface,
     fontWeight: FontWeight.bold,
     letterSpacing: 1.2,
   ),
@@ -251,7 +267,7 @@ const SizedBox(height: 20),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.orange,
-                  foregroundColor: Colors.black,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
                 onPressed: _isLoading ? null : _signup,
