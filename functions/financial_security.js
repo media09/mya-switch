@@ -921,6 +921,30 @@ module.exports = (admin) => {
         !/^\+?237[0-9]{9}$/.test(phoneNumber)) {
       throw new HttpsError("invalid-argument", "Bank account details are invalid.");
     }
+    const certificateStoragePath = String(data.certificateStoragePath || "").trim();
+    const certificateContentType = String(data.certificateContentType || "").trim().toLowerCase();
+    const certificateSize = Number(data.certificateSize);
+    if (!certificateStoragePath.startsWith(`users/${uid}/bank_account_certificates/`) ||
+        !/^[^/]+\.(pdf|jpg|jpeg|png)$/i.test(certificateStoragePath.split("/").pop() || "") ||
+        !["application/pdf", "image/jpeg", "image/png"].includes(certificateContentType) ||
+        !Number.isSafeInteger(certificateSize) || certificateSize <= 0 || certificateSize > 10 * 1024 * 1024) {
+      throw new HttpsError("invalid-argument", "A valid bank certificate is required.");
+    }
+    const certificateFile = admin.storage().bucket().file(certificateStoragePath);
+    let certificateMetadata;
+    try {
+      [certificateMetadata] = await certificateFile.getMetadata();
+    } catch (_) {
+      throw new HttpsError("failed-precondition", "The bank certificate upload could not be verified.");
+    }
+    const storedSize = Number(certificateMetadata.size);
+    const customMetadata = certificateMetadata.metadata || {};
+    if (storedSize !== certificateSize ||
+        String(certificateMetadata.contentType || "").toLowerCase() !== certificateContentType ||
+        String(customMetadata.uid || "") !== uid ||
+        String(customMetadata.documentType || "") !== "bank_account_certificate") {
+      throw new HttpsError("failed-precondition", "The uploaded bank certificate is invalid.");
+    }
     const accountsRef = db.collection("users").doc(uid).collection("bank_accounts");
     const accountRef = accountsRef.doc();
     await db.runTransaction(async (tx) => {
@@ -936,6 +960,10 @@ module.exports = (admin) => {
       }
       tx.create(accountRef, {
         userId: uid, bankName, accountNumber, accountHolderName, phoneNumber,
+        certificateStoragePath,
+        certificateContentType,
+        certificateFileName: String(data.certificateFileName || "").slice(0, 180),
+        certificateSize: storedSize,
         status: "pending", rejectionReason: "",
         createdAt: FieldValue.serverTimestamp(),
         reviewedAt: null, reviewedBy: null,
