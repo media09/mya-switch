@@ -1,0 +1,299 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:uuid/uuid.dart';
+
+class PayPalWalletTopUpScreen extends StatefulWidget {
+  const PayPalWalletTopUpScreen({super.key});
+
+  @override
+  State<PayPalWalletTopUpScreen> createState() => _PayPalWalletTopUpScreenState();
+}
+
+class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
+  static const MethodChannel _native = MethodChannel('com.myafrique.mya_switch/paypal');
+  static const EventChannel _events = EventChannel('com.myafrique.mya_switch/paypal_events');
+  static const int _rate = 656;
+
+  final TextEditingController _amountController = TextEditingController();
+  StreamSubscription<dynamic>? _subscription;
+  double _feePercent = 2;
+  bool _loading = false;
+  bool _configLoaded = false;
+  String? _error;
+  String? _requestId;
+  int _creditedXaf = 0;
+  int _totalXaf = 0;
+  String _amountUsd = '0.00';
+  int _feeXaf = 0;
+  int _amountXaf = 0;
+
+  int get _inputXaf => int.tryParse(_amountController.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+  int get _previewFee => (_inputXaf * _feePercent / 100).round();
+  int get _previewTotal => _inputXaf + _previewFee;
+  int get _previewUsdCents => _previewTotal <= 0 ? 0 : (_previewTotal * 100 / _rate).ceil();
+
+  @override
+  void initState() {
+    super.initState();
+    _subscription = _events.receiveBroadcastStream().listen(
+      _onNativeEvent,
+      onError: (Object error) {
+        if (mounted) setState(() { _loading = false; _error = error.toString(); });
+      },
+    );
+    _loadConfig();
+  }
+
+  Future<void> _loadConfig() async {
+    try {
+      final response = await FirebaseFunctions.instance
+          .httpsCallable('paypalGetMobileConfig').call();
+      final config = Map<String, dynamic>.from(response.data as Map);
+      _feePercent = (config['feePercent'] as num?)?.toDouble() ?? 2;
+      await _native.invokeMethod<void>('prepare', {
+        'clientId': config['clientId'],
+        'merchantId': config['merchantId'],
+        'environment': config['environment'],
+        'returnUrl': config['returnUrl'],
+        'cancelUrl': config['cancelUrl'],
+        'fallbackScheme': 'myaswitch',
+      });
+      if (mounted) setState(() { _configLoaded = true; _error = null; });
+    } on PlatformException catch (error) {
+      if (mounted) setState(() { _error = error.message ?? 'PayPal configuration failed'; });
+    } catch (error) {
+      if (mounted) setState(() { _error = error.toString(); });
+    }
+  }
+
+  void _onNativeEvent(dynamic event) {
+    if (!mounted || event is! Map) return;
+    final status = event['status']?.toString();
+    if (status == 'success') {
+      final orderId = event['orderId']?.toString();
+      final requestId = _requestId;
+      if (orderId == null || requestId == null) {
+        setState(() { _loading = false; _error = 'Payment reference is missing.'; });
+        return;
+      }
+      unawaited(_capturePayment(requestId, orderId));
+    } else if (status == 'cancelled') {
+      setState(() { _loading = false; _requestId = null; });
+      _showMessage('paypal_cancelled'.tr());
+    } else if (status == 'error') {
+      setState(() { _loading = false; _error = event['message']?.toString() ?? 'PayPal checkout failed'; });
+    }
+  }
+
+  Future<void> _startPayment() async {
+    if (_loading || !_configLoaded) return;
+    final amount = _inputXaf;
+    if (amount <= 0) {
+      setState(() => _error = 'enter_valid_amount'.tr());
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() { _loading = true; _error = null; });
+    final requestId = const Uuid().v4();
+    _requestId = requestId;
+    try {
+      final create = await FirebaseFunctions.instance
+          .httpsCallable('paypalCreateTopUpOrder').call({
+        'requestId': requestId,
+        'amountXaf': amount,
+      });
+      final data = Map<String, dynamic>.from(create.data as Map);
+      _amountXaf = (data['amountXaf'] as num).round();
+      _feeXaf = (data['feeXaf'] as num).round();
+      _totalXaf = (data['totalXaf'] as num).round();
+      _creditedXaf = _amountXaf;
+      _amountUsd = data['amountUsd'].toString();
+      if (mounted) setState(() {});
+      await _native.invokeMethod<void>('startCheckout', {
+        'orderId': data['orderId'].toString(),
+      });
+    } on PlatformException catch (error) {
+      if (mounted) setState(() { _loading = false; _error = error.message ?? 'PayPal could not be opened.'; });
+    } on FirebaseFunctionsException catch (error) {
+      if (mounted) setState(() { _loading = false; _error = error.message ?? 'Payment could not be created.'; });
+    } catch (error) {
+      if (mounted) setState(() { _loading = false; _error = error.toString(); });
+    }
+  }
+
+  Future<void> _capturePayment(String requestId, String orderId) async {
+    try {
+      final response = await FirebaseFunctions.instance
+          .httpsCallable('paypalCaptureTopUpOrder').call({
+        'requestId': requestId,
+        'orderId': orderId,
+      });
+      final data = Map<String, dynamic>.from(response.data as Map);
+      if (data['credited'] == true && mounted) {
+        setState(() { _loading = false; _requestId = null; });
+        _showSuccess();
+      } else if (mounted) {
+        setState(() { _loading = false; _error = 'paypal_confirmation_pending'.tr(); });
+      }
+    } on FirebaseFunctionsException catch (error) {
+      if (mounted) setState(() { _loading = false; _error = error.message ?? 'paypal_confirmation_pending'.tr(); });
+    } catch (error) {
+      if (mounted) setState(() { _loading = false; _error = error.toString(); });
+    }
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _showSuccess() {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        icon: const Icon(Icons.check_circle_rounded, color: Colors.green, size: 54),
+        title: Text('paypal_topup_success_title'.tr()),
+        content: Text('paypal_topup_success_message'.tr(args: [_creditedXaf.toString()])),
+        actions: [
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              Navigator.pop(context, true);
+            },
+            child: Text('done'.tr()),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cents = _previewUsdCents;
+    final usd = '${(cents ~/ 100)}.${(cents % 100).toString().padLeft(2, '0')}';
+    return Scaffold(
+      appBar: AppBar(title: Text('paypal_wallet_topup'.tr())),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFF123B75), Color(0xFF0875B9)]),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [BoxShadow(color: Colors.blue.withOpacity(.18), blurRadius: 22, offset: const Offset(0, 10))],
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.account_balance_wallet_rounded, color: Colors.white, size: 34),
+                const SizedBox(height: 12),
+                Text('paypal_topup_intro'.tr(), style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Text('paypal_topup_intro_subtitle'.tr(), style: const TextStyle(color: Colors.white70)),
+              ]),
+            ),
+            const SizedBox(height: 24),
+            Text('paypal_amount_xaf'.tr(), style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _amountController,
+              enabled: !_loading,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onChanged: (_) => setState(() => _error = null),
+              decoration: InputDecoration(
+                suffixText: 'XAF',
+                hintText: 'paypal_amount_hint'.tr(),
+                prefixIcon: const Icon(Icons.payments_outlined),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+            ),
+            const SizedBox(height: 18),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: _inputXaf > 0 ? Container(
+                key: ValueKey(_inputXaf),
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest.withOpacity(.55),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: theme.colorScheme.outlineVariant),
+                ),
+                child: Column(children: [
+                  _breakdownRow('paypal_wallet_credit'.tr(), '${_inputXaf} XAF'),
+                  const SizedBox(height: 10),
+                  _breakdownRow('paypal_wallet_fee'.tr(args: [_feePercent.toStringAsFixed(2)]), '${_previewFee} XAF'),
+                  const Divider(height: 24),
+                  _breakdownRow('paypal_total_xaf'.tr(), '${_previewTotal} XAF', bold: true),
+                  const SizedBox(height: 10),
+                  _breakdownRow('paypal_exchange_rate'.tr(), '1 USD = $_rate XAF'),
+                  const SizedBox(height: 10),
+                  _breakdownRow('paypal_total_usd'.tr(), '$$usd', bold: true, accent: true),
+                  const SizedBox(height: 8),
+                  Text('paypal_rounding_note'.tr(), style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
+                ]),
+              ) : const SizedBox.shrink(),
+            ),
+            const SizedBox(height: 16),
+            if (_error != null) Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: theme.colorScheme.errorContainer, borderRadius: BorderRadius.circular(12)),
+              child: Text(_error!, style: TextStyle(color: theme.colorScheme.onErrorContainer)),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 56,
+              child: FilledButton(
+                onPressed: _loading || !_configLoaded || _inputXaf <= 0 ? null : _startPayment,
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF0070BA),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                ),
+                child: _loading
+                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        const Icon(Icons.lock_rounded),
+                        const SizedBox(width: 10),
+                        Text('paypal_pay_securely'.tr(), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      ]),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(Icons.verified_user_outlined, size: 16, color: theme.colorScheme.onSurfaceVariant),
+              const SizedBox(width: 6),
+              Flexible(child: Text('paypal_secure_payment_note'.tr(), style: theme.textTheme.bodySmall, textAlign: TextAlign.center)),
+            ]),
+            if (!_configLoaded && _error == null) const Padding(
+              padding: EdgeInsets.only(top: 18),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _breakdownRow(String label, String value, {bool bold = false, bool accent = false}) {
+    final color = accent ? const Color(0xFF0070BA) : Theme.of(context).colorScheme.onSurface;
+    return Row(children: [
+      Expanded(child: Text(label, style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w400))),
+      Text(value, style: TextStyle(color: color, fontWeight: bold ? FontWeight.w800 : FontWeight.w600)),
+    ]);
+  }
+}
