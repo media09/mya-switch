@@ -81,18 +81,21 @@ exports.sendWUStatusUpdateEmail = functions.firestore
       return null;
     }
 
-    // Only act on approved/rejected
+    // Only act if status changed to approved or rejected
     const newStatus = after.status;
     if (newStatus !== "approved" && newStatus !== "rejected") {
       return null;
     }
 
+    // Fetch user info from users collection
     const userDoc = await admin.firestore().collection("users").doc(after.user_id).get();
     const userData = userDoc.data();
     const userEmail = userData?.email;
     const userFullName = userData?.fullName || "User";
 
-    await admin.firestore().collection("mail").add({
+    // Send email through 'mail' collection
+    const mailRef = admin.firestore().collection("mail").doc();
+    await mailRef.set({
       to: userEmail,
       message: {
         subject: `WU Transaction ${newStatus.toUpperCase()}`,
@@ -101,7 +104,7 @@ exports.sendWUStatusUpdateEmail = functions.firestore
           <p>Your Western Union transaction has been <strong>${newStatus.toUpperCase()}</strong>.</p>
           <p><strong>MTCN:</strong> ${after.mtcn_code}</p>
           <p><strong>Sender:</strong> ${after.sender_name} (${after.sender_country})</p>
-          <p><strong>Amount:</strong> ${after.amount} ${after.currency || "XAF"}</p>
+          <p><strong>Amount:</strong> ${after.amount} XAF</p>
           <p><strong>Receive Method:</strong> ${after.receive_method}</p>
           <p><strong>Receiver Phone:</strong> ${after.receiver_phone}</p>
           <p><strong>Updated Status:</strong> ${after.status}</p>
@@ -114,14 +117,24 @@ exports.sendWUStatusUpdateEmail = functions.firestore
     return null;
   });
 
+// westernunionsendpage starts
+
 exports.sendApprovedTransactionEmail = functions.firestore
   .document("west_union/{transactionId}")
   .onUpdate(async (change, context) => {
     const before = change.before.data();
     const after = change.after.data();
 
-    if (before.status === after.status || after.status !== "approved") return null;
-    if (after.type !== "send") return null;
+    // ✅ Only proceed if status changed to "approved"
+    if (before.status === after.status || after.status !== "approved") {
+      return null;
+    }
+
+    // ✅ Only continue if type is "send"
+    if (after.type !== "send") {
+      console.log("⛔ Skipping: type is not 'send'");
+      return null;
+    }
 
     const userId = after.user_id || after.userId;
     if (!userId) {
@@ -131,7 +144,10 @@ exports.sendApprovedTransactionEmail = functions.firestore
     const userDoc = await admin.firestore().collection("users").doc(userId).get();
     const userData = userDoc.data();
 
-    if (!userData || !userData.email) return null;
+    if (!userData || !userData.email) {
+      console.log("❌ User data or email missing");
+      return null;
+    }
 
     const emailHtml = `
       <h2>🎉 Your Western Union Transaction Was Successful</h2>
@@ -143,6 +159,7 @@ exports.sendApprovedTransactionEmail = functions.firestore
       <p>Thank you for using our service.</p>
     `;
 
+    // ✅ Write to Firestore mail collection to trigger Firebase Extension
     return admin.firestore().collection("mail").add({
       to: userData.email,
       message: {
@@ -152,31 +169,35 @@ exports.sendApprovedTransactionEmail = functions.firestore
     });
   });
 
+    // MTN TO PREPAID starts
 exports.sendApprovalEmail = functions.firestore
   .document("mtn_payments/{transactionId}")
   .onUpdate(async (change, context) => {
     const before = change.before.data();
     const after = change.after.data();
 
+    // Only trigger if status changed to "approved"
     if (before.status !== "approved" && after.status === "approved") {
       const transactionId = context.params.transactionId;
+
       const userEmail = after.userEmail;
       const fullName = after.fullName || "User";
       const card = after.card;
-      const rawCardNumber = String(after.cardNumber || "").replace(/\\D/g, "");
+      const rawCardNumber = String(after.cardNumber || "").replace(/\D/g, "");
       const cardNumber = rawCardNumber.length >= 4 ?
         "•••• •••• •••• " + rawCardNumber.slice(-4) : "••••";
       const amount = after.amount;
       const currency = after.currency || "XAF";
       const approvedAt = new Date().toISOString();
 
-      await admin.firestore().collection("mail").add({
+      const emailData = {
         to: userEmail,
         message: {
           subject: "Transaction Approved",
           html: `
             <p>Hello ${fullName},</p>
             <p>Your prepaid card transaction <strong>${transactionId}</strong> has been <strong>approved</strong> on ${approvedAt}.</p>
+
             <h3>Transaction Details</h3>
             <ul>
               <li><strong>Card:</strong> ${card}</li>
@@ -184,11 +205,18 @@ exports.sendApprovalEmail = functions.firestore
               <li><strong>Amount:</strong> ${amount} ${currency}</li>
               <li><strong>Status:</strong> Approved ✅</li>
             </ul>
+
             <br>
             <p><em>Thank you for using MY AFRIQUE!</em></p>
           `,
         },
-      });
+      };
+
+      // Send email via Extensions by writing to `mail` collection
+      await admin
+        .firestore()
+        .collection("mail")
+        .add(emailData);
     }
   });
 
