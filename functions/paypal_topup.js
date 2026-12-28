@@ -10,7 +10,7 @@ const FEE_DOC_ID = "FiUJtTbIkhH9GFbMdssD";
 const USD_TO_XAF_RATE = 656;
 const RETURN_URL = "https://mya-switch.transfluo.com/paypal/return";
 const CANCEL_URL = "https://mya-switch.transfluo.com/paypal/cancel";
-const FALLBACK_SCHEME_URL = "myaswitch";
+const FALLBACK_SCHEME_URL = "myaswitch://paypal/return";
 
 module.exports = (admin) => {
   const db = admin.firestore();
