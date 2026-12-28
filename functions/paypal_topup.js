@@ -1,10 +1,12 @@
 const {FieldValue} = require("firebase-admin/firestore");
+const crypto = require("crypto");
 const {defineSecret} = require("firebase-functions/params");
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 
 const paypalClientId = defineSecret("PAYPAL_CLIENT_ID");
 const paypalClientSecret = defineSecret("PAYPAL_CLIENT_SECRET");
 const paypalMerchantId = defineSecret("PAYPAL_MERCHANT_ID");
+const paypalTopUpSigningKey = defineSecret("PAYPAL_TOPUP_SIGNING_KEY");
 
 const FEE_DOC_ID = "FiUJtTbIkhH9GFbMdssD";
 const USD_TO_XAF_RATE = 656;
@@ -14,6 +16,33 @@ const FALLBACK_SCHEME_URL = "myaswitch://paypal/return";
 
 module.exports = (admin) => {
   const db = admin.firestore();
+
+  function topUpSignature(data, requestId) {
+    const payload = JSON.stringify([
+      requestId,
+      data.user_id,
+      Number(data.amount_xaf),
+      Number(data.fee_percent),
+      Number(data.fee_xaf),
+      Number(data.total_xaf),
+      Number(data.exchange_rate_usd_xaf),
+      String(data.amount_usd),
+      String(data.paypal_order_id || ""),
+      String(data.status || ""),
+      data.credited === true,
+      String(data.paypal_capture_id || ""),
+    ]);
+    return crypto.createHmac("sha256", paypalTopUpSigningKey.value())
+      .update(payload)
+      .digest("hex");
+  }
+
+  function hasValidTopUpSignature(data, requestId) {
+    if (!data || typeof data.integrity_signature !== "string") return false;
+    const expected = Buffer.from(topUpSignature(data, requestId), "hex");
+    const actual = Buffer.from(data.integrity_signature, "hex");
+    return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+  }
 
   function requireUser(request) {
     if (!request.auth) {
@@ -100,7 +129,7 @@ module.exports = (admin) => {
   });
 
   const paypalCreateTopUpOrder = onCall({
-    secrets: [paypalClientId, paypalClientSecret, paypalMerchantId],
+    secrets: [paypalClientId, paypalClientSecret, paypalMerchantId, paypalTopUpSigningKey],
   }, async (request) => {
     const uid = requireUser(request);
     const requestId = String(request.data && request.data.requestId || "");
@@ -117,6 +146,9 @@ module.exports = (admin) => {
     const existing = await topUpRef.get();
     if (existing.exists) {
       const data = existing.data();
+      if (!hasValidTopUpSignature(data, requestId)) {
+        throw new HttpsError("failed-precondition", "PayPal top-up integrity check failed.");
+      }
       if (data.user_id !== uid || Number(data.amount_xaf) !== amountXaf) {
         throw new HttpsError("already-exists", "This top-up reference is already in use.");
       }
@@ -152,7 +184,7 @@ module.exports = (admin) => {
     }
 
     const now = FieldValue.serverTimestamp();
-    await topUpRef.create({
+    const initialRecord = {
       user_id: uid,
       provider: "PAYPAL",
       currency: "USD",
@@ -168,7 +200,9 @@ module.exports = (admin) => {
       credited: false,
       created_at: now,
       updated_at: now,
-    });
+    };
+    initialRecord.integrity_signature = topUpSignature(initialRecord, requestId);
+    await topUpRef.create(initialRecord);
 
     try {
       const accessToken = await getPayPalAccessToken();
@@ -194,10 +228,23 @@ module.exports = (admin) => {
       if (!order.id || order.status !== "CREATED") {
         throw new Error("PayPal did not return a valid order.");
       }
+      const pendingRecord = {
+        user_id: uid,
+        amount_xaf: amountXaf,
+        fee_percent: feePercent,
+        fee_xaf: feeXaf,
+        total_xaf: totalXaf,
+        exchange_rate_usd_xaf: USD_TO_XAF_RATE,
+        amount_usd: amountUsd,
+        paypal_order_id: order.id,
+        status: "PENDING_APPROVAL",
+        credited: false,
+      };
       await topUpRef.set({
         paypal_order_id: order.id,
         status: "PENDING_APPROVAL",
         payment_status: "PENDING_APPROVAL",
+        integrity_signature: topUpSignature(pendingRecord, requestId),
         updated_at: FieldValue.serverTimestamp(),
       }, {merge: true});
       return {
@@ -212,10 +259,23 @@ module.exports = (admin) => {
         status: "PENDING_APPROVAL",
       };
     } catch (error) {
+      const failedRecord = {
+        user_id: uid,
+        amount_xaf: amountXaf,
+        fee_percent: feePercent,
+        fee_xaf: feeXaf,
+        total_xaf: totalXaf,
+        exchange_rate_usd_xaf: USD_TO_XAF_RATE,
+        amount_usd: amountUsd,
+        paypal_order_id: "",
+        status: "FAILED",
+        credited: false,
+      };
       await topUpRef.set({
         status: "FAILED",
         payment_status: "FAILED",
         failure_reason: "PayPal order creation failed.",
+        integrity_signature: topUpSignature(failedRecord, requestId),
         updated_at: FieldValue.serverTimestamp(),
       }, {merge: true});
       if (error instanceof HttpsError) throw error;
@@ -225,7 +285,7 @@ module.exports = (admin) => {
   });
 
   const paypalCaptureTopUpOrder = onCall({
-    secrets: [paypalClientId, paypalClientSecret, paypalMerchantId],
+    secrets: [paypalClientId, paypalClientSecret, paypalMerchantId, paypalTopUpSigningKey],
   }, async (request) => {
     const uid = requireUser(request);
     const requestId = String(request.data && request.data.requestId || "");
@@ -240,6 +300,9 @@ module.exports = (admin) => {
     if (!topUpSnap.exists || topUpSnap.get("user_id") !== uid ||
         topUpSnap.get("paypal_order_id") !== orderId) {
       throw new HttpsError("not-found", "PayPal top-up was not found.");
+    }
+    if (!hasValidTopUpSignature(topUpSnap.data(), requestId)) {
+      throw new HttpsError("failed-precondition", "PayPal top-up integrity check failed.");
     }
     if (topUpSnap.get("credited") === true) {
       return {status: "SUCCESSFUL", credited: true, alreadyCredited: true};
@@ -263,10 +326,15 @@ module.exports = (admin) => {
       }
     }
     if (order.status === "VOIDED") {
+      const voidedRecord = {
+        ...topUpSnap.data(),
+        status: "FAILED",
+      };
       await topUpRef.set({
         status: "FAILED",
         payment_status: "FAILED",
         failure_reason: "PayPal order was voided.",
+        integrity_signature: topUpSignature(voidedRecord, requestId),
         updated_at: FieldValue.serverTimestamp(),
       }, {merge: true});
       return {status: "FAILED", credited: false};
@@ -291,6 +359,9 @@ module.exports = (admin) => {
       if (!current.exists || current.get("user_id") !== uid ||
           current.get("paypal_order_id") !== orderId) {
         throw new HttpsError("not-found", "PayPal top-up was not found.");
+      }
+      if (!hasValidTopUpSignature(current.data(), requestId)) {
+        throw new HttpsError("failed-precondition", "PayPal top-up integrity check failed.");
       }
       if (current.get("credited") === true) {
         return {status: "SUCCESSFUL", credited: true, alreadyCredited: true};
@@ -332,12 +403,19 @@ module.exports = (admin) => {
         timestamp: timestamp,
       });
       tx.update(userRef, {account_balance: balance + amountXafToCredit});
+      const successfulRecord = {
+        ...current.data(),
+        status: "SUCCESSFUL",
+        credited: true,
+        paypal_capture_id: capture.id || "",
+      };
       tx.update(topUpRef, {
         status: "SUCCESSFUL",
         payment_status: "SUCCESSFUL",
         paypal_capture_id: capture.id || null,
         paypal_capture_status: capture.status,
         credited: true,
+        integrity_signature: topUpSignature(successfulRecord, requestId),
         credited_at: timestamp,
         updated_at: timestamp,
       });
@@ -346,7 +424,9 @@ module.exports = (admin) => {
     return result;
   });
 
-  const paypalListPendingTopUps = onCall(async (request) => {
+  const paypalListPendingTopUps = onCall({
+    secrets: [paypalTopUpSigningKey],
+  }, async (request) => {
     const uid = requireUser(request);
     const snapshot = await db.collection("paypal_wallet_topups")
       .where("user_id", "==", uid)
@@ -355,7 +435,8 @@ module.exports = (admin) => {
     return {
       items: snapshot.docs
         .filter((doc) => doc.get("credited") !== true &&
-          doc.get("status") !== "FAILED" && Boolean(doc.get("paypal_order_id")))
+          doc.get("status") !== "FAILED" && Boolean(doc.get("paypal_order_id")) &&
+          hasValidTopUpSignature(doc.data(), doc.id))
         .map((doc) => ({
           requestId: doc.id,
           orderId: doc.get("paypal_order_id"),
