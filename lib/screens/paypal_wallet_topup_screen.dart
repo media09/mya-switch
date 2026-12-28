@@ -24,6 +24,7 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
   bool _configLoaded = false;
   String? _error;
   String? _requestId;
+  String? _paypalOrderId;
   int _creditedXaf = 0;
   int _totalXaf = 0;
   String _amountUsd = '0.00';
@@ -63,6 +64,7 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
         'fallbackSchemeUrl': config['fallbackSchemeUrl'],
       });
       if (mounted) setState(() { _configLoaded = true; _error = null; });
+      unawaited(_recoverPendingTopUps());
     } on PlatformException catch (error) {
       if (mounted) setState(() { _error = error.message ?? 'PayPal configuration failed'; });
     } catch (error) {
@@ -82,7 +84,7 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
       }
       unawaited(_capturePayment(requestId, orderId));
     } else if (status == 'cancelled') {
-      setState(() { _loading = false; _requestId = null; });
+      setState(() { _loading = false; _requestId = null; _paypalOrderId = null; });
       _showMessage('paypal_cancelled'.tr());
     } else if (status == 'error') {
       setState(() { _loading = false; _error = event['message']?.toString() ?? 'PayPal checkout failed'; });
@@ -115,6 +117,7 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
       _totalXaf = (data['totalXaf'] as num).round();
       _creditedXaf = _amountXaf;
       _amountUsd = data['amountUsd'].toString();
+      _paypalOrderId = data['orderId'].toString();
       _serverQuoteReady = true;
       if (mounted) setState(() {});
       await _native.invokeMethod<void>('startCheckout', {
@@ -130,6 +133,7 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
   }
 
   Future<void> _capturePayment(String requestId, String orderId) async {
+    if (mounted) setState(() { _loading = true; _error = null; });
     try {
       final response = await FirebaseFunctions.instance
           .httpsCallable('paypalCaptureTopUpOrder').call({
@@ -138,7 +142,7 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
       });
       final data = Map<String, dynamic>.from(response.data as Map);
       if (data['credited'] == true && mounted) {
-        setState(() { _loading = false; _requestId = null; });
+        setState(() { _loading = false; _requestId = null; _paypalOrderId = null; });
         _showSuccess();
       } else if (mounted) {
         setState(() { _loading = false; _error = 'paypal_confirmation_pending'.tr(); });
@@ -147,6 +151,32 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
       if (mounted) setState(() { _loading = false; _error = error.message ?? 'paypal_confirmation_pending'.tr(); });
     } catch (error) {
       if (mounted) setState(() { _loading = false; _error = error.toString(); });
+    }
+  }
+
+  Future<void> _recoverPendingTopUps() async {
+    try {
+      final response = await FirebaseFunctions.instance
+          .httpsCallable('paypalListPendingTopUps').call();
+      final data = Map<String, dynamic>.from(response.data as Map);
+      final items = (data['items'] as List? ?? const []);
+      for (final raw in items) {
+        final item = Map<String, dynamic>.from(raw as Map);
+        final requestId = item['requestId']?.toString();
+        final orderId = item['orderId']?.toString();
+        if (requestId == null || orderId == null) continue;
+        final result = await FirebaseFunctions.instance
+            .httpsCallable('paypalCaptureTopUpOrder').call({
+          'requestId': requestId,
+          'orderId': orderId,
+        });
+        final settled = Map<String, dynamic>.from(result.data as Map);
+        if (settled['credited'] == true && mounted) {
+          _showMessage('paypal_topup_recovered'.tr());
+        }
+      }
+    } catch (error) {
+      debugPrint('PayPal pending top-up recovery deferred: $error');
     }
   }
 
@@ -256,7 +286,18 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
             if (_error != null) Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(color: theme.colorScheme.errorContainer, borderRadius: BorderRadius.circular(12)),
-              child: Text(_error!, style: TextStyle(color: theme.colorScheme.onErrorContainer)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_error!, style: TextStyle(color: theme.colorScheme.onErrorContainer)),
+                if (_requestId != null && _paypalOrderId != null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: _loading ? null : () => _capturePayment(_requestId!, _paypalOrderId!),
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: Text('paypal_check_again'.tr()),
+                    ),
+                  ),
+              ]),
             ),
             const SizedBox(height: 14),
             SizedBox(
