@@ -293,6 +293,25 @@ module.exports = (admin) => {
         throw new HttpsError("failed-precondition", "Wallet credit amount is invalid.");
       }
       const timestamp = FieldValue.serverTimestamp();
+      const historyRef = db.collection("fund_transactions").doc("paypal_" + requestId);
+      tx.create(historyRef, {
+        user_id: uid,
+        sender_name: String(userSnap.get("fullName") || "PayPal"),
+        receiver_name: "MY AFRIQUE",
+        sender: "PayPal",
+        receiver: "MY AFRIQUE",
+        amount: amountXafToCredit,
+        fee: Number(current.get("fee_xaf") || 0),
+        total: Number(current.get("total_xaf") || 0),
+        currency: "XAF",
+        provider: "PAYPAL",
+        provider_reference: orderId,
+        transactionId: "paypal_" + requestId,
+        status: "SUCCESSFUL",
+        payment_status: "SUCCESSFUL",
+        credited: true,
+        timestamp: timestamp,
+      });
       tx.update(userRef, {account_balance: balance + amountXafToCredit});
       tx.update(topUpRef, {
         status: "SUCCESSFUL",
