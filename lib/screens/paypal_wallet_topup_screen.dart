@@ -75,6 +75,10 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
   void _onNativeEvent(dynamic event) {
     if (!mounted || event is! Map) return;
     final status = event['status']?.toString();
+    if (status == 'button_clicked') {
+      unawaited(_startPayment());
+      return;
+    }
     if (status == 'success') {
       final orderId = event['orderId']?.toString();
       final requestId = _requestId;
@@ -307,20 +311,30 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
             ),
             const SizedBox(height: 14),
             SizedBox(
-              height: 56,
-              child: FilledButton(
-                onPressed: _loading || !_configLoaded || _inputXaf <= 0 ? null : _startPayment,
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF0070BA),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                ),
-                child: _loading
-                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        const Icon(Icons.lock_rounded),
-                        const SizedBox(width: 10),
-                        Text('paypal_pay_securely'.tr(), style: const TextStyle(fontWeight: FontWeight.w800)),
-                      ]),
+              height: 58,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  IgnorePointer(
+                    ignoring: _loading || !_configLoaded || _inputXaf <= 0,
+                    child: const AndroidView(
+                      viewType: 'mya_switch/paypal_button',
+                      layoutDirection: TextDirection.ltr,
+                    ),
+                  ),
+                  if (_loading)
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surface.withOpacity(.88),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: const Center(
+                          child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
