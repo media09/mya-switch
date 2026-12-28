@@ -44,7 +44,7 @@ class MainActivity : FlutterFragmentActivity() {
                 override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
                     val button = PayPalButton(context).apply {
                         color = PayPalButtonColor.GOLD
-                        label = PayPalButtonLabel.CHECKOUT
+                        label = PayPalButtonLabel.PAYPAL
                         shape = PaymentButtonShape.PILL
                         size = PaymentButtonSize.LARGE
                         setOnClickListener { emit(mapOf("status" to "button_clicked")) }
