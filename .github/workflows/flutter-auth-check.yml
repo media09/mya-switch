@@ -105,6 +105,10 @@ jobs:
           MTN_MOMO_API_USER=test-only-user
           MTN_MOMO_API_KEY=test-only-key
           MTN_MOMO_SUBSCRIPTION_KEY=test-only-subscription-key
+          PAYPAL_CLIENT_ID=test-only-paypal-client-id
+          PAYPAL_CLIENT_SECRET=test-only-paypal-client-secret
+          PAYPAL_MERCHANT_ID=test-only-paypal-merchant-id
+          PAYPAL_TOPUP_SIGNING_KEY=test-only-paypal-topup-signing-key-at-least-32-chars
           EOF
       - name: Install Firebase CLI
         run: npm install --global firebase-tools
