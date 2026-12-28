@@ -60,7 +60,7 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
         'environment': config['environment'],
         'returnUrl': config['returnUrl'],
         'cancelUrl': config['cancelUrl'],
-        'fallbackScheme': 'myaswitch',
+        'fallbackSchemeUrl': config['fallbackSchemeUrl'],
       });
       if (mounted) setState(() { _configLoaded = true; _error = null; });
     } on PlatformException catch (error) {
@@ -101,10 +101,13 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
     final requestId = const Uuid().v4();
     _requestId = requestId;
     try {
+      await _native.invokeMethod<void>('createSession');
+      final clientMetadataId = await _native.invokeMethod<String>('collectDeviceData');
       final create = await FirebaseFunctions.instance
           .httpsCallable('paypalCreateTopUpOrder').call({
         'requestId': requestId,
         'amountXaf': amount,
+        'clientMetadataId': clientMetadataId ?? '',
       });
       final data = Map<String, dynamic>.from(create.data as Map);
       _amountXaf = (data['amountXaf'] as num).round();
