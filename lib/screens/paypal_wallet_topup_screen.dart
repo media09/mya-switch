@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -327,7 +328,7 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
                         ignoring: !_configLoaded || _inputXaf <= 0,
                         child: const AndroidView(
                           viewType: 'mya_switch/paypal_button',
-                          layoutDirection: TextDirection.ltr,
+                          layoutDirection: ui.TextDirection.ltr,
                         ),
                       ),
                     ),
