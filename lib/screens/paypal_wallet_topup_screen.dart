@@ -104,12 +104,10 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
     _requestId = requestId;
     try {
       await _native.invokeMethod<void>('createSession');
-      final clientMetadataId = await _native.invokeMethod<String>('collectDeviceData');
       final create = await FirebaseFunctions.instance
           .httpsCallable('paypalCreateTopUpOrder').call({
         'requestId': requestId,
         'amountXaf': amount,
-        'clientMetadataId': clientMetadataId ?? '',
       });
       final data = Map<String, dynamic>.from(create.data as Map);
       _feePercent = (data['feePercent'] as num).toDouble();
@@ -136,10 +134,17 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
   Future<void> _capturePayment(String requestId, String orderId) async {
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
+      String clientMetadataId = '';
+      try {
+        clientMetadataId = await _native.invokeMethod<String>('collectDeviceData') ?? '';
+      } catch (error) {
+        debugPrint('PayPal device data collection skipped: $error');
+      }
       final response = await FirebaseFunctions.instance
           .httpsCallable('paypalCaptureTopUpOrder').call({
         'requestId': requestId,
         'orderId': orderId,
+        'clientMetadataId': clientMetadataId,
       });
       final data = Map<String, dynamic>.from(response.data as Map);
       if (data['credited'] == true && mounted) {
