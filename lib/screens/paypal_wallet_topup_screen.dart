@@ -29,6 +29,7 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
   String _amountUsd = '0.00';
   int _feeXaf = 0;
   int _amountXaf = 0;
+  bool _serverQuoteReady = false;
 
   int get _inputXaf => int.tryParse(_amountController.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
   int get _previewFee => (_inputXaf * _feePercent / 100).round();
@@ -111,6 +112,7 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
       _totalXaf = (data['totalXaf'] as num).round();
       _creditedXaf = _amountXaf;
       _amountUsd = data['amountUsd'].toString();
+      _serverQuoteReady = true;
       if (mounted) setState(() {});
       await _native.invokeMethod<void>('startCheckout', {
         'orderId': data['orderId'].toString(),
@@ -213,7 +215,7 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
               enabled: !_loading,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              onChanged: (_) => setState(() => _error = null),
+              onChanged: (_) => setState(() { _error = null; _serverQuoteReady = false; }),
               decoration: InputDecoration(
                 suffixText: 'XAF',
                 hintText: 'paypal_amount_hint'.tr(),
