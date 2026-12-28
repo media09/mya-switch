@@ -6,7 +6,7 @@ const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const paypalClientId = defineSecret("PAYPAL_CLIENT_ID");
 const paypalClientSecret = defineSecret("PAYPAL_CLIENT_SECRET");
 // Public PayPal merchant account ID required by the native Android SDK; not a secret.
-const paypalMerchantId = defineString("PAYPAL_MERCHANT_ID");
+const paypalMerchantId = defineString("PAYPAL_MERCHANT_ID", {default: ""});
 const paypalTopUpSigningKey = defineSecret("PAYPAL_TOPUP_SIGNING_KEY");
 
 const FEE_DOC_ID = "FiUJtTbIkhH9GFbMdssD";
@@ -117,10 +117,14 @@ module.exports = (admin) => {
     requireUser(request);
     const environment = String(process.env.PAYPAL_ENVIRONMENT || "sandbox").toLowerCase() === "live" ?
       "live" : "sandbox";
+    const merchantId = paypalMerchantId.value().trim();
+    if (!merchantId) {
+      throw new HttpsError("failed-precondition", "PayPal merchant account configuration is missing.");
+    }
     const feePercent = await readWalletFeePercent();
     return {
       clientId: paypalClientId.value(),
-      merchantId: paypalMerchantId.value(),
+      merchantId,
       feePercent,
       environment,
       returnUrl: RETURN_URL,
