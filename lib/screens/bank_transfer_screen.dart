@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:mya_switch/widgets/animated_feedback_dialog.dart';
@@ -7,6 +8,8 @@ import 'package:uuid/uuid.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:mya_switch/theme.dart';
 import 'bank_transfer_history_page.dart';
@@ -223,7 +226,35 @@ bool _validateFields() {
     if (result == null || !mounted) return;
 
     setState(() => _savingAccount = true);
+    String? uploadedCertificatePath;
     try {
+      final localPath = result.remove('certificateLocalPath');
+      if (localPath == null || localPath.isEmpty) {
+        throw Exception(tr('bank_certificate_required'));
+      }
+      final certificateFile = File(localPath);
+      if (!await certificateFile.exists()) {
+        throw Exception(tr('bank_certificate_upload_failed'));
+      }
+      final fileSize = await certificateFile.length();
+      if (fileSize <= 0 || fileSize > 10 * 1024 * 1024) {
+        throw Exception(tr('bank_certificate_size_error'));
+      }
+      final extension = (result['certificateFileName'] ?? '').split('.').last.toLowerCase();
+      final contentType = extension == 'pdf' ? 'application/pdf' :
+          extension == 'png' ? 'image/png' : 'image/jpeg';
+      final uid = user!.uid;
+      uploadedCertificatePath = 'users/$uid/bank_account_certificates/${const Uuid().v4()}.$extension';
+      await FirebaseStorage.instance.ref(uploadedCertificatePath!).putFile(
+        certificateFile,
+        SettableMetadata(
+          contentType: contentType,
+          customMetadata: {'uid': uid, 'documentType': 'bank_account_certificate'},
+        ),
+      );
+      result['certificateStoragePath'] = uploadedCertificatePath!;
+      result['certificateContentType'] = contentType;
+      result['certificateSize'] = fileSize.toString();
       await FirebaseFunctions.instance.httpsCallable('addBankAccount').call(result);
       await _loadBankAccounts();
       if (mounted) {
@@ -235,17 +266,25 @@ bool _validateFields() {
         );
       }
     } on FirebaseFunctionsException catch (e) {
+      if (uploadedCertificatePath != null) {
+        try { await FirebaseStorage.instance.ref(uploadedCertificatePath).delete(); } catch (_) {}
+      }
       if (mounted) {
         _showResultDialog(
           success: false,
           message: e.message ?? tr('bank_account_save_failed'),
         );
       }
-    } catch (_) {
+    } catch (error) {
+      if (uploadedCertificatePath != null) {
+        try { await FirebaseStorage.instance.ref(uploadedCertificatePath).delete(); } catch (_) {}
+      }
       if (mounted) {
         _showResultDialog(
           success: false,
-          message: tr('bank_account_save_failed'),
+          message: error.toString().contains('Exception: ')
+              ? error.toString().replaceFirst('Exception: ', '')
+              : tr('bank_certificate_upload_failed'),
         );
       }
     } finally {
@@ -754,6 +793,31 @@ class _AddBankAccountDialogState extends State<_AddBankAccountDialog> {
   final _phoneController = TextEditingController();
 
   String _bank = 'ACCESS BANK';
+  PlatformFile? _certificateFile;
+  bool _pickingCertificate = false;
+
+  Future<void> _pickCertificate() async {
+    setState(() => _pickingCertificate = true);
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
+        allowMultiple: false,
+      );
+      if (result != null && result.files.isNotEmpty) {
+        final file = result.files.single;
+        if (file.path == null) {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('bank_certificate_upload_failed'))));
+        } else if (mounted) {
+          setState(() => _certificateFile = file);
+        }
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('bank_certificate_upload_failed'))));
+    } finally {
+      if (mounted) setState(() => _pickingCertificate = false);
+    }
+  }
 
   String _normalizePhoneNumber(String input) {
     var number = input.trim().replaceAll(RegExp(r'[^\d+]'), '');
@@ -774,12 +838,18 @@ class _AddBankAccountDialogState extends State<_AddBankAccountDialog> {
 
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_certificateFile?.path == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('bank_certificate_required'))));
+      return;
+    }
 
     Navigator.of(context).pop(<String, String>{
       'bankName': _bank,
       'accountNumber': _numberController.text.trim(),
       'accountHolderName': _holderController.text.trim(),
       'phoneNumber': _normalizePhoneNumber(_phoneController.text.trim()),
+      'certificateLocalPath': _certificateFile!.path!,
+      'certificateFileName': _certificateFile!.name,
     });
   }
 
@@ -850,6 +920,26 @@ class _AddBankAccountDialogState extends State<_AddBankAccountDialog> {
                         ? tr('bankholder_name_required')
                         : null,
               ),
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(tr('bank_certificate_label'), style: TextStyle(color: colors.onSurface, fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                onPressed: _pickingCertificate ? null : _pickCertificate,
+                icon: _pickingCertificate
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Icon(_certificateFile == null ? Icons.upload_file_rounded : Icons.description_rounded),
+                label: Text(_certificateFile?.name ?? tr('bank_certificate_choose')),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: colors.primary,
+                  minimumSize: const Size(double.infinity, 48),
+                  alignment: Alignment.centerLeft,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(tr('bank_certificate_hint'), style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11)),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _phoneController,
