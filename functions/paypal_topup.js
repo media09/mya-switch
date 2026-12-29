@@ -232,6 +232,16 @@ module.exports = (admin) => {
         clientMetadataId,
         body: {
           intent: "CAPTURE",
+          payment_source: {
+            paypal: {
+              experience_context: {
+                return_url: RETURN_URL,
+                cancel_url: CANCEL_URL,
+                user_action: "PAY_NOW",
+                shipping_preference: "NO_SHIPPING",
+              },
+            },
+          },
           purchase_units: [{
             payee: {merchant_id: payeeMerchantId},
             reference_id: requestId,
