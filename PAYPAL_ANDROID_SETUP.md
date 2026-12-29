@@ -10,7 +10,7 @@ Use a matching set of credentials from the same PayPal environment:
 - REST Client Secret
 - Merchant ID for the native Android SDK configuration (`CoreConfig`)
 
-The Merchant ID is retained for the native Android SDK configuration and post-capture merchant verification. For Orders API order creation, MYA SWITCH explicitly identifies the receiving account with `purchase_units[].payee.email_address`, using `PAYPAL_PAYEE_EMAIL`; it does not send `payee.merchant_id`. Set this to the email address of the receiving PayPal Business account in the selected environment. Start with a PayPal Sandbox REST app, its matching Sandbox business receiving account, and a Sandbox buyer account. Do not mix Sandbox credentials or payee email with Live endpoints. The Android SDK and server default to Sandbox unless `PAYPAL_ENVIRONMENT=live` is explicitly configured.
+The Merchant ID identifies the receiving account in the native Android SDK configuration, the Orders API request (`purchase_units[].payee.merchant_id`), and post-capture merchant verification. Use the Merchant ID belonging to the receiving PayPal business account in the selected environment. Start with a PayPal Sandbox REST app, its matching Sandbox business receiving account, and a Sandbox buyer account. Do not mix Sandbox credentials or Merchant IDs with Live endpoints. The Android SDK and server default to Sandbox unless `PAYPAL_ENVIRONMENT=live` is explicitly configured.
 
 ## 2. Store secrets and the SDK Merchant ID
 
@@ -23,9 +23,9 @@ firebase functions:secrets:set PAYPAL_CLIENT_SECRET
 firebase functions:secrets:set PAYPAL_TOPUP_SIGNING_KEY
 ```
 
-`PAYPAL_MERCHANT_ID` and `PAYPAL_PAYEE_EMAIL` are non-secret Firebase parameters, not Functions secrets. Set both in `functions/.env.myapay-32b04` alongside `PAYPAL_ENVIRONMENT`.
+`PAYPAL_MERCHANT_ID` is a non-secret Firebase parameter, not a Functions secret. Set it in `functions/.env.myapay-32b04` alongside `PAYPAL_ENVIRONMENT`.
 
-Enter the Client ID, Client Secret, and signing key only in the secure prompts. Set `PAYPAL_MERCHANT_ID` to the receiving account Merchant ID and `PAYPAL_PAYEE_EMAIL` to that same account's email address in `functions/.env.myapay-32b04`. The Merchant ID is used by the Android SDK and to verify the returned payee after capture; the email address identifies the payee when creating the Orders API order. Never paste the Client Secret or signing key into source code, GitHub, or a chat.
+Enter the Client ID, Client Secret, and signing key only in the secure prompts. Set `PAYPAL_MERCHANT_ID` to the receiving account's Merchant ID in `functions/.env.myapay-32b04`. The same Merchant ID is sent as the Orders API payee identifier, passed to the Android SDK, and checked against the returned payee after capture. Never paste the Client Secret or signing key into source code, GitHub, or a chat.
 
 Generate a dedicated signing key locally before setting the last secret. For Windows PowerShell:
 
@@ -46,10 +46,9 @@ Create `functions/.env.myapay-32b04` locally with:
 ```dotenv
 PAYPAL_ENVIRONMENT=sandbox
 PAYPAL_MERCHANT_ID=YOUR_SANDBOX_MERCHANT_ID
-PAYPAL_PAYEE_EMAIL=your-sandbox-business@example.com
 ```
 
-This file is ignored by Git. Use Sandbox credentials while this value is `sandbox`. Only switch to `live` after Sandbox end-to-end tests pass, and replace all three PayPal credentials with the matching Live values.
+This file is ignored by Git. Use Sandbox credentials while this value is `sandbox`. Only switch to `live` after Sandbox end-to-end tests pass, and replace the PayPal credentials and Merchant ID with the matching Live values.
 
 ## 4. Deploy only the PayPal callables
 
