@@ -91,7 +91,17 @@ module.exports = (admin) => {
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
-      console.error("PayPal API error:", response.status, body.name || body.message);
+      console.error("PayPal API error:", response.status, JSON.stringify({
+        name: body.name || null,
+        message: body.message || null,
+        debug_id: body.debug_id || response.headers.get("paypal-debug-id") || null,
+        details: (Array.isArray(body.details) ? body.details : []).map((item) => ({
+          issue: item.issue || null,
+          description: item.description || null,
+          field: item.field || null,
+          location: item.location || null,
+        })),
+      }));
       throw new HttpsError("unavailable", "PayPal could not process this request. Please try again.");
     }
     return body;
