@@ -8,9 +8,9 @@ Use a matching set of credentials from the same PayPal environment:
 
 - REST Client ID
 - REST Client Secret
-- Merchant ID
+- Merchant ID for the native Android SDK configuration (`CoreConfig`)
 
-Start with a PayPal Sandbox REST app and a Sandbox buyer account. Do not mix Sandbox credentials with Live endpoints. The Android SDK and server default to Sandbox unless `PAYPAL_ENVIRONMENT=live` is explicitly configured.
+The Merchant ID is retained only because the current PayPal Android SDK configuration requires it. It is **not** sent as `purchase_units[].payee.merchant_id` when creating an Orders API order: PayPal documents that field as optional, and the authenticated REST app's merchant account is the payee by default. Start with a PayPal Sandbox REST app and a Sandbox buyer account. Do not mix Sandbox credentials with Live endpoints. The Android SDK and server default to Sandbox unless `PAYPAL_ENVIRONMENT=live` is explicitly configured.
 
 ## 2. Store secrets in Firebase
 
@@ -20,11 +20,11 @@ From the project root, select the production Firebase project:
 firebase use myapay-32b04
 firebase functions:secrets:set PAYPAL_CLIENT_ID
 firebase functions:secrets:set PAYPAL_CLIENT_SECRET
-firebase functions:secrets:set PAYPAL_MERCHANT_ID
+firebase functions:config:set paypal.merchant_id
 firebase functions:secrets:set PAYPAL_TOPUP_SIGNING_KEY
 ```
 
-Enter each value only in the terminal's secure prompt. Never paste the Client Secret or signing key into source code, GitHub, or a chat.
+Enter the Client ID, Client Secret, and signing key only in the secure prompts. Set the non-secret Merchant ID as the Firebase parameter used by the Android SDK. Never paste the Client Secret or signing key into source code, GitHub, or a chat.
 
 Generate a dedicated signing key locally before setting the last secret. For Windows PowerShell:
 
