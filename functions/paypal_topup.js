@@ -7,8 +7,6 @@ const paypalClientId = defineSecret("PAYPAL_CLIENT_ID");
 const paypalClientSecret = defineSecret("PAYPAL_CLIENT_SECRET");
 // Public PayPal merchant account ID required by the native Android SDK; not a secret.
 const paypalMerchantId = defineString("PAYPAL_MERCHANT_ID", {default: ""});
-// Receiving PayPal account email used as the Orders API payee identifier.
-const paypalPayeeEmail = defineString("PAYPAL_PAYEE_EMAIL", {default: ""});
 const paypalEnvironment = defineString("PAYPAL_ENVIRONMENT", {default: "sandbox"});
 const paypalTopUpSigningKey = defineSecret("PAYPAL_TOPUP_SIGNING_KEY");
 
@@ -153,9 +151,9 @@ module.exports = (admin) => {
     const requestId = String(request.data && request.data.requestId || "");
     const amountXaf = Number(request.data && request.data.amountXaf);
     const clientMetadataId = String(request.data && request.data.clientMetadataId || "").trim();
-    const payeeEmail = paypalPayeeEmail.value().trim();
-    if (!payeeEmail) {
-      throw new HttpsError("failed-precondition", "PayPal receiving account email is not configured.");
+    const payeeMerchantId = paypalMerchantId.value().trim();
+    if (!payeeMerchantId) {
+      throw new HttpsError("failed-precondition", "PayPal merchant account configuration is missing.");
     }
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
       throw new HttpsError("invalid-argument", "Invalid top-up reference.");
@@ -235,7 +233,7 @@ module.exports = (admin) => {
         body: {
           intent: "CAPTURE",
           purchase_units: [{
-            payee: {email_address: payeeEmail},
+            payee: {merchant_id: payeeMerchantId},
             reference_id: requestId,
             custom_id: requestId,
             invoice_id: "MYA-" + requestId,
