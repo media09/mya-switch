@@ -231,7 +231,6 @@ module.exports = (admin) => {
           purchase_units: [{
             reference_id: requestId,
             custom_id: requestId,
-            payee: {merchant_id: paypalMerchantId.value()},
             invoice_id: "MYA-" + requestId,
             description: "MYA SWITCH wallet top-up",
             amount: {
