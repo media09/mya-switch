@@ -330,7 +330,7 @@ amount = (amount * 100).floor() / 100;
     if (_isFetchingRate || _isFetchingFee)
       Container(
         color: Colors.black.withOpacity(0.9),
-        child: const Center(
+        child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
