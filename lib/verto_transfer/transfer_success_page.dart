@@ -236,7 +236,7 @@ Text(
                         // 🔥 Recipient Details
                         Align(
                           alignment: Alignment.centerLeft,
-                          child: const Text(
+                          child: Text(
                             'recipient_details'.tr(),
                             style: TextStyle(
                                 color: Colors.white70),
@@ -269,7 +269,7 @@ Text(
                                 (route) => false,
                               );
                             },
-                            child: const Text(
+                            child: Text(
                               'back_to_home'.tr(),
                               style: TextStyle(
                                   color: Colors.white),
