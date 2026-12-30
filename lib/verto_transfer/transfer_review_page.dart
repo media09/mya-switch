@@ -689,7 +689,7 @@ class _VertoTransferPinDialogState extends State<_VertoTransferPinDialog> {
 
   void _confirmPin() {
     final value = _pinController.text.trim();
-    if (!RegExp(r'^\\d{4}$').hasMatch(value)) {
+    if (!RegExp('^[0-9]{4}$').hasMatch(value)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Enter your 4-digit PIN")),
       );
