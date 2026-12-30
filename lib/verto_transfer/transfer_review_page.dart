@@ -300,7 +300,7 @@ Future<String?> _showPinDialog() {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const AlertDialog(
+      builder: (_) => AlertDialog(
         backgroundColor: Colors.black,
         content: Column(
           mainAxisSize: MainAxisSize.min,
