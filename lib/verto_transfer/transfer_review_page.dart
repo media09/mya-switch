@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -156,7 +157,7 @@ Future<String?> _showPinDialog() {
         enteredAmount > 100000000 || enteredAmount != enteredAmount.roundToDouble()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text("Enter a valid amount of at least 5,000 XAF."),
+          content: Text('valid_amount_error'.tr()),
           backgroundColor: Colors.red,
         ),
       );
@@ -164,7 +165,7 @@ Future<String?> _showPinDialog() {
     }
     if (_feePercent == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Transfer fee unavailable."), backgroundColor: Colors.red),
+        SnackBar(content: Text('fee_unavailable'.tr()), backgroundColor: Colors.red),
       );
       return;
     }
@@ -241,7 +242,7 @@ Future<String?> _showPinDialog() {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.message ?? "Transfer could not be completed (${e.code})."),
+            content: Text(e.message ?? 'transfer_failed_code'.tr(args: [e.code])),
             backgroundColor: Colors.red,
             duration: const Duration(seconds: 5),
           ),
@@ -255,7 +256,7 @@ Future<String?> _showPinDialog() {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text("Unable to confirm the transfer. Please retry without changing the amount."),
+            content: Text('transfer_confirm_failed'.tr()),
             backgroundColor: Colors.red,
             duration: Duration(seconds: 5),
           ),
@@ -306,7 +307,7 @@ Future<String?> _showPinDialog() {
           children: [
             CircularProgressIndicator(color: Colors.orange),
             SizedBox(height: 20),
-            Text("Processing transaction...",
+            Text('processing_transaction'.tr(),
                 style: TextStyle(color: Colors.white)),
           ],
         ),
@@ -325,7 +326,7 @@ Future<String?> _showPinDialog() {
     return Scaffold(
       backgroundColor: darkBg,
       appBar: AppBar(
-        title: const Text('Review Transfer'),
+        title: Text('review_transfer_title'.tr()),
         backgroundColor: darkBg,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -353,7 +354,7 @@ Future<String?> _showPinDialog() {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Transfer Summary',
+                  Text('transfer_summary'.tr(),
                       style: TextStyle(color: Colors.white70, fontSize: 14)),
                   const SizedBox(height: 12),
                   Text(
@@ -390,7 +391,7 @@ Future<String?> _showPinDialog() {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Amount to send',
+            Text('amount_to_send'.tr(),
                 style: TextStyle(color: Colors.white70)),
             SizedBox(
               width: 200,
@@ -407,7 +408,7 @@ Future<String?> _showPinDialog() {
     fontWeight: FontWeight.bold,
   ),
   decoration: InputDecoration(
-    hintText: "Enter amount",
+    hintText: 'enter_amount_hint'.tr(),
     hintStyle: const TextStyle(
       color: Colors.white38,
       fontSize: 16,
@@ -507,7 +508,7 @@ Future<String?> _showPinDialog() {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Recipient Details',
+                  Text('recipient_details'.tr(),
                       style: TextStyle(color: Colors.white70, fontSize: 14)),
                   const SizedBox(height: 12),
 
@@ -536,7 +537,7 @@ Future<String?> _showPinDialog() {
                   const SizedBox(height: 12),
 
                   Text(
-                    'Payout Method: ${_formatMethod(widget.payoutMethod)}',
+                    '${'payout_method_label'.tr()}: ${_formatMethod(widget.payoutMethod)}',
                     style: TextStyle(color: accentOrange),
                   ),
                 ],
@@ -553,7 +554,7 @@ else if (!_hasPin)
   Column(
     children: [
       const Text(
-        "Set up a PIN code before you can make a transfer",
+        'set_pin_required'.tr(),
         textAlign: TextAlign.center,
         style: TextStyle(color: Colors.redAccent),
       ),
@@ -573,7 +574,7 @@ else if (!_hasPin)
           });
         },
         child: const Text(
-          "Set PIN",
+          'set_pin'.tr(),
           style: TextStyle(color: Colors.black),
         ),
       ),
@@ -605,7 +606,7 @@ else if (!_hasPin)
                   ),
                 ),
                 child: const Text(
-                  'Confirm & Send',
+                  'confirm_send'.tr(),
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 16,
@@ -619,7 +620,7 @@ else if (!_hasPin)
 
             const Center(
               child: Text(
-                'Transfers are typically delivered within 1–24 hours.',
+                'delivery_estimate'.tr(),
                 style: TextStyle(color: Colors.white54, fontSize: 12),
               ),
             ),
@@ -655,16 +656,16 @@ else if (!_hasPin)
     switch (method) {
       case 'bank':
       case 'bank_transfer':
-        return 'Bank Transfer';
+        return 'bank_transfer_method'.tr();
       case 'momo':
       case 'mobile_money':
       case 'mtn_momo':
-        return 'Mobile Money';
+        return 'mobile_money_method'.tr();
       case 'om':
       case 'orange_money':
-        return 'Orange Money';
+        return 'orange_money_method'.tr();
       case 'wallet':
-        return 'Wallet / Crypto';
+        return 'wallet_crypto_method'.tr();
       default:
         return method.toUpperCase();
     }
@@ -692,7 +693,7 @@ class _VertoTransferPinDialogState extends State<_VertoTransferPinDialog> {
     return AlertDialog(
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text("Confirm transfer PIN", textAlign: TextAlign.center),
+      title: Text('confirm_transfer_pin'.tr(), textAlign: TextAlign.center),
       content: TextField(
         controller: _pinController,
         keyboardType: TextInputType.number,
@@ -708,20 +709,20 @@ class _VertoTransferPinDialogState extends State<_VertoTransferPinDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text("Cancel"),
+          child: Text('cancel'.tr()),
         ),
         ElevatedButton(
           onPressed: () {
             final value = _pinController.text.trim();
             if (value.length != 4) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("Enter your 4-digit PIN")),
+                SnackBar(content: Text('enter_four_digit_pin'.tr())),
               );
               return;
             }
             Navigator.pop(context, value);
           },
-          child: const Text("Confirm"),
+          child: Text('confirm'.tr()),
         ),
       ],
     );
