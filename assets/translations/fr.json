@@ -961,5 +961,9 @@
   "select_destination_rate": "Sélectionnez une destination pour voir le taux actuel",
   "loading_transfer_fee": "Chargement des frais de transfert...",
   "transfer_fee_manual_payout": "Frais de transfert : {} % • Le paiement au bénéficiaire est effectué manuellement",
-  "rates_by_destination": "Les taux sont calculés pour chaque destination"
+  "rates_by_destination": "Les taux sont calculés pour chaque destination",
+  "transfer_status_pending": "En attente",
+  "transfer_status_processing": "En cours",
+  "transfer_status_success": "Terminé",
+  "transfer_status_failed": "Échoué"
 }
