@@ -368,14 +368,26 @@ module.exports = (admin) => {
       return {status: "PENDING", credited: false};
     }
 
-    const purchaseUnit = order.purchase_units && order.purchase_units[0];
-    const capture = purchaseUnit && purchaseUnit.payments &&
-      purchaseUnit.payments.captures && purchaseUnit.payments.captures[0];
     const expectedUsd = String(topUpSnap.get("amount_usd"));
-    if (order.status !== "COMPLETED" || !capture || capture.status !== "COMPLETED" ||
-        capture.amount.currency_code !== "USD" || capture.amount.value !== expectedUsd ||
+    const purchaseUnits = Array.isArray(order.purchase_units) ? order.purchase_units : [];
+    const purchaseUnit = purchaseUnits.length === 1 ? purchaseUnits[0] : null;
+    const captures = purchaseUnit && purchaseUnit.payments &&
+      Array.isArray(purchaseUnit.payments.captures) ? purchaseUnit.payments.captures : [];
+    const capture = captures.length === 1 ? captures[0] : null;
+
+    // Fail closed: only the exact PayPal order, purchase unit and completed capture
+    // created for this signed top-up may authorize a wallet credit.
+    if (order.id !== orderId || order.intent !== "CAPTURE" ||
+        order.status !== "COMPLETED" || !purchaseUnit || !capture ||
+        capture.status !== "COMPLETED" || !capture.id ||
+        !capture.amount || capture.amount.currency_code !== "USD" ||
+        capture.amount.value !== expectedUsd ||
+        !purchaseUnit.amount || purchaseUnit.amount.currency_code !== "USD" ||
+        purchaseUnit.amount.value !== expectedUsd ||
+        purchaseUnit.reference_id !== requestId ||
         purchaseUnit.custom_id !== requestId ||
-        !purchaseUnit.payee || purchaseUnit.payee.merchant_id !== paypalMerchantId.value()) {
+        !purchaseUnit.payee ||
+        purchaseUnit.payee.merchant_id !== paypalMerchantId.value()) {
       throw new HttpsError("failed-precondition", "PayPal has not confirmed the exact payment. Your wallet has not been credited.");
     }
 
@@ -391,8 +403,8 @@ module.exports = (admin) => {
       if (current.get("credited") === true) {
         return {status: "SUCCESSFUL", credited: true, alreadyCredited: true};
       }
-      if (current.get("status") === "FAILED") {
-        throw new HttpsError("failed-precondition", "A failed PayPal payment cannot be credited.");
+      if (current.get("status") !== "PENDING_APPROVAL") {
+        throw new HttpsError("failed-precondition", "This PayPal top-up is not in an eligible state for credit.");
       }
       const userRef = db.collection("users").doc(uid);
       const userSnap = await tx.get(userRef);
@@ -409,7 +421,11 @@ module.exports = (admin) => {
       }
       const timestamp = FieldValue.serverTimestamp();
       const historyRef = db.collection("fund_transactions").doc("paypal_" + requestId);
-      tx.set(historyRef, {
+      const existingHistory = await tx.get(historyRef);
+      if (existingHistory.exists) {
+        throw new HttpsError("already-exists", "A PayPal credit history record already exists. Manual reconciliation is required.");
+      }
+      tx.create(historyRef, {
         user_id: uid,
         sender_name: String(userSnap.get("fullName") || "PayPal"),
         receiver_name: "MY AFRIQUE",
