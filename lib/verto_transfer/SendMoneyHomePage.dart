@@ -53,7 +53,7 @@ double? _getRateFromFirestore(String currency) {
   return exchangeRates[currency];
 }
 
-  List<QueryDocumentSnapshot<Map<String, dynamic>>> recentRecipients = [];
+  List<Map<String, dynamic>> recentRecipients = [];
   bool isLoadingRecipients = true;
 
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _recipientsSub;
@@ -198,22 +198,55 @@ void _listenToRecentRecipients() {
     return;
   }
 
+  // Quick Send is based on actual recent Verto transfers, not the
+  // separate recipients shortcut cache, which can become stale.
   _recipientsSub = FirebaseFirestore.instance
-      .collection('recipients')
+      .collection('transactions')
       .where('user_id', isEqualTo: user!.uid)
-      .orderBy('last_used', descending: true)
-      .limit(4)
+      .orderBy('timestamp', descending: true)
+      .limit(30)
       .snapshots()
       .listen(
     (snapshot) {
       if (!mounted) return;
+
+      final latest = <Map<String, dynamic>>[];
+      final seen = <String>{};
+
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+        final rawDetails = data['recipient_details'];
+        if (rawDetails is! Map) continue;
+
+        final details = Map<String, dynamic>.from(rawDetails);
+        if (details.isEmpty) continue;
+
+        final country = (data['country'] ?? '').toString().trim();
+        final method = (data['payout_method'] ?? '').toString();
+        final sortedEntries = details.entries.toList()
+          ..sort((a, b) => a.key.compareTo(b.key));
+        final identity = '$country|$method|'
+            '${sortedEntries.map((entry) => '${entry.key}:${entry.value}').join('|')}';
+
+        if (!seen.add(identity)) continue;
+
+        latest.add({
+          'details': details,
+          'country': country,
+          'payout_method': method,
+          'last_used': data['timestamp'],
+        });
+
+        if (latest.length == 4) break;
+      }
+
       setState(() {
-        recentRecipients = snapshot.docs;
+        recentRecipients = latest;
         isLoadingRecipients = false;
       });
     },
     onError: (Object error) {
-      print("🔥 FIRESTORE RECIPIENTS STREAM ERROR: $error");
+      print("🔥 FIRESTORE QUICK SEND TRANSACTIONS STREAM ERROR: $error");
       if (!mounted) return;
       setState(() => isLoadingRecipients = false);
     },
@@ -521,8 +554,7 @@ else
       itemCount: recentRecipients.length,
       separatorBuilder: (_, __) => const SizedBox(width: 16),
       itemBuilder: (context, idx) {
-        final doc = recentRecipients[idx];
-        final data = doc.data() as Map<String, dynamic>;
+        final data = recentRecipients[idx];
 
         final details = (data['details'] as Map<String, dynamic>? ?? {})
     .map((key, value) => MapEntry(key, value.toString()));
