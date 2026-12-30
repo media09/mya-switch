@@ -875,5 +875,6 @@
   "paypal_topup_success_message": "{} XAF ont été ajoutés à votre portefeuille MYA SWITCH.",
   "paypal_topup_recovered": "Une recharge PayPal en attente a été confirmée et ajoutée à votre portefeuille.",
   "paypal_check_again": "Vérifier le paiement",
-  "paypal_checkout_resumed": "Vous êtes revenu dans MYA SWITCH avant de terminer la validation PayPal. Vous pouvez réessayer."
+  "paypal_checkout_resumed": "Vous êtes revenu dans MYA SWITCH avant de terminer la validation PayPal. Vous pouvez réessayer.",
+  "back_to_topup": "Retour à la recharge"
 }
