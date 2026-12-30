@@ -950,5 +950,11 @@
   "kyc_rejected_message": "Your KYC was rejected. Please resubmit your documents.",
   "kyc_unavailable_message": "Unable to verify your KYC status. Try again later.",
   "transfer_config_incomplete": "Transfer configuration is incomplete.",
-  "transfer_config_unavailable": "Transfer configuration is temporarily unavailable. Please retry."
+  "transfer_config_unavailable": "Transfer configuration is temporarily unavailable. Please retry.",
+  "provider": "Provider",
+  "wallet_id": "Wallet ID",
+  "wallet_address": "Wallet address",
+  "network": "Network",
+  "country_not_found": "Country not found",
+  "payout_methods_load_failed": "Failed to load payout methods"
 }
