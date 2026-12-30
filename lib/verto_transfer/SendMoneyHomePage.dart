@@ -572,7 +572,7 @@ else
 
 if (receiveCurrency == null) {
   ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(
+    SnackBar(
       content: Text('currency_not_available'.tr()),
       backgroundColor: Colors.red,
     ),
@@ -584,7 +584,7 @@ final rate = _getRateFromFirestore(receiveCurrency);
 
 if (rate == null) {
   ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(
+    SnackBar(
       content: Text('exchange_rate_not_available'.tr()),
       backgroundColor: Colors.red,
     ),
