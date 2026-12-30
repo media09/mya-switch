@@ -89,8 +89,8 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
                 }).toList();
 
                 if (filtered.isEmpty) {
-                  return const Center(
-                    child: Text("No transfers found.", style: TextStyle(color: Colors.white54)),
+                  return Center(
+                    child: Text('no_transfers_found'.tr(), style: const TextStyle(color: Colors.white54)),
                   );
                 }
 
