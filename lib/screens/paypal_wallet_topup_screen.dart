@@ -65,7 +65,8 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
         'fallbackSchemeUrl': config['fallbackSchemeUrl'],
       });
       if (mounted) setState(() { _configLoaded = true; _error = null; });
-      unawaited(_recoverPendingTopUps());
+      // Do not auto-capture pending orders when opening the top-up screen.
+      // Capture is only initiated after the matching PayPal SDK success event.
     } on PlatformException catch (error) {
       if (mounted) setState(() { _error = error.message ?? 'PayPal configuration failed'; });
     } catch (error) {
@@ -83,8 +84,14 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
     if (status == 'success') {
       final orderId = event['orderId']?.toString();
       final requestId = _requestId;
-      if (orderId == null || requestId == null) {
-        setState(() { _loading = false; _error = 'Payment reference is missing.'; });
+      final expectedOrderId = _paypalOrderId;
+      if (orderId == null || requestId == null || expectedOrderId == null ||
+          orderId != expectedOrderId) {
+        setState(() {
+          _loading = false;
+          _error = 'PayPal returned an order that does not match this top-up. No wallet credit was requested.';
+        });
+        debugPrint('Ignoring mismatched PayPal success event: returned=$orderId expected=$expectedOrderId');
         return;
       }
       unawaited(_capturePayment(requestId, orderId));
@@ -165,32 +172,6 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
       if (mounted) setState(() { _loading = false; _error = error.message ?? 'paypal_confirmation_pending'.tr(); });
     } catch (error) {
       if (mounted) setState(() { _loading = false; _error = error.toString(); });
-    }
-  }
-
-  Future<void> _recoverPendingTopUps() async {
-    try {
-      final response = await FirebaseFunctions.instance
-          .httpsCallable('paypalListPendingTopUps').call();
-      final data = Map<String, dynamic>.from(response.data as Map);
-      final items = (data['items'] as List? ?? const []);
-      for (final raw in items) {
-        final item = Map<String, dynamic>.from(raw as Map);
-        final requestId = item['requestId']?.toString();
-        final orderId = item['orderId']?.toString();
-        if (requestId == null || orderId == null) continue;
-        final result = await FirebaseFunctions.instance
-            .httpsCallable('paypalCaptureTopUpOrder').call({
-          'requestId': requestId,
-          'orderId': orderId,
-        });
-        final settled = Map<String, dynamic>.from(result.data as Map);
-        if (settled['credited'] == true && mounted) {
-          _showMessage('paypal_topup_recovered'.tr());
-        }
-      }
-    } catch (error) {
-      debugPrint('PayPal pending top-up recovery deferred: $error');
     }
   }
 
