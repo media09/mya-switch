@@ -689,7 +689,50 @@ class _VertoTransferPinDialogState extends State<_VertoTransferPinDialog> {
 
   void _confirmPin() {
     final value = _pinController.text.trim();
-    if (!RegExp('^[0-9]{4}$').hasMatch(value)) {
+    if (!RegExp(r'^[0-9]{4}.hasMatch(value)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Enter your 4-digit PIN")),
+      );
+      return;
+    }
+
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: const Text("Confirm transfer PIN", textAlign: TextAlign.center),
+      content: TextField(
+        controller: _pinController,
+        keyboardType: TextInputType.number,
+        obscureText: true,
+        maxLength: 4,
+        autofocus: true,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: const InputDecoration(
+          hintText: "••••",
+          counterText: "",
+        ),
+        onSubmitted: (_) => _confirmPin(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text("Cancel"),
+        ),
+        ElevatedButton(
+          onPressed: _confirmPin,
+          child: const Text("Confirm"),
+        ),
+      ],
+    );
+  }
+}
+
+).hasMatch(value)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Enter your 4-digit PIN")),
       );
