@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/services.dart';
 import '../verto_transfer/SendMoneyHomePage.dart';
 
@@ -100,16 +101,16 @@ class _TransferSuccessPageState extends State<TransferSuccessPage>
     switch (method) {
       case 'bank':
       case 'bank_transfer':
-        return 'Bank Transfer';
+        return 'bank_transfer_method'.tr();
       case 'momo':
       case 'mobile_money':
       case 'mtn_momo':
-        return 'Mobile Money';
+        return 'mobile_money_method'.tr();
       case 'om':
       case 'orange_money':
-        return 'Orange Money';
+        return 'orange_money_method'.tr();
       case 'wallet':
-        return 'Wallet / Crypto';
+        return 'wallet_crypto_method'.tr();
       default:
         return method.toUpperCase();
     }
@@ -120,14 +121,14 @@ class _TransferSuccessPageState extends State<TransferSuccessPage>
     final dark = const Color(0xFF0F0F10);
     final completed = widget.status == 'success';
     final failed = widget.status == 'failed';
-    final title = failed ? 'Transfer Rejected' : completed ? 'Transfer Completed' : widget.status == 'processing' ? 'Transfer Processing' : 'Transfer Request Submitted';
+    final title = failed ? 'transfer_rejected'.tr() : completed ? 'transfer_completed'.tr() : widget.status == 'processing' ? 'transfer_processing'.tr() : 'transfer_request_submitted'.tr();
     final message = failed
-        ? (widget.refunded ? 'This request was rejected and your wallet refund has been processed.' : 'This request was rejected. Please contact support about the wallet balance.')
+        ? (widget.refunded ? 'request_rejected_refunded'.tr() : 'request_rejected_contact_support'.tr())
         : completed
-            ? 'The Super Admin has confirmed that the recipient payout is complete.'
+            ? 'payout_completed_admin'.tr()
             : widget.status == 'processing'
-                ? 'The Super Admin is handling the recipient payout manually.'
-                : 'Your wallet has been debited and your request is pending. The Super Admin will handle the recipient payout manually.';
+                ? 'payout_manual_processing'.tr()
+                : 'transfer_pending_manual'.tr();
 
     return Scaffold(
       backgroundColor: dark,
@@ -194,40 +195,40 @@ Text(
                                 .showSnackBar(
                               const SnackBar(
                                 content: Text(
-                                    "Transaction ID copied"),
+                                    'transaction_id_copied'.tr()),
                               ),
                             );
                           },
                           child: _row(
-                              "Transaction ID", widget.transactionId),
+                              'transaction_id'.tr(), widget.transactionId),
                         ),
 
-                        _row("Country", widget.country),
-                        _row("Method",
+                        _row('country_label'.tr(), widget.country),
+                        _row('method'.tr(),
                             _formatMethod(widget.method)),
 
                         const Divider(
                             color: Colors.white24, height: 30),
 
-                        _row("Sent",
+                        _row('sent'.tr(),
                             "${widget.sendAmount} ${widget.currency}"),
 
 
-                             _row("Transfer fee",
+                             _row('transfer_fee_label'.tr(),
                             "${widget.fee.toStringAsFixed(0)} ${widget.currency}"),
-                        _row("Full conversion",
+                        _row('full_conversion'.tr(),
                             "${widget.convertedBeforeFee} ${widget.receiveCurrency}"),
 
 
-                        _row("Recipient Gets",
+                        _row('recipient_gets_label'.tr(),
                             "${widget.receiveAmount} ${widget.receiveCurrency}", highlight: true),
 
-                        _row(failed ? "Original wallet debit" : "Wallet Debited",
+                        _row(failed ? 'original_wallet_debit'.tr() : 'wallet_debited'.tr(),
                             "${widget.total} ${widget.currency}",
                             highlight: true),
-                        _row("Status", widget.status.toUpperCase(), highlight: true),
+                        _row('status'.tr(), widget.status.toUpperCase(), highlight: true),
                         if (widget.refunded)
-                          _row("Wallet refund", "Processed", highlight: true),
+                          _row('wallet_refund'.tr(), 'processed'.tr()), highlight: true),
 
                         const Divider(
                             color: Colors.white24, height: 30),
@@ -236,7 +237,7 @@ Text(
                         Align(
                           alignment: Alignment.centerLeft,
                           child: const Text(
-                            "Recipient Details",
+                            'recipient_details'.tr(),
                             style: TextStyle(
                                 color: Colors.white70),
                           ),
@@ -269,7 +270,7 @@ Text(
                               );
                             },
                             child: const Text(
-                              "Back to Home",
+                              'back_to_home'.tr(),
                               style: TextStyle(
                                   color: Colors.white),
                             ),
