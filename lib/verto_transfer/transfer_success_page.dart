@@ -97,6 +97,16 @@ class _TransferSuccessPageState extends State<TransferSuccessPage>
     );
   }
 
+  String _statusLabel(String status) {
+    switch (status.toLowerCase()) {
+      case 'pending': return 'transfer_status_pending'.tr();
+      case 'processing': return 'transfer_status_processing'.tr();
+      case 'success': return 'transfer_status_success'.tr();
+      case 'failed': return 'transfer_status_failed'.tr();
+      default: return status;
+    }
+  }
+
   String _formatMethod(String method) {
     switch (method) {
       case 'bank':
@@ -226,7 +236,7 @@ Text(
                         _row(failed ? 'original_wallet_debit'.tr() : 'wallet_debited'.tr(),
                             "${widget.total} ${widget.currency}",
                             highlight: true),
-                        _row('status'.tr(), widget.status.toUpperCase(), highlight: true),
+                        _row('status'.tr(), _statusLabel(widget.status), highlight: true),
                         if (widget.refunded)
                           _row('wallet_refund'.tr(), 'processed'.tr()), highlight: true),
 
