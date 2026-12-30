@@ -156,7 +156,7 @@ Future<String?> _showPinDialog() {
     if (!enteredAmount.isFinite || enteredAmount < 5000 ||
         enteredAmount > 100000000 || enteredAmount != enteredAmount.roundToDouble()) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text('valid_amount_error'.tr()),
           backgroundColor: Colors.red,
         ),
@@ -255,7 +255,7 @@ Future<String?> _showPinDialog() {
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text('transfer_confirm_failed'.tr()),
             backgroundColor: Colors.red,
             duration: Duration(seconds: 5),
@@ -618,7 +618,7 @@ else if (!_hasPin)
 
             const SizedBox(height: 16),
 
-            const Center(
+            Center(
               child: Text(
                 'delivery_estimate'.tr(),
                 style: TextStyle(color: Colors.white54, fontSize: 12),
