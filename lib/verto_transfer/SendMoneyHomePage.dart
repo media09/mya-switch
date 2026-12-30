@@ -33,11 +33,11 @@ bool isFetchingFee = true;
 String? _loadError;
 
   String balanceCurrency = 'XAF';
-  String liveRate = 'Select a destination to view its current rate';
+  String liveRate = 'select_destination_rate'.tr();
   String get rateSubtitle =>
     moneyTransferFee == null
-        ? 'Loading transfer fee...'
-        : 'Transfer Fee: ${moneyTransferFee!.toStringAsFixed(2)}% • Recipient payout is handled manually';
+        ? 'loading_transfer_fee'.tr()
+        : 'transfer_fee_manual_payout'.tr(args: [moneyTransferFee!.toStringAsFixed(2)]);
 
 String? _getCurrencyFromFirestore(String countryName) {
   final match = countries.firstWhere(
@@ -105,13 +105,13 @@ String _kycMessage() {
     case 'approved':
       return '';
     case 'pending':
-      return 'Your KYC is under review. Please wait for approval.';
+      return 'kyc_pending_message'.tr();
     case 'rejected':
-      return 'Your KYC was rejected. Please resubmit your documents.';
+      return 'kyc_rejected_message'.tr();
     case 'not submitted':
-      return 'You must complete KYC verification to use this feature.';
+      return 'kyc_required_message'.tr();
     default:
-      return 'Unable to verify your KYC status. Try again later.';
+      return 'kyc_unavailable_message'.tr();
   }
 }
 
@@ -166,7 +166,7 @@ Future<void> _loadAppData() async {
     }
 
     moneyTransferFee = parsedFee;
-    liveRate = 'Rates are calculated for each destination';
+    liveRate = 'rates_by_destination'.tr();
     _loadError = null;
 
   } catch (e) {
@@ -174,7 +174,7 @@ Future<void> _loadAppData() async {
 
     // Block new transfers until the configuration can be loaded.
     moneyTransferFee = null;
-    _loadError = 'Transfer configuration is temporarily unavailable. Please retry.';
+    _loadError = 'transfer_config_unavailable'.tr();
   }
 
   if (!mounted) return;
@@ -319,7 +319,7 @@ void _listenToRecentRecipients() {
                   const Icon(Icons.cloud_off, color: Colors.orange, size: 42),
                   const SizedBox(height: 12),
                   Text(
-                    _loadError ?? 'Transfer configuration is incomplete.',
+                    _loadError ?? 'transfer_config_incomplete'.tr(),
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white70),
                   ),
@@ -332,7 +332,7 @@ void _listenToRecentRecipients() {
                       });
                       _loadAppData();
                     },
-                    child: const Text('Retry'),
+                    child: Text('retry'.tr()),
                   ),
                 ],
               ),
@@ -450,7 +450,7 @@ void _listenToRecentRecipients() {
                       );
                     },
                     icon: const Icon(Icons.phone_android),
-                    label: const Text('Buy airtime'),
+                    label: Text('buy_airtime'.tr()),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: accentOrange,
                       side: BorderSide(color: accentOrange.withOpacity(0.7)),
@@ -542,7 +542,7 @@ if (isLoadingRecipients)
 else if (recentRecipients.isEmpty)
   Center(
     child: Text(
-      "No recent recipients",
+      'quick_send_empty'.tr(),
       style: TextStyle(color: Colors.white54),
     ),
   )
@@ -573,7 +573,7 @@ else
 if (receiveCurrency == null) {
   ScaffoldMessenger.of(context).showSnackBar(
     const SnackBar(
-      content: Text("Currency not available"),
+      content: Text('currency_not_available'.tr()),
       backgroundColor: Colors.red,
     ),
   );
@@ -585,7 +585,7 @@ final rate = _getRateFromFirestore(receiveCurrency);
 if (rate == null) {
   ScaffoldMessenger.of(context).showSnackBar(
     const SnackBar(
-      content: Text("Exchange rate not available"),
+      content: Text('exchange_rate_not_available'.tr()),
       backgroundColor: Colors.red,
     ),
   );
