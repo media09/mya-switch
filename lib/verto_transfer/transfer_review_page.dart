@@ -138,12 +138,54 @@ Future<void> _loadTransferFee() async {
   if (mounted) setState(() => _isFetchingFee = false);
 }
 
-Future<String?> _showPinDialog() {
-  return showDialog<String>(
+Future<String?> _showPinDialog() async {
+  final pinController = TextEditingController();
+  String? enteredPin;
+
+  await showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => const _VertoTransferPinDialog(),
+    builder: (dialogContext) => AlertDialog(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: const Text("Confirm transfer PIN", textAlign: TextAlign.center),
+      content: TextField(
+        controller: pinController,
+        keyboardType: TextInputType.number,
+        obscureText: true,
+        maxLength: 4,
+        autofocus: true,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: const InputDecoration(
+          hintText: "••••",
+          counterText: "",
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text("Cancel"),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            final value = pinController.text.trim();
+            if (!RegExp(r'^\d{4}$').hasMatch(value)) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text("Enter your 4-digit PIN")),
+              );
+              return;
+            }
+            enteredPin = value;
+            Navigator.pop(dialogContext);
+          },
+          child: const Text("Confirm"),
+        ),
+      ],
+    ),
   );
+
+  pinController.dispose();
+  return enteredPin;
 }
 
   Future<void> _processTransfer(String pin) async {
@@ -593,7 +635,7 @@ else if (!_hasPin)
     : () async {
     final pin = await _showPinDialog();
 
-    if (!mounted || pin == null) return;
+    if (pin == null) return;
 
     await _processTransfer(pin);
   },
@@ -670,108 +712,3 @@ else if (!_hasPin)
     }
   }
 }
-
-class _VertoTransferPinDialog extends StatefulWidget {
-  const _VertoTransferPinDialog();
-
-  @override
-  State<_VertoTransferPinDialog> createState() => _VertoTransferPinDialogState();
-}
-
-class _VertoTransferPinDialogState extends State<_VertoTransferPinDialog> {
-  final TextEditingController _pinController = TextEditingController();
-
-  @override
-  void dispose() {
-    _pinController.dispose();
-    super.dispose();
-  }
-
-  void _confirmPin() {
-    final value = _pinController.text.trim();
-    if (!RegExp(r'^[0-9]{4}.hasMatch(value)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Enter your 4-digit PIN")),
-      );
-      return;
-    }
-
-    Navigator.of(context).pop(value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text("Confirm transfer PIN", textAlign: TextAlign.center),
-      content: TextField(
-        controller: _pinController,
-        keyboardType: TextInputType.number,
-        obscureText: true,
-        maxLength: 4,
-        autofocus: true,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: const InputDecoration(
-          hintText: "••••",
-          counterText: "",
-        ),
-        onSubmitted: (_) => _confirmPin(),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text("Cancel"),
-        ),
-        ElevatedButton(
-          onPressed: _confirmPin,
-          child: const Text("Confirm"),
-        ),
-      ],
-    );
-  }
-}
-
-).hasMatch(value)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Enter your 4-digit PIN")),
-      );
-      return;
-    }
-
-    Navigator.of(context).pop(value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text("Confirm transfer PIN", textAlign: TextAlign.center),
-      content: TextField(
-        controller: _pinController,
-        keyboardType: TextInputType.number,
-        obscureText: true,
-        maxLength: 4,
-        autofocus: true,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: const InputDecoration(
-          hintText: "••••",
-          counterText: "",
-        ),
-        onSubmitted: (_) => _confirmPin(),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text("Cancel"),
-        ),
-        ElevatedButton(
-          onPressed: _confirmPin,
-          child: const Text("Confirm"),
-        ),
-      ],
-    );
-  }
-}
-
