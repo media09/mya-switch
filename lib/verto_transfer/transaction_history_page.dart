@@ -134,6 +134,16 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
     );
   }
 
+  String _statusLabel(String status) {
+    switch (status.toLowerCase()) {
+      case 'pending': return 'transfer_status_pending'.tr();
+      case 'processing': return 'transfer_status_processing'.tr();
+      case 'success': return 'transfer_status_success'.tr();
+      case 'failed': return 'transfer_status_failed'.tr();
+      default: return status;
+    }
+  }
+
   Widget _transactionCard(Map<String, dynamic> data, String id, bool isExpanded) {
     final status = (data['status'] ?? 'pending').toString().toLowerCase();
     final statusColor = switch (status) {
@@ -177,7 +187,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
                     style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                 ),
-                Text(status.toUpperCase(), style: TextStyle(color: statusColor, fontWeight: FontWeight.bold)),
+                Text(_statusLabel(status), style: TextStyle(color: statusColor, fontWeight: FontWeight.bold)),
               ],
             ),
             const SizedBox(height: 6),
