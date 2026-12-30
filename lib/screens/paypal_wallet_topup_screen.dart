@@ -238,15 +238,20 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
                 boxShadow: [BoxShadow(color: Colors.blue.withOpacity(.18), blurRadius: 22, offset: const Offset(0, 10))],
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Icon(Icons.account_balance_wallet_rounded, color: Colors.white, size: 34),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.account_balance_wallet_rounded, color: Colors.white, size: 34),
+                    const Spacer(),
+                    _buildWalletBalanceDisplay(theme),
+                  ],
+                ),
                 const SizedBox(height: 12),
                 Text('paypal_topup_intro'.tr(), style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
                 Text('paypal_topup_intro_subtitle'.tr(), style: const TextStyle(color: Colors.white70)),
               ]),
             ),
-            const SizedBox(height: 16),
-            _buildWalletBalanceCard(theme),
             const SizedBox(height: 24),
             Text('paypal_amount_xaf'.tr(), style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
@@ -342,7 +347,7 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
     );
   }
 
-  Widget _buildWalletBalanceCard(ThemeData theme) {
+  Widget _buildWalletBalanceDisplay(ThemeData theme) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return const SizedBox.shrink();
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -350,34 +355,18 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
       builder: (context, snapshot) {
         final rawBalance = snapshot.data?.data()?['account_balance'];
         final balance = rawBalance is num ? rawBalance.toDouble() : 0.0;
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest.withOpacity(.55),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: theme.colorScheme.outlineVariant),
+        return Text(
+          snapshot.hasError ? '—' : '${balance.toStringAsFixed(0)} XAF',
+          textAlign: TextAlign.end,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: Colors.white,
+            fontWeight: FontWeight.w800,
           ),
-          child: Row(children: [
-            Icon(Icons.account_balance_wallet_rounded, color: theme.colorScheme.primary),
-            const SizedBox(width: 12),
-            Expanded(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('available_balance'.tr(), style: theme.textTheme.bodySmall),
-                const SizedBox(height: 3),
-                Text(
-                  snapshot.hasError ? '—' : '${balance.toStringAsFixed(0)} XAF',
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-                ),
-              ],
-            )),
-            if (snapshot.connectionState == ConnectionState.waiting)
-              const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-          ]),
         );
       },
     );
   }
+
   Widget _breakdownRow(String label, String value, {bool bold = false, bool accent = false}) {
     final color = accent ? const Color(0xFF0070BA) : Theme.of(context).colorScheme.onSurface;
     return Row(children: [
