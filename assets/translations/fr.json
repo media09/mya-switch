@@ -951,5 +951,11 @@
   "kyc_rejected_message": "Votre vérification KYC a été rejetée. Veuillez soumettre à nouveau vos documents.",
   "kyc_unavailable_message": "Impossible de vérifier votre statut KYC. Réessayez plus tard.",
   "transfer_config_incomplete": "La configuration du transfert est incomplète.",
-  "transfer_config_unavailable": "La configuration du transfert est temporairement indisponible. Veuillez réessayer."
+  "transfer_config_unavailable": "La configuration du transfert est temporairement indisponible. Veuillez réessayer.",
+  "provider": "Opérateur",
+  "wallet_id": "Identifiant du portefeuille",
+  "wallet_address": "Adresse du portefeuille",
+  "network": "Réseau",
+  "country_not_found": "Pays introuvable",
+  "payout_methods_load_failed": "Impossible de charger les moyens de réception"
 }
