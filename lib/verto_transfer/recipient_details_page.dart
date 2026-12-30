@@ -158,7 +158,7 @@ class _RecipientDetailsPageState extends State<RecipientDetailsPage>
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
           : selectedMethod == null
-              ? const Center(
+              ? Center(
                   child: Text(
                     'no_payout_methods'.tr(),
                     style: TextStyle(color: Colors.white),
