@@ -193,7 +193,7 @@ Text(
 
                             ScaffoldMessenger.of(context)
                                 .showSnackBar(
-                              const SnackBar(
+                              SnackBar(
                                 content: Text(
                                     'transaction_id_copied'.tr()),
                               ),
