@@ -53,9 +53,10 @@ double? _getRateFromFirestore(String currency) {
   return exchangeRates[currency];
 }
 
-  List<QueryDocumentSnapshot> recentRecipients = [];
-bool isLoadingRecipients = true;
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> recentRecipients = [];
+  bool isLoadingRecipients = true;
 
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _recipientsSub;
   StreamSubscription? _balanceSub;
   StreamSubscription<User?>? _authSub;
   bool _isNavigating = false;
@@ -66,7 +67,7 @@ bool isLoadingRecipients = true;
     _checkAuth();
     _listenToBalance();
     _loadAppData();
-     _loadRecentRecipients();
+    _listenToRecentRecipients();
       _checkKycStatus();
   }
 
@@ -191,35 +192,32 @@ Future<void> _loadAppData() async {
     });
   }
 
-Future<void> _loadRecentRecipients() async {
+void _listenToRecentRecipients() {
   if (user == null) {
-    if (mounted) setState(() => isLoadingRecipients = false);
+    isLoadingRecipients = false;
     return;
   }
 
-  try {
-    final snapshot = await FirebaseFirestore.instance
-        .collection('recipients')
-        .where('user_id', isEqualTo: user!.uid)
-        .orderBy('last_used', descending: true)
-        .limit(4)
-        .get();
-
-    print("Recipients found: ${snapshot.docs.length}");
-
-    if (mounted) {
+  _recipientsSub = FirebaseFirestore.instance
+      .collection('recipients')
+      .where('user_id', isEqualTo: user!.uid)
+      .orderBy('last_used', descending: true)
+      .limit(4)
+      .snapshots()
+      .listen(
+    (snapshot) {
+      if (!mounted) return;
       setState(() {
         recentRecipients = snapshot.docs;
         isLoadingRecipients = false;
       });
-    }
-  } catch (e) {
-    print("🔥 FIRESTORE ERROR: $e"); // 👈 VERY IMPORTANT
-
-    if (mounted) {
+    },
+    onError: (Object error) {
+      print("🔥 FIRESTORE RECIPIENTS STREAM ERROR: $error");
+      if (!mounted) return;
       setState(() => isLoadingRecipients = false);
-    }
-  }
+    },
+  );
 }
 
   void _listenToBalance() {
@@ -242,6 +240,7 @@ Future<void> _loadRecentRecipients() async {
   @override
   void dispose() {
     _balanceSub?.cancel();
+    _recipientsSub?.cancel();
     _authSub?.cancel();
     super.dispose();
   }
