@@ -238,7 +238,7 @@ Text(
                             highlight: true),
                         _row('status'.tr(), _statusLabel(widget.status), highlight: true),
                         if (widget.refunded)
-                          _row('wallet_refund'.tr(), 'processed'.tr()), highlight: true),
+                          _row('wallet_refund'.tr(), 'processed'.tr(), highlight: true),
 
                         const Divider(
                             color: Colors.white24, height: 30),
