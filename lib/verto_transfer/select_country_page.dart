@@ -85,7 +85,7 @@ Future<void> _fetchCountries() async {
       appBar: AppBar(
         backgroundColor: darkBg,
         elevation: 0,
-        title: const Text(
+        title: Text(
           'select_destination_title'.tr(),
           style: TextStyle(color: Colors.white),
         ),
@@ -219,7 +219,7 @@ Future<void> _fetchCountries() async {
                             ),
                           );
                         },
-                  child: const Text(
+                  child: Text(
                     'continue'.tr(),
                     style: TextStyle(
                       color: Colors.white,
