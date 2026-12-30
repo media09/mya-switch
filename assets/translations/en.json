@@ -960,5 +960,9 @@
   "select_destination_rate": "Select a destination to view its current rate",
   "loading_transfer_fee": "Loading transfer fee...",
   "transfer_fee_manual_payout": "Transfer fee: {}% • Recipient payout is handled manually",
-  "rates_by_destination": "Rates are calculated for each destination"
+  "rates_by_destination": "Rates are calculated for each destination",
+  "transfer_status_pending": "Pending",
+  "transfer_status_processing": "Processing",
+  "transfer_status_success": "Completed",
+  "transfer_status_failed": "Failed"
 }
