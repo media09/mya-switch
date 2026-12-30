@@ -957,5 +957,9 @@
   "wallet_address": "Adresse du portefeuille",
   "network": "Réseau",
   "country_not_found": "Pays introuvable",
-  "payout_methods_load_failed": "Impossible de charger les moyens de réception"
+  "payout_methods_load_failed": "Impossible de charger les moyens de réception",
+  "select_destination_rate": "Sélectionnez une destination pour voir le taux actuel",
+  "loading_transfer_fee": "Chargement des frais de transfert...",
+  "transfer_fee_manual_payout": "Frais de transfert : {} % • Le paiement au bénéficiaire est effectué manuellement",
+  "rates_by_destination": "Les taux sont calculés pour chaque destination"
 }
