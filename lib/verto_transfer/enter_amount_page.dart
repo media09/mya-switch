@@ -277,7 +277,7 @@ Future<void> _fetchRate() async {
 // 🔥 Enforce minimum AGAIN (final gate)
 if (amount < 5000) {
   ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(
+    SnackBar(
       content: Text('minimum_amount_error'.tr()),
       backgroundColor: Colors.red,
     ),
