@@ -874,5 +874,6 @@
   "paypal_topup_success_message": "{} XAF has been added to your MYA SWITCH wallet.",
   "paypal_topup_recovered": "A pending PayPal top-up was confirmed and added to your wallet.",
   "paypal_check_again": "Check payment again",
-  "paypal_checkout_resumed": "You returned to MYA SWITCH before completing PayPal approval. You can try again."
+  "paypal_checkout_resumed": "You returned to MYA SWITCH before completing PayPal approval. You can try again.",
+  "back_to_topup": "Back to Top Up"
 }
