@@ -218,11 +218,32 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
     final usd = '${(cents ~/ 100)}.${(cents % 100).toString().padLeft(2, '0')}';
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: 142,
-        leading: TextButton.icon(
-          onPressed: _loading ? null : () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back_rounded),
-          label: Text('back_to_topup'.tr(), maxLines: 1, overflow: TextOverflow.ellipsis),
+        leadingWidth: 174,
+        leading: Padding(
+          padding: const EdgeInsetsDirectional.only(start: 12, top: 8, bottom: 8),
+          child: FilledButton.icon(
+            onPressed: _loading ? null : () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.arrow_back_rounded, size: 18),
+            label: Text(
+              'back_to_topup'.tr(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFFFB52E),
+              foregroundColor: const Color(0xFF101B2A),
+              disabledBackgroundColor: const Color(0xFF6E5B36),
+              disabledForegroundColor: Colors.white70,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(0, 40),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              elevation: 2,
+            ),
+          ),
         ),
         title: Text('paypal_wallet_topup'.tr()),
       ),
