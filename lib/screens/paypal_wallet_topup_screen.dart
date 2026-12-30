@@ -366,7 +366,7 @@ class _PayPalWalletTopUpScreenState extends State<PayPalWalletTopUpScreen> {
                 Text('available_balance'.tr(), style: theme.textTheme.bodySmall),
                 const SizedBox(height: 3),
                 Text(
-                  snapshot.hasError ? '—' : '\${balance.toStringAsFixed(0)} XAF',
+                  snapshot.hasError ? '—' : '${balance.toStringAsFixed(0)} XAF',
                   style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
                 ),
               ],
