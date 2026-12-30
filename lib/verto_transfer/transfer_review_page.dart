@@ -553,7 +553,7 @@ Future<String?> _showPinDialog() {
 else if (!_hasPin)
   Column(
     children: [
-      const Text(
+      Text(
         'set_pin_required'.tr(),
         textAlign: TextAlign.center,
         style: TextStyle(color: Colors.redAccent),
@@ -573,7 +573,7 @@ else if (!_hasPin)
             _checkIfUserHasPin(); // refresh after coming back
           });
         },
-        child: const Text(
+        child: Text(
           'set_pin'.tr(),
           style: TextStyle(color: Colors.black),
         ),
@@ -605,7 +605,7 @@ else if (!_hasPin)
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text(
+                child: Text(
                   'confirm_send'.tr(),
                   style: TextStyle(
                     color: Colors.white,
