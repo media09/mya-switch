@@ -91,7 +91,7 @@ class _AirtimePurchasePageState extends State<AirtimePurchasePage> {
             Card(child: Padding(padding: const EdgeInsets.all(16), child: Row(children: [
               Icon(Icons.account_balance_wallet, color: theme.colorScheme.primary, size: 28),
               const SizedBox(width: 12),
-              const Expanded(child: Text('Airtime is paid only from your MYA wallet. MTN and Orange APIs are reserved for wallet top-ups.')),
+              const Expanded(child: Text('Buy airtime directly from your MYA wallet. Select your network, enter the phone number and amount, then confirm your purchase.')),
             ]))),
             const WalletServiceNavigation(currentService: 'airtime'),
             const SizedBox(height: 18),
